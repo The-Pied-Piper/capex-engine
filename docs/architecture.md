@@ -138,7 +138,7 @@ capex_engine/
 
 Dependencies: PyYAML and NumPy are required. SciPy is optional for v1; Weibull, lognormal and Dirac can be written with NumPy alone, so SciPy is added only when a plugin needs it.
 
-**Floats.** Arrays live only in `domain.numerics` and the plugin kernels. Scalar probabilities and shape parameters are floats throughout (`Distribution.cdf`, `Weibull.shape`, `quantile(p)`). Money and rates are `Decimal`, and money is rounded to cents only on output. This is the deliberate break from tax-engine, whose domain has no floats: FFT convolutions need vectorised floats.
+**Floats.** Arrays live only in `domain.numerics` and the plugin kernels. Scalar probabilities and shape parameters are floats throughout (`Distribution.cdf`, `Weibull.shape`, `quantile(p)`). Money and rates are `Decimal`, and money is rounded to the currency's smallest unit (cents, whole yen) only on output. This is the deliberate break from tax-engine, whose domain has no floats: FFT convolutions need vectorised floats.
 
 ## Domain model
 
@@ -168,7 +168,10 @@ Fit[D](distribution: D, misfit: float)   # what a fitter returns
 Quantiles[T](p10: T, p50: T, p90: T)     # plain-language low / typical / high
 
 # value types and settings enums (domain.model)
-Money(amount: Decimal, currency: Currency)   Currency = str (ISO 4217)
+Money(amount: Decimal, currency: Currency)
+Currency(code: str)                          # ISO 4217; only the supported codes, else ValueError
+                                             # supported: USD CAD EUR GBP AUD CHF JPY CNY (coded in
+                                             # the domain); .decimals = 2, or 0 for JPY
 Rate(Decimal)                                # 0.02 = 2% a year
 Duration(days: Decimal)                      # "7.0y" parses to this; a year is 365.25 days
 CategoryId = str

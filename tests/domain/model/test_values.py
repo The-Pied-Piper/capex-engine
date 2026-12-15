@@ -3,11 +3,13 @@ from decimal import Decimal
 
 import pytest
 
-from capex_engine.domain.model import DAYS_PER_YEAR, Duration, Money, Rate
+from capex_engine.domain.model import DAYS_PER_YEAR, Currency, Duration, Money, Rate
+
+USD = Currency("USD")
 
 
 def usd(amount: str) -> Money:
-    return Money(Decimal(amount), "USD")
+    return Money(Decimal(amount), USD)
 
 
 def test_money_adds_and_subtracts_in_one_currency() -> None:
@@ -23,7 +25,7 @@ def test_money_scales_by_a_number() -> None:
 
 
 def test_money_rejects_mixing_currencies() -> None:
-    eur = Money(Decimal(1), "EUR")
+    eur = Money(Decimal(1), Currency("EUR"))
     with pytest.raises(ValueError, match="USD and EUR|USD.*EUR"):
         usd("1") + eur
     with pytest.raises(ValueError):
@@ -40,10 +42,32 @@ def test_money_compares_in_one_currency() -> None:
     assert usd("2") >= usd("2")
 
 
-@pytest.mark.parametrize("code", ["usd", "US", "USDX", "U$D", "ÜSD", ""])
-def test_money_rejects_a_bad_currency_code(code: str) -> None:
-    with pytest.raises(ValueError, match="ISO 4217"):
-        Money(Decimal(1), code)
+def test_money_refuses_to_multiply_by_money_or_compare_with_a_number() -> None:
+    with pytest.raises(TypeError):
+        usd("2") * usd("3")  # type: ignore[operator]
+    with pytest.raises(TypeError):
+        _ = usd("2") < 3  # type: ignore[operator]
+
+
+@pytest.mark.parametrize("code", ["USD", "CAD", "EUR", "GBP", "AUD", "CHF", "JPY", "CNY"])
+def test_currency_accepts_each_supported_code(code: str) -> None:
+    assert str(Currency(code)) == code
+
+
+@pytest.mark.parametrize("code", ["usd", "US", "USDX", "U$D", "XYZ", "CNH", "XAU", "TRY", ""])
+def test_currency_rejects_an_unsupported_code(code: str) -> None:
+    with pytest.raises(ValueError, match="unsupported currency"):
+        Currency(code)
+
+
+def test_currency_knows_its_decimal_places() -> None:
+    assert Currency("USD").decimals == 2
+    assert Currency("JPY").decimals == 0
+
+
+def test_currencies_with_the_same_code_are_equal() -> None:
+    assert Currency("USD") == Currency("USD")
+    assert Currency("USD") != Currency("EUR")
 
 
 def test_money_rounds_to_cents_only_when_asked() -> None:
@@ -53,6 +77,13 @@ def test_money_rounds_to_cents_only_when_asked() -> None:
     assert third.rounded() == usd("3.33")
     assert usd("0.125").rounded() == usd("0.12")  # half to even
     assert usd("0.135").rounded() == usd("0.14")
+    assert usd("-0.125").rounded() == usd("-0.12")
+
+
+def test_money_rounds_to_the_currencys_own_decimals() -> None:
+    yen = Money(Decimal("1234.567"), Currency("JPY"))
+    assert yen.rounded() == Money(Decimal(1235), Currency("JPY"))
+    assert Money(Decimal("0.5"), Currency("JPY")).rounded().amount == Decimal(0)  # half to even
 
 
 def test_money_is_immutable() -> None:

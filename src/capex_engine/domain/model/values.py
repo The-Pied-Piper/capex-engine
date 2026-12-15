@@ -5,15 +5,45 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import ROUND_HALF_EVEN, Decimal
 
-type Currency = str
-"""An ISO 4217 code such as "USD": three uppercase letters."""
-
 type CategoryId = str
 
 DAYS_PER_YEAR = Decimal("365.25")
 """Length of a year used to convert a `Duration` to and from years (the Julian year)."""
 
-_CENT = Decimal("0.01")
+_DECIMALS = {
+    "USD": 2,
+    "CAD": 2,
+    "EUR": 2,
+    "GBP": 2,
+    "AUD": 2,
+    "CHF": 2,
+    "JPY": 0,
+    "CNY": 2,
+}
+"""The supported ISO 4217 codes, each with its number of decimal places."""
+
+
+@dataclass(frozen=True, slots=True)
+class Currency:
+    """A supported currency, named by its ISO 4217 code such as "USD".
+
+    Any other code is rejected, so a `Currency` that exists is always supported.
+    """
+
+    code: str
+
+    def __post_init__(self) -> None:
+        if self.code not in _DECIMALS:
+            supported = ", ".join(_DECIMALS)
+            raise ValueError(f"unsupported currency {self.code!r}; supported: {supported}")
+
+    @property
+    def decimals(self) -> int:
+        """Decimal places of the currency's smallest unit (2 for cents, 0 for yen)."""
+        return _DECIMALS[self.code]
+
+    def __str__(self) -> str:
+        return self.code
 
 
 class Rate(Decimal):
@@ -33,11 +63,6 @@ class Money:
     amount: Decimal
     currency: Currency
 
-    def __post_init__(self) -> None:
-        code = self.currency
-        if not (len(code) == 3 and code.isascii() and code.isalpha() and code.isupper()):
-            raise ValueError(f"currency must be a 3-letter uppercase ISO 4217 code: {code!r}")
-
     def _same_currency(self, other: Money) -> None:
         if self.currency != other.currency:
             raise ValueError(f"cannot mix currencies: {self.currency} and {other.currency}")
@@ -54,6 +79,8 @@ class Money:
         return Money(-self.amount, self.currency)
 
     def __mul__(self, factor: Decimal | int) -> Money:
+        if not isinstance(factor, Decimal | int):
+            return NotImplemented
         return Money(self.amount * factor, self.currency)
 
     __rmul__ = __mul__
@@ -62,24 +89,36 @@ class Money:
         return Money(self.amount / divisor, self.currency)
 
     def __lt__(self, other: Money) -> bool:
+        if not isinstance(other, Money):
+            return NotImplemented
         self._same_currency(other)
         return self.amount < other.amount
 
     def __le__(self, other: Money) -> bool:
+        if not isinstance(other, Money):
+            return NotImplemented
         self._same_currency(other)
         return self.amount <= other.amount
 
     def __gt__(self, other: Money) -> bool:
+        if not isinstance(other, Money):
+            return NotImplemented
         self._same_currency(other)
         return self.amount > other.amount
 
     def __ge__(self, other: Money) -> bool:
+        if not isinstance(other, Money):
+            return NotImplemented
         self._same_currency(other)
         return self.amount >= other.amount
 
     def rounded(self) -> Money:
-        """The same money rounded to cents (half to even). Call this for output only."""
-        return Money(self.amount.quantize(_CENT, rounding=ROUND_HALF_EVEN), self.currency)
+        """The same money rounded to the currency's smallest unit (half to even).
+
+        That is cents for USD and whole yen for JPY. Call this for output only.
+        """
+        unit = Decimal(1).scaleb(-self.currency.decimals)
+        return Money(self.amount.quantize(unit, rounding=ROUND_HALF_EVEN), self.currency)
 
 
 @dataclass(frozen=True, slots=True)
