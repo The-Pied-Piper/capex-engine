@@ -12,16 +12,20 @@ The engine assumes nothing about its caller: a web service, a CLI or a notebook 
 
 ## Development
 
-Requires Python 3.12 or newer and [uv](https://docs.astral.sh/uv/getting-started/installation/), or Docker.
+Requires Python 3.12 or newer and [uv](https://docs.astral.sh/uv/getting-started/installation/).
 
 ```sh
 git clone https://github.com/The-Pied-Piper/capex-engine.git
 cd capex-engine
-./dev.sh setup    # install locked dependencies into .venv
-./dev.sh check    # ruff, format check, mypy, import-linter, pytest
+uv sync --extra dev --locked
+uv run --extra dev --locked ruff check .
+uv run --extra dev --locked ruff format --check .
+uv run --extra dev --locked mypy src tests
+uv run --extra dev --locked lint-imports
+uv run --extra dev --locked python -m pytest
 ```
 
-`./dev.sh help` lists every command. With Docker instead of a local Python: `./dev.sh docker-check`. See [CONTRIBUTING.md](CONTRIBUTING.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 | Tool | What it enforces |
 | --- | --- |
@@ -29,9 +33,9 @@ cd capex-engine
 | mypy (strict) | types for `src` and `tests` |
 | import-linter | the layer and plugin rules from the architecture doc (`lint-imports`) |
 | pytest | tests, in parallel |
-| pre-commit | optional, runs the same checks on each commit (`./dev.sh hooks`) |
+| pre-commit | optional, runs the same checks on each commit (`pre-commit install`) |
 
-CI runs the same checks on Python 3.12 to 3.15, plus a run inside the dev container.
+CI runs the same checks on Python 3.12 to 3.15.
 
 ## License
 
