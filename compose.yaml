@@ -12,6 +12,10 @@ services:
       - venv:/opt/venv
     environment:
       UV_PROJECT_ENVIRONMENT: /opt/venv
+      # Caches stay in the container, so root-owned files don't land in your checkout.
+      MYPY_CACHE_DIR: /tmp/mypy_cache
+      RUFF_CACHE_DIR: /tmp/ruff_cache
+      PYTEST_ADDOPTS: -p no:cacheprovider
 
 volumes:
   venv:
