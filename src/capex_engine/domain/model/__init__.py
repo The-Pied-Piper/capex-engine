@@ -10,6 +10,13 @@ from capex_engine.domain.model.distribution import (
 )
 from capex_engine.domain.model.enums import Period, Renewal, Step, View
 from capex_engine.domain.model.forecast import PeriodDistribution, ReserveForecast
+from capex_engine.domain.model.presets import (
+    FittedFrom,
+    PackInfo,
+    Preset,
+    PresetOrigin,
+    Source,
+)
 from capex_engine.domain.model.settings import ForecastSettings
 from capex_engine.domain.model.values import (
     DAYS_PER_YEAR,
@@ -30,14 +37,19 @@ __all__ = [
     "ForecastSettings",
     "FamilyRegistry",
     "Fit",
+    "FittedFrom",
     "Money",
+    "PackInfo",
     "Param",
     "Period",
     "PeriodDistribution",
+    "Preset",
+    "PresetOrigin",
     "Quantiles",
     "Rate",
     "Renewal",
     "ReserveForecast",
+    "Source",
     "Step",
     "View",
 ]
