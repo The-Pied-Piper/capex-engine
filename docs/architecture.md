@@ -4,7 +4,7 @@ capex-engine computes how much cash to hold for capital expenditure over time. E
 
 This document records the design decisions the code must follow. Change it in the same pull request as the code that changes the design. The import-linter contracts in `pyproject.toml` are the enforced copy of the dependency rules below.
 
-Service and frontend design live in their own repositories.
+The engine assumes nothing about who calls it: a web service, a CLI or a notebook all use the same entry points. The design of any such caller lives in its own repository.
 
 ## Components
 
@@ -82,7 +82,7 @@ flowchart LR
   - `defaults() -> Defaults` gives the fallback assumptions.
 - **Composition root:** `build_forecaster()`, `build_preset_catalog()` and `build_families()` wire registrations and adapters into what callers use, like `build_tax_computation()`. `build_families()` gives callers such as capex-service the `FamilyRegistry` they need to parse and serialise distributions (`from_params`, `params()`) and to fit them from low/typical/high figures (`fit_quantiles`), without importing registrations or plugins.
 
-There is no trace or text renderer. The explanations a user needs are structured data: each event's share of spend (`drivers` on the result) and each fitted distribution's misfit (the `Fit` a fitter returns, shown in the editor).
+There is no trace or text renderer. The explanations a user needs are structured data: each event's share of spend (`drivers` on the result) and each fitted distribution's misfit (the `Fit` a fitter returns, for the caller to show or act on).
 
 ## Package layout
 
