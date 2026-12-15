@@ -1,6 +1,5 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any
 
 import pytest
 
@@ -36,7 +35,7 @@ class _StepFamily:
         assert isinstance(value, float)
         return _Step(value)
 
-    def fit_quantiles(self, q: Quantiles[Any]) -> Fit[_Step] | None:
+    def fit_quantiles(self, q: Quantiles[object]) -> Fit[_Step] | None:
         return None
 
 

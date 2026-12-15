@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
-from typing import Any, Protocol, runtime_checkable
+from typing import Never, Protocol, runtime_checkable
 
 from capex_engine.domain.model.values import Duration, Money, Rate
 
@@ -53,18 +53,23 @@ class Fit[D]:
 
 @runtime_checkable
 class DistributionFamily(Protocol):
-    """A kind of distribution: builds one from parameters, and may fit one to quantiles."""
+    """A kind of distribution: builds one from parameters, and may fit one to quantiles.
+
+    A family covers distributions of any value type, so it names them `Distribution[Never]`:
+    `Distribution` only takes values in `cdf`, which makes `Never` the type every
+    `Distribution[T]` fits, without `Any`.
+    """
 
     @property
     def name(self) -> str:
         """The family name distributions of this family report as `family`."""
         ...
 
-    def from_params(self, params: Mapping[str, Param]) -> Distribution[Any]:
+    def from_params(self, params: Mapping[str, Param]) -> Distribution[Never]:
         """Build a distribution from parsed parameters."""
         ...
 
-    def fit_quantiles(self, q: Quantiles[Any]) -> Fit[Distribution[Any]] | None:
+    def fit_quantiles(self, q: Quantiles[object]) -> Fit[Distribution[Never]] | None:
         """Fit a distribution to `q`, or `None` when the family can't be fitted (e.g. Dirac)."""
         ...
 
