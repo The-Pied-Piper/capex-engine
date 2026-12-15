@@ -59,7 +59,7 @@ class Dirac[T: DiracValue]:
         """
         if not isinstance(x, type(self.value)):
             raise TypeError(f"expected {type(self.value).__name__}, got {type(x).__name__}")
-        if isinstance(self.value, Money):
+        if isinstance(self.value, Money) and isinstance(x, Money):
             return 1.0 if x >= self.value else 0.0
         return 1.0 if _amount(x) >= _amount(self.value) else 0.0
 
