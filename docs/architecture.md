@@ -152,18 +152,19 @@ class Distribution[T](Protocol):
 
     def params(self) -> Mapping[str, Param]: ...    # inverse of from_params
 
-class DistributionFamily(Protocol):
+class DistributionFamily[T](Protocol):
     name: str
-    def from_params(self, params: Mapping[str, Param]) -> Distribution: ...
+    def from_params(self, params: Mapping[str, Param]) -> Distribution[T]: ...
     # Param = float | Duration | Money | Rate: always parsed domain values, never
     # unit strings. Parsing "7.0y" or "25000 USD" is the YAML adapter's job, and
     # the job of callers such as capex-service for wire data
-    def fit_quantiles(self, q: Quantiles) -> Fit | None: ...
+    def fit_quantiles(self, q: Quantiles[T]) -> Fit[Distribution[T]] | None: ...
     # None when the family can't be fitted from quantiles (e.g. Dirac)
 
 FamilyRegistry   # family name -> DistributionFamily; built in registrations,
                  # used by YamlPresetSource and by callers parsing wire data
-                 # register(family), get(name); ValueError on a duplicate or unknown name
+                 # register(family), get(name); ValueError on a duplicate or unknown name.
+                 # Holds families of different T, so the caller states T on get()
 
 Fit[D](distribution: D, misfit: float)   # what a fitter returns
 Quantiles[T](p10: T, p50: T, p90: T)     # plain-language low / typical / high

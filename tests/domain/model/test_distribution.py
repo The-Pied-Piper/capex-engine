@@ -94,3 +94,11 @@ def test_each_registry_is_new_and_empty() -> None:
     first = FamilyRegistry()
     first.register(_StepFamily())
     assert len(FamilyRegistry()) == 0
+
+
+def test_a_family_from_the_registry_is_usable_through_the_protocol() -> None:
+    registry = FamilyRegistry([_StepFamily()])
+    family: DistributionFamily[float] = registry.get("step")
+    dist = family.from_params({"value": 3.0})
+    assert dist.cdf(4.0) == 1.0
+    assert family.fit_quantiles(Quantiles(1.0, 2.0, 3.0)) is None

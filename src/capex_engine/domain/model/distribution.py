@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
-from typing import Never, Protocol, runtime_checkable
+from typing import Never, Protocol, cast, runtime_checkable
 
 from capex_engine.domain.model.values import Duration, Money, Rate
 
@@ -52,24 +52,19 @@ class Fit[D]:
 
 
 @runtime_checkable
-class DistributionFamily(Protocol):
-    """A kind of distribution: builds one from parameters, and may fit one to quantiles.
-
-    A family covers distributions of any value type, so it names them `Distribution[Never]`:
-    `Distribution` only takes values in `cdf`, which makes `Never` the type every
-    `Distribution[T]` fits, without `Any`.
-    """
+class DistributionFamily[T](Protocol):
+    """A kind of distribution over values of type `T`: builds one, and may fit one."""
 
     @property
     def name(self) -> str:
         """The family name distributions of this family report as `family`."""
         ...
 
-    def from_params(self, params: Mapping[str, Param]) -> Distribution[Never]:
+    def from_params(self, params: Mapping[str, Param]) -> Distribution[T]:
         """Build a distribution from parsed parameters."""
         ...
 
-    def fit_quantiles(self, q: Quantiles[object]) -> Fit[Distribution[Never]] | None:
+    def fit_quantiles(self, q: Quantiles[T]) -> Fit[Distribution[T]] | None:
         """Fit a distribution to `q`, or `None` when the family can't be fitted (e.g. Dirac)."""
         ...
 
@@ -80,21 +75,26 @@ class FamilyRegistry:
     There is no module-level instance: `registrations` builds a new one each time.
     """
 
-    def __init__(self, families: Iterable[DistributionFamily] = ()) -> None:
-        self._families: dict[str, DistributionFamily] = {}
+    def __init__(self, families: Iterable[DistributionFamily[Never]] = ()) -> None:
+        self._families: dict[str, DistributionFamily[Never]] = {}
         for family in families:
             self.register(family)
 
-    def register(self, family: DistributionFamily) -> None:
+    def register[T](self, family: DistributionFamily[T]) -> None:
         """Add `family` under its name. Raises `ValueError` if that name is already taken."""
         if family.name in self._families:
             raise ValueError(f"family {family.name!r} is already registered")
         self._families[family.name] = family
 
-    def get(self, name: str) -> DistributionFamily:
-        """The family called `name`. Raises `ValueError` naming the known families if none is."""
+    def get[T](self, name: str) -> DistributionFamily[T]:
+        """The family called `name`, for the value type `T` the caller expects.
+
+        The registry holds families of different value types, so it can't check `T`: the
+        caller states it, e.g. `family: DistributionFamily[Duration] = registry.get("weibull")`.
+        Raises `ValueError` naming the known families if there is none.
+        """
         try:
-            return self._families[name]
+            return cast("DistributionFamily[T]", self._families[name])
         except KeyError:
             known = ", ".join(sorted(self._families)) or "none"
             raise ValueError(f"unknown family {name!r}; registered: {known}") from None
