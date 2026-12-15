@@ -18,11 +18,13 @@ flowchart LR
     registrations["registrations<br/>lists plugins, builds registries and defaults"]
     subgraph adapters
       yaml["outbound: YamlPresetSource"]
+      packsidx["outbound: PresetPacks"]
     end
     subgraph application
-      fsvc[ForecastService]
+      fsvc["ForecastService(kernels, defaults)"]
       psvc[PresetCatalog]
       port[[PresetSource port]]
+      inputs["drafts + Defaults"]
     end
     subgraph domain
       model["model<br/>pure Python, Decimal"]
@@ -42,9 +44,17 @@ flowchart LR
   factory --> psvc
   registrations --> dists
   registrations --> packs
+  registrations --> packsidx
+  registrations --> inputs
+  registrations --> model
+  registrations --> numerics
+  fsvc --> inputs
   fsvc --> numerics
   fsvc --> model
   psvc --> port
+  psvc --> inputs
+  psvc --> model
+  inputs --> model
   yaml -. implements .-> port
   yaml --> model
   numerics --> model
@@ -53,37 +63,40 @@ flowchart LR
 ```
 
 - **Application** holds two use cases. Both are concrete classes that callers hold directly, as tax-engine's `TaxComputationService` is; there is no separate inbound port.
-  - `ForecastService.forecast(portfolio, settings) -> ReserveForecast` fills any assumption the caller left out from the injected `Defaults`, then calls the domain pipeline. It holds no ports.
-  - `PresetCatalog.packs() -> tuple[PackInfo, ...]`, `PresetCatalog.presets(pack) -> tuple[Preset, ...]` and `PresetCatalog.event_from(preset_id, overrides) -> CapexEvent` turn presets into events. It holds the `PresetSource` port.
+  - `ForecastService(kernels: KernelRegistry, defaults: Defaults)`. Its `forecast(draft: PortfolioDraft, settings: ForecastSettings) -> ReserveForecast` resolves the draft into a domain `Portfolio`, filling every assumption the caller left empty from `Defaults`, then calls the domain pipeline. It holds no ports.
+  - `PresetCatalog(source: PresetSource)`. `packs() -> tuple[PackInfo, ...]`, `presets(pack) -> tuple[Preset, ...]` and `event_from(preset_id) -> EventDraft` turn presets into drafts the caller can edit. Fields a preset doesn't cover (such as `current_age` and `quantity`) stay empty for `ForecastService` to fill.
   - `PresetSource` is the outbound port, owned by application, like tax-engine's `JurisdictionSource`: `packs() -> tuple[PackInfo, ...]` and `presets(pack: str) -> tuple[Preset, ...]`.
+  - **Input types** live in application: `EventDraft`, `InflationDraft` and `PortfolioDraft` mirror the domain types with every assumption optional, and `Defaults` holds the fallback for each one. The domain never sees a draft or a default.
 - **Domain** is pure calculation with no I/O.
-  - `domain.model`: the `Distribution` and `DistributionFamily` protocols, events, portfolio, settings and the forecast types. Pure Python and `Decimal`.
+  - `domain.model`: the `Distribution` and `DistributionFamily` protocols, `FamilyRegistry`, `Fit`, events, portfolio, settings, presets (`Preset`, `PackInfo`, `PresetOrigin`), the forecast types and the value types (`Money`, `Rate`, `Duration`, `CategoryId`, `Renewal`). Pure Python and `Decimal`.
   - `domain.numerics`: the forecast pipeline, `forecast(portfolio, settings, kernels) -> ReserveForecast`, and its parts: discretiser, FFT renewal, dollar mapping, convolution, quadrature over shared assumptions. It also defines the `Kernel` protocol and `KernelRegistry`.
-- **Adapters:** `YamlPresetSource` reads the pack folders it is given and builds distributions through the injected `FamilyRegistry`. It never imports a plugin.
+- **Adapters:** `YamlPresetSource(roots, families: FamilyRegistry)` reads the pack folders it is given and builds distributions through the registry. `PresetPacks` holds the list of pack packages and gives their folders (`roots()`), as tax-engine's `JurisdictionPackages` does. Neither imports a plugin.
 - **Plugin packages:** `distributions/` (Dirac, Weibull, lognormal) and `packs/`, the equivalent of tax-engine's `jurisdictions/`. Each distribution plugin has a pure `model.py` and a vectorised `kernel.py`. Each pack is a Python package whose YAML ships as package data.
 - **Registrations** is the one place that imports plugins. It lists them and builds fresh values on every call, as tax-engine's `registrations.units()` does: nothing is shared between calls.
   - `families() -> FamilyRegistry` maps a family name to its `DistributionFamily`, used to build distributions from YAML or wire data.
   - `kernels() -> KernelRegistry` maps a family name to its vectorised CDF.
-  - `PACKS.roots()` gives the pack folders.
-  - `defaults() -> Defaults` gives the default assumptions (see the domain model).
-- **Composition root:** `build_forecaster()` and `build_preset_catalog()` wire registrations and adapters into the two services, like `build_tax_computation()`.
+  - `PACKS = PresetPacks((packs.general, packs.trucking))`, whose `roots()` gives the pack folders.
+  - `defaults() -> Defaults` gives the fallback assumptions.
+- **Composition root:** `build_forecaster()`, `build_preset_catalog()` and `build_families()` wire registrations and adapters into what callers use, like `build_tax_computation()`. `build_families()` gives callers such as capex-service the `FamilyRegistry` they need to parse distributions from wire data, without importing registrations or plugins.
 
-There is no trace or text renderer. The explanations a user needs are structured data on the result: each event's share of spend (`drivers`) and each fitted distribution's misfit (`Fit`).
+There is no trace or text renderer. The explanations a user needs are structured data: each event's share of spend (`drivers` on the result) and each fitted distribution's misfit (the `Fit` a fitter returns, shown in the editor).
 
 ## Package layout
 
 ```text
 capex_engine/
   domain/                  pure calculation, no I/O
-    model/                 Distribution + DistributionFamily protocols, events, settings,
-                           forecast types (pure Python, Decimal)
+    model/                 Distribution, DistributionFamily, FamilyRegistry, Fit, value types,
+                           events, portfolio, presets, settings, forecast types
+                           (pure Python, Decimal)
     numerics/              forecast pipeline: discretiser, FFT renewal, dollar mapping,
                            convolution, quadrature; Kernel + KernelRegistry (NumPy)
   application/
+    inputs.py              EventDraft, InflationDraft, PortfolioDraft, Defaults
     services/              ForecastService, PresetCatalog
     ports/                 PresetSource
   adapters/
-    outbound/              YamlPresetSource
+    outbound/              YamlPresetSource, PresetPacks
   distributions/           plugins
     dirac/
     weibull/
@@ -93,8 +106,8 @@ capex_engine/
   packs/                   plugins: each a package with YAML as package data
     general/
     trucking/
-  registrations.py         lists the plugins; builds registries and Defaults
-  factory.py               build_forecaster(), build_preset_catalog()
+  registrations.py         lists the plugins; builds registries, PACKS and Defaults
+  factory.py               build_forecaster(), build_preset_catalog(), build_families()
 ```
 
 ## Dependency rules
@@ -105,8 +118,11 @@ capex_engine/
 | Model stays plain | `layers` (inside domain) | `domain.numerics` above `domain.model`: numerics may use the model, never the reverse |
 | Plugins stay plugins | `forbidden` | `distributions` and `packs` never import `application`, `adapters`, `registrations` or `factory`. They may import the domain only |
 | Core never imports a plugin | `forbidden` | `domain`, `application` and `adapters` never import `distributions` or `packs` |
-| NumPy is contained | `forbidden` | Forbidden: `numpy`, with `include_external_packages = true` and `allow_indirect_imports = true` (so `application → domain.numerics → numpy` is allowed). Source: every package except `domain.numerics`, plus `distributions` with `ignore_imports = ["capex_engine.distributions.*.kernel -> numpy"]`, which confines it to kernels |
-| SciPy is contained | `forbidden` | Source: `capex_engine`. Forbidden: `scipy`. Same settings, with `ignore_imports = ["capex_engine.distributions.*.kernel -> scipy"]` |
+| Plugin models stay pure | `forbidden` | `capex_engine.distributions.*.model` never imports `capex_engine.distributions.*.kernel` |
+| NumPy is contained | `forbidden` | Source modules: `domain.model`, `application`, `adapters`, `registrations`, `factory`, `packs`, `distributions`. Forbidden: `numpy`. `allow_indirect_imports = true`, so `application → domain.numerics → numpy` is allowed. `ignore_imports = ["capex_engine.distributions.*.kernel -> numpy"]` lets kernels import it (use `*.kernel.**` if a kernel becomes a package) |
+| SciPy is contained | `forbidden` | Source: `capex_engine`. Forbidden: `scipy`, with `allow_indirect_imports = true`. No `ignore_imports` in v1: import-linter fails on an ignore that matches nothing. When a kernel first needs SciPy, add `"capex_engine.distributions.*.kernel -> scipy"` in the same PR |
+
+`include_external_packages = true` is set once, in the global `[tool.importlinter]` section, so the NumPy and SciPy contracts can name external packages.
 
 "Arrays don't escape" is not an import rule, so a test enforces it instead: `domain.numerics` works on its own `Grid` and `Pmf` wrappers internally, everything it returns is plain Python, and a test asserts that no field of a `ReserveForecast` holds a NumPy object.
 
@@ -127,7 +143,11 @@ class Distribution[T](Protocol):
 class DistributionFamily(Protocol):
     name: str
     def from_params(self, params: Mapping[str, object]) -> Distribution: ...
-    # used by YamlPresetSource and by callers parsing wire data
+
+FamilyRegistry   # family name -> DistributionFamily; built in registrations,
+                 # used by YamlPresetSource and by callers parsing wire data
+
+Fit[D](distribution: D, misfit: float)   # what a fitter returns
 
 # domain.numerics
 class Kernel(Protocol):
@@ -141,10 +161,9 @@ Lognormal(median: Duration, sigma: float)
 
 # each family may bring fitters, e.g. from plain-language quantiles
 Weibull.fit_quantiles(p10: Duration, p50: Duration, p90: Duration) -> Fit[Weibull]
-# Fit carries the distribution plus its misfit, for the editor to show
 ```
 
-**Shared vs per-asset assumptions.** Each assumption declares its scope. Per-asset ones are combined by convolution; shared ones are integrated over as weighted scenarios on the outside, because every asset sees the same value. Domain fields have no defaults: every assumption is required, and typed only as a `Distribution`.
+**Shared vs per-asset assumptions.** An assumption's scope comes from where it sits: those on `InflationModel` are shared, those on `CapexEvent` are per asset. Per-asset ones are combined by convolution; shared ones are integrated over as weighted scenarios on the outside, because every asset sees the same value. No assumption has a default in the domain: every one is required, and typed only as a `Distribution`.
 
 ```python
 InflationModel(
@@ -166,9 +185,23 @@ CapexEvent(
 )
 
 Portfolio(events: tuple[CapexEvent, ...], inflation: InflationModel)
+
+Preset(id, name, lifetime, cost, cost_as_of, category, renewal, origin: PresetOrigin)
+PackInfo(name: str, version: str)
+PresetOrigin(preset_id: str, fitted_from: Mapping[str, Duration] | None, source: Source)
 ```
 
-**Defaults are configuration, not domain.** `registrations.defaults()` builds a `Defaults` value: economy inflation `Dirac(2%)`, category offset `Dirac(0)`, current age `Dirac(0)`, quantity 1, renewal like-new. The factory injects it, and `ForecastService` fills in anything the caller omitted before calling the domain. Changing a default, or using another family as one, is a one-line change in registrations.
+**Drafts and defaults live in application, not the domain.** Callers build a `PortfolioDraft` of `EventDraft`s, where any assumption may be left empty. `Defaults` is an application type; `registrations.defaults()` builds the value (economy inflation `Dirac(2%)`, category offset `Dirac(0)`, current age `Dirac(0)`, quantity 1, renewal like-new) and the factory injects it into `ForecastService`, which resolves the draft into a complete domain `Portfolio` before calling the domain. Changing a default, or using another family as one, is a one-line change in registrations.
+
+```python
+# application.inputs
+EventDraft(id, name, lifetime, cost, cost_as_of,                  # required
+           current_age=None, quantity=None, category=None,
+           renewal=None, origin=None)                             # empty = use Defaults
+InflationDraft(economy=None, categories={})
+PortfolioDraft(events: tuple[EventDraft, ...], inflation: InflationDraft = InflationDraft())
+Defaults(economy_inflation, category_offset, current_age, quantity, renewal)
+```
 
 **Settings** hold scope, output, economics and accuracy. Accuracy knobs are public, with safe defaults. Nothing here is an assumption, so nothing here is a distribution.
 
@@ -204,7 +237,7 @@ PeriodDistribution(
 
 ## How the calculation works
 
-All six steps live in the domain, in `domain.numerics.forecast()`. `ForecastService` only fills defaults and calls it. The engine computes the distributions deterministically, by weighing probabilities with FFT convolutions. Nothing is sampled. Monte Carlo is kept as the test oracle, and as the route to assets that affect each other, should that ever be modelled.
+All six steps live in the domain, in `domain.numerics.forecast()`. `ForecastService` only resolves the draft and calls it. The engine computes the distributions deterministically, by weighing probabilities with FFT convolutions. Nothing is sampled. Monte Carlo is kept as the test oracle, and as the route to assets that affect each other, should that ever be modelled.
 
 1. **Lifetimes onto a grid.** Each lifetime distribution is discretised on the time grid (daily by default) using its family's kernel from the `KernelRegistry`. The first lifetime is conditioned on the asset's current age; later ones start new.
 2. **Replacement counts per asset (renewal).** The time of the n-th replacement is a sum of lifetimes, so its distribution is a convolution, done with FFT. P(at least n replacements by t) is the CDF of that sum. This needs no age state. Identical units share one computation.
@@ -219,7 +252,7 @@ All six steps live in the domain, in `domain.numerics.forecast()`. `ForecastServ
 
 ## Preset packs
 
-Presets are YAML data files grouped into packs. Each pack is a Python package listed in `registrations.py`; the factory passes the pack folders (`PACKS.roots()`) to `YamlPresetSource`, which reads whatever it is given. Adding a pack means creating its folder and adding one line to registrations; the adapter and the core never change. This is how tax-engine loads jurisdictions.
+Presets are YAML data files grouped into packs. Each pack is a Python package listed in `registrations.PACKS`, a `PresetPacks`; the factory passes the pack folders (`PACKS.roots()`) to `YamlPresetSource`, which reads whatever it is given. Adding a pack means creating its folder and adding one line to registrations; the adapter and the core never change. This is how tax-engine loads jurisdictions.
 
 ```yaml
 # capex_engine/packs/trucking/presets.yaml
@@ -240,7 +273,7 @@ presets:
 ```
 
 - The adapter parses unit strings (`7.0y`, `25000 USD`) and looks up each family (`weibull`, `dirac`) in the injected `FamilyRegistry`, so no YAML reaches the domain.
-- `PresetCatalog.event_from()` gives a `CapexEvent` with those values and `origin` set. Any field can be overridden.
+- `PresetCatalog.event_from()` gives an `EventDraft` with those values and `origin` set. The caller can change any field, and anything still empty is filled from `Defaults` at forecast time.
 - Every number needs a `source`. CI fails if one is missing, like the tax-engine rule that datasets are copied as printed.
 
 ## Decisions
@@ -252,7 +285,7 @@ presets:
 | Dependence | Per-asset assumptions are independent. Shared ones (inflation's economy and category layers) are integrated as scenarios outside |
 | Inflation | Three layers: economy-wide (default Dirac 2%), category offsets, asset-specific via the cost distribution. One uncertain rate in v1; persistence over time later |
 | Distribution plugins | Every family is a plugin, Dirac included; the domain names none. Weibull and lognormal ship to prove the seam. Each plugin splits into a pure model and a vectorised kernel |
-| Defaults | Configuration built in registrations and applied by `ForecastService`; the domain model has no defaults |
+| Defaults | Callers send drafts; `Defaults` (an application type, built in registrations) fills empty assumptions in `ForecastService`. No assumption has a default in the domain |
 | Plugin wiring | Only `registrations` imports plugins. Registries (families, kernels) and pack folders are built fresh there and injected by the factory, as in tax-engine. No global registries |
 | Cost | A distribution, Dirac by default |
 | Output | Full per-period and cumulative distributions as quantile tables; the engine does the yearly roll-up; risk levels are queries |
