@@ -1,0 +1,238 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "capex-engine"
+version = "0.0.1"
+description = "Open-source capital-expenditure reserve forecasting engine in Python. Returns the full distribution of spend per period, so any risk level (P90, P95, ...) is a query."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [
+    { name = "Umar Khan", email = "The-Pied-Piper@users.noreply.github.com" },
+]
+keywords = [
+    "capex",
+    "capital-expenditure",
+    "reserve",
+    "risk",
+    "forecasting",
+    "renewal",
+    "weibull",
+]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Intended Audience :: Developers",
+    "Natural Language :: English",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Topic :: Office/Business :: Financial",
+]
+dependencies = [
+    "numpy>=2.0",
+    "PyYAML>=6.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "build>=1.2",
+    "import-linter>=2.0",
+    "mypy>=1.11",
+    "pre-commit>=4.0",
+    "pytest>=8.3",
+    "pytest-xdist>=3.6",
+    "ruff>=0.6",
+    "types-PyYAML",
+]
+
+[project.urls]
+Documentation = "https://github.com/The-Pied-Piper/capex-engine#readme"
+Repository = "https://github.com/The-Pied-Piper/capex-engine"
+Issues = "https://github.com/The-Pied-Piper/capex-engine/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+capex_engine = ["py.typed", "packs/**/*.yaml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Run in parallel by default, locally and in CI: one worker per usable CPU. Pass `-n 0` to run
+# in a single process (for a debugger).
+addopts = "-n auto --dist worksteal"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+
+# Import contracts: the enforced copy of the dependency rules in docs/architecture.md.
+[tool.importlinter]
+root_package = "capex_engine"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+id = "layers"
+name = "Layers point inward"
+type = "layers"
+layers = [
+    "capex_engine.factory",
+    "capex_engine.registrations",
+    "capex_engine.adapters",
+    "capex_engine.application",
+    "capex_engine.domain",
+]
+
+[[tool.importlinter.contracts]]
+id = "model-stays-plain"
+name = "Numerics may use the model, never the reverse"
+type = "layers"
+layers = [
+    "capex_engine.domain.numerics",
+    "capex_engine.domain.model",
+]
+
+[[tool.importlinter.contracts]]
+id = "plugins-stay-plugins"
+name = "Plugins never import application, adapters, registrations or the factory"
+type = "forbidden"
+source_modules = [
+    "capex_engine.distributions",
+    "capex_engine.packs",
+]
+forbidden_modules = [
+    "capex_engine.application",
+    "capex_engine.adapters",
+    "capex_engine.registrations",
+    "capex_engine.factory",
+]
+
+[[tool.importlinter.contracts]]
+id = "distributions-independent"
+name = "Distribution plugins never import each other"
+type = "independence"
+modules = [
+    "capex_engine.distributions.dirac",
+    "capex_engine.distributions.weibull",
+    "capex_engine.distributions.lognormal",
+]
+
+[[tool.importlinter.contracts]]
+id = "packs-are-data"
+name = "Packs never import distributions or numerics"
+type = "forbidden"
+source_modules = ["capex_engine.packs"]
+forbidden_modules = [
+    "capex_engine.distributions",
+    "capex_engine.domain.numerics",
+]
+
+[[tool.importlinter.contracts]]
+id = "packs-independent"
+name = "Packs never import each other"
+type = "independence"
+modules = [
+    "capex_engine.packs.general",
+    "capex_engine.packs.trucking",
+]
+
+[[tool.importlinter.contracts]]
+id = "no-file-access"
+name = "No file access in the core"
+type = "forbidden"
+source_modules = [
+    "capex_engine.domain",
+    "capex_engine.application",
+]
+# import-linter can't name importlib.resources itself, so importlib as a whole is forbidden.
+# The builtin open() can't be caught by an import contract and is left to review.
+forbidden_modules = ["pathlib", "io", "importlib"]
+
+[[tool.importlinter.contracts]]
+id = "yaml-only-in-adapters"
+name = "YAML only in the outbound adapters"
+type = "forbidden"
+source_modules = [
+    "capex_engine.domain",
+    "capex_engine.application",
+    "capex_engine.distributions",
+    "capex_engine.packs",
+    "capex_engine.registrations",
+    "capex_engine.factory",
+]
+forbidden_modules = ["yaml"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+id = "core-never-imports-plugins"
+name = "Core never imports a plugin"
+type = "forbidden"
+source_modules = [
+    "capex_engine.domain",
+    "capex_engine.application",
+    "capex_engine.adapters",
+]
+forbidden_modules = [
+    "capex_engine.distributions",
+    "capex_engine.packs",
+]
+
+[[tool.importlinter.contracts]]
+id = "plugin-models-pure"
+name = "Plugin models never import kernels or numerics"
+type = "forbidden"
+source_modules = [
+    "capex_engine.distributions.dirac.model",
+    "capex_engine.distributions.weibull.model",
+    "capex_engine.distributions.lognormal.model",
+]
+forbidden_modules = [
+    "capex_engine.distributions.dirac.kernel",
+    "capex_engine.distributions.weibull.kernel",
+    "capex_engine.distributions.lognormal.kernel",
+    "capex_engine.domain.numerics",
+]
+
+[[tool.importlinter.contracts]]
+id = "numpy-contained"
+name = "NumPy only in domain.numerics and plugin kernels"
+type = "forbidden"
+source_modules = [
+    "capex_engine.domain.model",
+    "capex_engine.application",
+    "capex_engine.adapters",
+    "capex_engine.registrations",
+    "capex_engine.factory",
+    "capex_engine.packs",
+    "capex_engine.distributions",
+]
+forbidden_modules = ["numpy"]
+allow_indirect_imports = true
+# Kernels may import NumPy; the first kernel must import it, or this ignore matches nothing and
+# import-linter fails. Use `*.kernel.**` if a kernel becomes a package.
+ignore_imports = [
+    "capex_engine.distributions.*.kernel -> numpy",
+]
+
+[[tool.importlinter.contracts]]
+id = "scipy-contained"
+name = "SciPy only in plugin kernels"
+type = "forbidden"
+source_modules = ["capex_engine"]
+forbidden_modules = ["scipy"]
+allow_indirect_imports = true
+# SciPy is optional and unused in v1, so there is no ignore_imports yet (import-linter fails on
+# an ignore that matches nothing). When a kernel first needs SciPy, add
+# `ignore_imports = ["capex_engine.distributions.*.kernel -> scipy"]` in the same PR.

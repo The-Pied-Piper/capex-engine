@@ -1,0 +1,21 @@
+name: Feature request
+description: A distribution family, preset, pack or forecast capability you would like
+labels: [enhancement]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What do you want to forecast or model
+      description: The asset or event, and the output you need.
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source for the numbers
+      description: For a preset, the publication or dataset the lifetime and cost come from, with a link.
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it matters
+      description: Optional. Who needs it, and what are you trying to do?
