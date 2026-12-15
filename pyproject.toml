@@ -193,15 +193,9 @@ forbidden_modules = [
 id = "plugin-models-pure"
 name = "Plugin models never import kernels or numerics"
 type = "forbidden"
-source_modules = [
-    "capex_engine.distributions.dirac.model",
-    "capex_engine.distributions.weibull.model",
-    "capex_engine.distributions.lognormal.model",
-]
+source_modules = ["capex_engine.distributions.*.model"]
 forbidden_modules = [
-    "capex_engine.distributions.dirac.kernel",
-    "capex_engine.distributions.weibull.kernel",
-    "capex_engine.distributions.lognormal.kernel",
+    "capex_engine.distributions.*.kernel",
     "capex_engine.domain.numerics",
 ]
 
@@ -220,11 +214,9 @@ source_modules = [
 ]
 forbidden_modules = ["numpy"]
 allow_indirect_imports = true
-# Kernels may import NumPy; the first kernel must import it, or this ignore matches nothing and
-# import-linter fails. Use `*.kernel.**` if a kernel becomes a package.
-ignore_imports = [
-    "capex_engine.distributions.*.kernel -> numpy",
-]
+# No ignore_imports yet: import-linter fails on an ignore that matches nothing. When the first
+# kernel imports NumPy, add `ignore_imports = ["capex_engine.distributions.*.kernel -> numpy"]`
+# (use `*.kernel.**` if a kernel becomes a package) in the same PR.
 
 [[tool.importlinter.contracts]]
 id = "scipy-contained"
