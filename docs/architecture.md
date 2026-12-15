@@ -71,7 +71,7 @@ flowchart LR
   - `PresetSource` is the outbound port, owned by application, like tax-engine's `JurisdictionSource`: `packs() -> tuple[PackInfo, ...]` and `presets(pack: str) -> tuple[Preset, ...]`.
   - **Input types** live in application: `EventDraft`, `InflationDraft` and `PortfolioDraft` mirror the domain types. `id`, `name`, `lifetime`, `cost` and `cost_as_of` are required; `current_age`, `quantity`, `renewal` and the inflation assumptions are optional, each with a fallback in `Defaults`. The domain never sees a draft or a default.
 - **Domain** is pure calculation with no I/O.
-  - `domain.model`: the `Distribution` and `DistributionFamily` protocols, `FamilyRegistry`, `Fit`, `Quantiles`, `Param`, events, `InflationModel`, `CategoryInflation`, portfolio, settings (`ForecastSettings`, `Period`, `View`, `Step`, `Currency`), presets (`Preset`, `PackInfo`, `PresetOrigin`, `Source`), the forecast types and the value types (`Money`, `Rate`, `Duration`, `CategoryId`, `Renewal`). Pure Python and `Decimal`.
+  - `domain.model`: the `Distribution` and `DistributionFamily` protocols, `FamilyRegistry`, `Fit`, `Quantiles`, `Param`, events, `InflationModel`, `CategoryInflation`, portfolio, settings (`ForecastSettings`, `Period`, `View`, `Step`, `Currency`), presets (`Preset`, `PackInfo`, `PresetOrigin`, `Source`, `FittedFrom`), the forecast types and the value types (`Money`, `Rate`, `Duration`, `CategoryId`, `Renewal`). Pure Python and `Decimal`.
   - `domain.numerics`: the forecast pipeline, `forecast(portfolio, settings, kernels) -> ReserveForecast`, and its parts: discretiser, FFT renewal, dollar mapping, convolution, quadrature over shared assumptions. It also defines `Grid`, `Pmf`, the `Kernel` protocol and `KernelRegistry`, which plugin kernels import.
 - **Adapters:** `YamlPresetSource(roots, families: FamilyRegistry)` reads the pack folders it is given and builds distributions through the registry. `PresetPacks` holds the list of pack packages and gives their folders (`roots()`), as tax-engine's `JurisdictionPackages` does. Neither imports a plugin.
 - **Plugin packages:** `distributions/` (Dirac, Weibull, lognormal) and `packs/`, the equivalent of tax-engine's `jurisdictions/`. Each distribution plugin has a pure `model.py` and a vectorised `kernel.py`. Each pack is a Python package whose YAML ships as package data.
@@ -234,10 +234,11 @@ Preset(id, name, lifetime, cost, cost_as_of,
        category: CategoryId | None,        # optional in packs; passed through to the draft
        origin: PresetOrigin)
 PackInfo(name: str, version: str)
-Source(title: str, url: str, retrieved: date)
+Source(title: str, url: str, retrieved: date)   # title and url must not be blank
 PresetOrigin(
     preset_id: str,
-    fitted_from: Mapping[str, Quantiles],  # per assumption, e.g. {"lifetime": Quantiles(4y, 6y, 9y)}
+    fitted_from: Mapping[str, FittedFrom], # per assumption, e.g. {"lifetime": Quantiles(4y, 6y, 9y)};
+                                           # FittedFrom = Quantiles[Duration] | Quantiles[Money] | Quantiles[Rate]
     source: Source,
 )
 ```

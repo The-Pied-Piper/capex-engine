@@ -9,7 +9,17 @@ from capex_engine.domain.model.distribution import (
     Quantiles,
 )
 from capex_engine.domain.model.enums import Period, Renewal, Step, View
+from capex_engine.domain.model.events import CapexEvent
 from capex_engine.domain.model.forecast import PeriodDistribution, ReserveForecast
+from capex_engine.domain.model.inflation import CategoryInflation, InflationModel
+from capex_engine.domain.model.portfolio import Portfolio
+from capex_engine.domain.model.presets import (
+    FittedFrom,
+    PackInfo,
+    Preset,
+    PresetOrigin,
+    Source,
+)
 from capex_engine.domain.model.settings import ForecastSettings
 from capex_engine.domain.model.values import (
     DAYS_PER_YEAR,
@@ -22,7 +32,9 @@ from capex_engine.domain.model.values import (
 
 __all__ = [
     "DAYS_PER_YEAR",
+    "CapexEvent",
     "CategoryId",
+    "CategoryInflation",
     "Currency",
     "Distribution",
     "DistributionFamily",
@@ -30,14 +42,21 @@ __all__ = [
     "ForecastSettings",
     "FamilyRegistry",
     "Fit",
+    "InflationModel",
+    "FittedFrom",
     "Money",
+    "PackInfo",
     "Param",
     "Period",
+    "Portfolio",
     "PeriodDistribution",
+    "Preset",
+    "PresetOrigin",
     "Quantiles",
     "Rate",
     "Renewal",
     "ReserveForecast",
+    "Source",
     "Step",
     "View",
 ]
