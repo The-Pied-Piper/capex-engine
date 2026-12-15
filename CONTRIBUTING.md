@@ -9,7 +9,7 @@ uv sync --extra dev --locked
 uv run --extra dev --locked ruff check .
 uv run --extra dev --locked ruff format --check .
 uv run --extra dev --locked mypy src tests
-uv run --extra dev --locked lint-imports   # skip until src/capex_engine/factory.py exists
+uv run --extra dev --locked lint-imports
 uv run --extra dev --locked python -m pytest
 uv build
 ```
@@ -29,7 +29,7 @@ python -m pip install -e ".[dev]"
 python -m ruff check .
 python -m ruff format --check .
 python -m mypy src tests
-lint-imports   # skip until src/capex_engine/factory.py exists
+lint-imports
 python -m pytest
 python -m build
 ```
@@ -40,7 +40,7 @@ CI runs on Python 3.12 to 3.15 for pull requests targeting `main` and pushes to 
 
 ## Architecture rules
 
-`docs/architecture.md` is the design, and the import-linter contracts in `pyproject.toml` are its enforced copy. Change both in the same pull request as the code that changes the design. CI and the pre-commit hook skip `lint-imports` until `src/capex_engine/factory.py` exists, because the contracts name modules that are not written yet; the PR that adds the factory must make them pass. When a kernel first needs SciPy, add the `ignore_imports` line described next to the `scipy-contained` contract.
+`docs/architecture.md` is the design, and the import-linter contracts in `pyproject.toml` are its enforced copy. Change both in the same pull request as the code that changes the design. The package folders the contracts name exist as empty `__init__.py` files, so every contract resolves. When the first kernel imports NumPy, add the `ignore_imports` line described next to the `numpy-contained` contract; when a kernel first needs SciPy, do the same for the `scipy-contained` contract. import-linter fails on an ignore that matches nothing, which is why neither is there yet.
 
 ## Docstrings
 
