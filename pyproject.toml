@@ -96,6 +96,19 @@ layers = [
 ]
 
 [[tool.importlinter.contracts]]
+id = "adapters-use-ports-only"
+name = "Adapters import only application.ports and the domain"
+type = "forbidden"
+source_modules = ["capex_engine.adapters"]
+forbidden_modules = ["capex_engine.application"]
+# The one way in. The ports package does not exist yet, so an unmatched ignore is not an error here.
+ignore_imports = [
+    "capex_engine.adapters.** -> capex_engine.application.ports",
+    "capex_engine.adapters.** -> capex_engine.application.ports.**",
+]
+unmatched_ignore_imports_alerting = "none"
+
+[[tool.importlinter.contracts]]
 id = "model-stays-plain"
 name = "Numerics may use the model, never the reverse"
 type = "layers"
