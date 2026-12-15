@@ -1,0 +1,85 @@
+from dataclasses import FrozenInstanceError
+from decimal import Decimal
+
+import pytest
+
+from capex_engine.domain.model import DAYS_PER_YEAR, Duration, Money, Rate
+
+
+def usd(amount: str) -> Money:
+    return Money(Decimal(amount), "USD")
+
+
+def test_money_adds_and_subtracts_in_one_currency() -> None:
+    assert usd("1.25") + usd("2.50") == usd("3.75")
+    assert usd("5") - usd("1.5") == usd("3.5")
+    assert -usd("2") == usd("-2")
+
+
+def test_money_scales_by_a_number() -> None:
+    assert usd("2.5") * 3 == usd("7.5")
+    assert Decimal("0.5") * usd("10") == usd("5")
+    assert usd("10") / 4 == usd("2.5")
+
+
+def test_money_rejects_mixing_currencies() -> None:
+    eur = Money(Decimal(1), "EUR")
+    with pytest.raises(ValueError, match="USD and EUR|USD.*EUR"):
+        usd("1") + eur
+    with pytest.raises(ValueError):
+        usd("1") - eur
+    with pytest.raises(ValueError):
+        _ = usd("1") < eur
+    assert usd("1") != eur  # equality is allowed and is simply False
+
+
+def test_money_compares_in_one_currency() -> None:
+    assert usd("1") < usd("2")
+    assert usd("2") <= usd("2")
+    assert usd("3") > usd("2")
+    assert usd("2") >= usd("2")
+
+
+@pytest.mark.parametrize("code", ["usd", "US", "USDX", "U$D", "ÜSD", ""])
+def test_money_rejects_a_bad_currency_code(code: str) -> None:
+    with pytest.raises(ValueError, match="ISO 4217"):
+        Money(Decimal(1), code)
+
+
+def test_money_rounds_to_cents_only_when_asked() -> None:
+    third = usd("10") / 3
+    assert third.amount == Decimal(10) / 3  # full precision kept
+    assert (third * 3).amount == Decimal(10) / 3 * 3
+    assert third.rounded() == usd("3.33")
+    assert usd("0.125").rounded() == usd("0.12")  # half to even
+    assert usd("0.135").rounded() == usd("0.14")
+
+
+def test_money_is_immutable() -> None:
+    with pytest.raises(FrozenInstanceError):
+        usd("1").amount = Decimal(2)  # type: ignore[misc]
+
+
+def test_rate_is_a_decimal() -> None:
+    rate = Rate("0.02")
+    assert isinstance(rate, Decimal)
+    assert rate == Decimal("0.02")
+    assert Decimal(100) * rate == Decimal(2)
+
+
+def test_duration_holds_days() -> None:
+    assert Duration(Decimal(30)).days == Decimal(30)
+
+
+def test_duration_converts_to_and_from_years() -> None:
+    seven = Duration.from_years(Decimal("7.0"))
+    assert seven.days == Decimal("7.0") * DAYS_PER_YEAR
+    assert seven.years == Decimal("7.0")
+    assert Duration.from_years(2).days == Decimal("730.5")
+    assert Duration(Decimal("365.25")).years == Decimal(1)
+
+
+def test_duration_is_immutable_and_comparable_by_value() -> None:
+    assert Duration(Decimal(5)) == Duration(Decimal(5))
+    with pytest.raises(FrozenInstanceError):
+        Duration(Decimal(5)).days = Decimal(6)  # type: ignore[misc]

@@ -170,7 +170,7 @@ Quantiles[T](p10: T, p50: T, p90: T)     # plain-language low / typical / high
 # value types and settings enums (domain.model)
 Money(amount: Decimal, currency: Currency)   Currency = str (ISO 4217)
 Rate(Decimal)                                # 0.02 = 2% a year
-Duration(days: Decimal)                      # "7.0y" parses to this
+Duration(days: Decimal)                      # "7.0y" parses to this; a year is 365.25 days
 CategoryId = str
 Renewal = Enum(LIKE_NEW)                     # more kinds later
 Period = Enum(MONTH, QUARTER, YEAR)
