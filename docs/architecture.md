@@ -68,7 +68,7 @@ flowchart LR
   - `ForecastService(kernels: KernelRegistry, defaults: Defaults)`. Its `forecast(draft: PortfolioDraft, settings: ForecastSettings) -> ReserveForecast` resolves the draft into a domain `Portfolio`, filling every assumption the caller left empty from `Defaults`, then calls the domain pipeline. It holds no ports.
   - `PresetCatalog(source: PresetSource)`. `packs() -> tuple[PackInfo, ...]`, `presets(pack) -> tuple[Preset, ...]` and `event_from(preset_id) -> EventDraft` turn presets into drafts the caller can edit. Fields a preset doesn't cover (such as `current_age` and `quantity`) stay empty for `ForecastService` to fill.
   - `PresetSource` is the outbound port, owned by application, like tax-engine's `JurisdictionSource`: `packs() -> tuple[PackInfo, ...]` and `presets(pack: str) -> tuple[Preset, ...]`.
-  - **Input types** live in application: `EventDraft`, `InflationDraft` and `PortfolioDraft` mirror the domain types with every assumption optional, and `Defaults` holds the fallback for each one. The domain never sees a draft or a default.
+  - **Input types** live in application: `EventDraft`, `InflationDraft` and `PortfolioDraft` mirror the domain types. `lifetime` and `cost` are required; `current_age`, `quantity`, `renewal` and the inflation assumptions are optional, each with a fallback in `Defaults`. The domain never sees a draft or a default.
 - **Domain** is pure calculation with no I/O.
   - `domain.model`: the `Distribution` and `DistributionFamily` protocols, `FamilyRegistry`, `Fit`, events, `InflationModel`, `CategoryInflation`, portfolio, settings (`ForecastSettings`, `Period`, `View`, `Step`, `Currency`), presets (`Preset`, `PackInfo`, `PresetOrigin`, `Source`), the forecast types and the value types (`Money`, `Rate`, `Duration`, `CategoryId`, `Renewal`). Pure Python and `Decimal`.
   - `domain.numerics`: the forecast pipeline, `forecast(portfolio, settings, kernels) -> ReserveForecast`, and its parts: discretiser, FFT renewal, dollar mapping, convolution, quadrature over shared assumptions. It also defines `Grid`, `Pmf`, the `Kernel` protocol and `KernelRegistry`, which plugin kernels import.
@@ -120,7 +120,8 @@ capex_engine/
 | Model stays plain | `layers` (inside domain) | `domain.numerics` above `domain.model`: numerics may use the model, never the reverse |
 | Plugins stay plugins | `forbidden` | `distributions` and `packs` never import `application`, `adapters`, `registrations` or `factory` |
 | Plugins are independent | `independence` + `forbidden` | Distribution plugins never import each other (`independence` over `capex_engine.distributions.*`); `packs` never imports `distributions` or `domain.numerics` (packs are data) |
-| No I/O in the core | `forbidden` | Sources: `domain`, `application`, `distributions`, `registrations`, `factory`. Forbidden: `yaml`. `allow_indirect_imports = true`, so `factory → adapters → yaml` passes. Only the outbound adapters read files |
+| Packs are independent | `independence` | Packs never import each other (`capex_engine.packs.*`) |
+| No I/O in the core | `forbidden` | Sources: `domain`, `application`, `distributions`, `packs`, `registrations`, `factory`. Forbidden: `yaml`. `allow_indirect_imports = true`, so `factory → adapters → yaml` passes. Only the outbound adapters read files |
 | Core never imports a plugin | `forbidden` | `domain`, `application` and `adapters` never import `distributions` or `packs` |
 | Plugin models stay pure | `forbidden` | `capex_engine.distributions.*.model` never imports `capex_engine.distributions.*.kernel` or `capex_engine.domain.numerics` |
 | NumPy is contained | `forbidden` | Source modules: `domain.model`, `application`, `adapters`, `registrations`, `factory`, `packs`, `distributions`. Forbidden: `numpy`. `allow_indirect_imports = true`, so `application → domain.numerics → numpy` is allowed. `ignore_imports = ["capex_engine.distributions.*.kernel -> numpy"]` lets kernels import it (use `*.kernel.**` if a kernel becomes a package) |
@@ -200,6 +201,7 @@ Portfolio(events: tuple[CapexEvent, ...], inflation: InflationModel)
 
 Preset(id, name, lifetime, cost, cost_as_of, category, renewal, origin: PresetOrigin)
 PackInfo(name: str, version: str)
+Source(title: str, url: str, retrieved: date)
 PresetOrigin(
     preset_id: str,
     fitted_from: Mapping[str, Mapping[str, object]],  # per assumption, e.g. {"lifetime": {"p10": ..., "p50": ..., "p90": ...}}
@@ -207,14 +209,17 @@ PresetOrigin(
 )
 ```
 
-**Drafts and defaults live in application, not the domain.** Callers build a `PortfolioDraft` of `EventDraft`s, where any assumption may be left empty. `Defaults` is an application type; `registrations.defaults()` builds the value (economy inflation `Dirac(2%)`, category offset `Dirac(0)`, current age `Dirac(0)`, quantity 1, renewal like-new) and the factory injects it into `ForecastService`, which resolves the draft into a complete domain `Portfolio` before calling the domain. Changing a default, or using another family as one, is a one-line change in registrations.
+**Drafts and defaults live in application, not the domain.** Callers build a `PortfolioDraft` of `EventDraft`s, where the assumptions that have a fallback may be left empty. `Defaults` is an application type; `registrations.defaults()` builds the value (economy inflation `Dirac(2%)`, category offset `Dirac(0)`, current age `Dirac(0)`, quantity 1, renewal like-new) and the factory injects it into `ForecastService`, which resolves the draft into a complete domain `Portfolio` before calling the domain. Changing a default, or using another family as one, is a one-line change in registrations.
 
 ```python
 # application.inputs
 EventDraft(id, name, lifetime, cost, cost_as_of,                  # required
-           current_age=None, quantity=None, category=None,
-           renewal=None, origin=None)                             # empty = use Defaults
-InflationDraft(economy=None, categories={})
+           current_age=None, quantity=None, renewal=None,         # None = use Defaults
+           category=None, origin=None)                            # None passes through
+InflationDraft(
+    economy: Distribution[Rate] | None = None,                    # None = Defaults.economy_inflation
+    categories: Mapping[CategoryId, Distribution[Rate] | None] = {},
+)   # a category an event uses that is missing here, or None, gets Defaults.category_offset
 PortfolioDraft(events: tuple[EventDraft, ...], inflation: InflationDraft = InflationDraft())
 Defaults(economy_inflation, category_offset, current_age, quantity, renewal)
 ```
@@ -304,8 +309,8 @@ presets:
 | Inflation | Three layers: economy-wide (default Dirac 2%), category offsets, asset-specific via the cost distribution. One uncertain rate in v1; persistence over time later |
 | Distribution plugins | Every family is a plugin, Dirac included; the domain names none. Weibull and lognormal ship to prove the seam. Each plugin splits into a pure model and a vectorised kernel |
 | Defaults | Callers send drafts; `Defaults` (an application type, built in registrations) fills empty assumptions in `ForecastService`. No assumption has a default in the domain |
-| Plugin wiring | Only `registrations` imports plugins. Registries (families, kernels) and pack folders are built fresh there and injected by the factory, as in tax-engine. No global registries |
-| Cost | A distribution, Dirac by default |
+| Plugin wiring | Only `registrations` imports plugins. Registries (families, kernels) are built fresh there; `PACKS` is an immutable module-level list. The factory injects them, as in tax-engine. No global registries |
+| Cost | A distribution; presets use Dirac until there is data for a range |
 | Output | Full per-period and cumulative distributions as quantile tables; the engine does the yearly roll-up; risk levels are queries |
 | Explanation | No text trace. Drivers are structured data on the result; fit misfit is on the `Fit` a fitter returns |
 | Accuracy knobs | Public, with safe defaults |
