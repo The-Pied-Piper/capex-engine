@@ -1,7 +1,6 @@
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal
-from typing import Any
 
 import pytest
 
@@ -44,6 +43,6 @@ def test_defaults_match_the_architecture() -> None:
         {"inflation_points": 0},
     ],
 )
-def test_invalid_settings_are_rejected(change: dict[str, Any]) -> None:
+def test_invalid_settings_are_rejected(change: dict[str, object]) -> None:
     with pytest.raises(ValueError):
-        replace(make(), **change)
+        replace(make(), **change)  # type: ignore[arg-type]
