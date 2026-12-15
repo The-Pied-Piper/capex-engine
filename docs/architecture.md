@@ -71,7 +71,7 @@ flowchart LR
   - `PresetSource` is the outbound port, owned by application, like tax-engine's `JurisdictionSource`: `packs() -> tuple[PackInfo, ...]` and `presets(pack: str) -> tuple[Preset, ...]`.
   - **Input types** live in application: `EventDraft`, `InflationDraft` and `PortfolioDraft` mirror the domain types. `id`, `name`, `lifetime`, `cost` and `cost_as_of` are required; `current_age`, `quantity`, `renewal` and the inflation assumptions are optional, each with a fallback in `Defaults`. The domain never sees a draft or a default.
 - **Domain** is pure calculation with no I/O.
-  - `domain.model`: the `Distribution` and `DistributionFamily` protocols, `FamilyRegistry`, `Fit`, events, `InflationModel`, `CategoryInflation`, portfolio, settings (`ForecastSettings`, `Period`, `View`, `Step`, `Currency`), presets (`Preset`, `PackInfo`, `PresetOrigin`, `Source`), the forecast types and the value types (`Money`, `Rate`, `Duration`, `CategoryId`, `Renewal`). Pure Python and `Decimal`.
+  - `domain.model`: the `Distribution` and `DistributionFamily` protocols, `FamilyRegistry`, `Fit`, `Quantiles`, `Param`, events, `InflationModel`, `CategoryInflation`, portfolio, settings (`ForecastSettings`, `Period`, `View`, `Step`, `Currency`), presets (`Preset`, `PackInfo`, `PresetOrigin`, `Source`), the forecast types and the value types (`Money`, `Rate`, `Duration`, `CategoryId`, `Renewal`). Pure Python and `Decimal`.
   - `domain.numerics`: the forecast pipeline, `forecast(portfolio, settings, kernels) -> ReserveForecast`, and its parts: discretiser, FFT renewal, dollar mapping, convolution, quadrature over shared assumptions. It also defines `Grid`, `Pmf`, the `Kernel` protocol and `KernelRegistry`, which plugin kernels import.
 - **Adapters:** `YamlPresetSource(roots, families: FamilyRegistry)` reads the pack folders it is given and builds distributions through the registry. `PresetPacks` holds the list of pack packages and gives their folders (`roots()`), as tax-engine's `JurisdictionPackages` does. Neither imports a plugin.
 - **Plugin packages:** `distributions/` (Dirac, Weibull, lognormal) and `packs/`, the equivalent of tax-engine's `jurisdictions/`. Each distribution plugin has a pure `model.py` and a vectorised `kernel.py`. Each pack is a Python package whose YAML ships as package data.
@@ -89,7 +89,8 @@ There is no trace or text renderer. The explanations a user needs are structured
 ```text
 capex_engine/
   domain/                  pure calculation, no I/O
-    model/                 Distribution, DistributionFamily, FamilyRegistry, Fit, value types,
+    model/                 Distribution, DistributionFamily, FamilyRegistry, Fit, Quantiles,
+                           Param, value types,
                            events, inflation, portfolio, presets, settings, forecast types
                            (pure Python, Decimal)
     numerics/              forecast pipeline: discretiser, FFT renewal, dollar mapping,
@@ -122,7 +123,7 @@ capex_engine/
 | Plugins stay plugins | `forbidden` | `distributions` and `packs` never import `application`, `adapters`, `registrations` or `factory` |
 | Plugins are independent | `independence` + `forbidden` | Distribution plugins never import each other (`independence` over `capex_engine.distributions.*`); `packs` never imports `distributions` or `domain.numerics` (packs are data) |
 | Packs are independent | `independence` | Packs never import each other (`capex_engine.packs.*`) |
-| No file access in the core | `forbidden` | Sources: `domain`, `application`. Forbidden: `pathlib`, `io`, `importlib.resources`. Reading files is the outbound adapters' job |
+| No file access in the core | `forbidden` | Sources: `domain`, `application`. Forbidden: `pathlib`, `io`, `importlib` (import-linter can't name `importlib.resources` itself, as a subpackage of an external package). Reading files is the outbound adapters' job |
 | YAML only in adapters | `forbidden` | Sources: `domain`, `application`, `distributions`, `packs`, `registrations`, `factory`. Forbidden: `yaml`. `allow_indirect_imports = true`, so `factory → adapters → yaml` passes. Only the outbound adapters read files |
 | Core never imports a plugin | `forbidden` | `domain`, `application` and `adapters` never import `distributions` or `packs` |
 | Plugin models stay pure | `forbidden` | `capex_engine.distributions.*.model` never imports `capex_engine.distributions.*.kernel` or `capex_engine.domain.numerics` |
@@ -164,7 +165,7 @@ FamilyRegistry   # family name -> DistributionFamily; built in registrations,
 Fit[D](distribution: D, misfit: float)   # what a fitter returns
 Quantiles[T](p10: T, p50: T, p90: T)     # plain-language low / typical / high
 
-# value types (domain.model)
+# value types and settings enums (domain.model)
 Money(amount: Decimal, currency: Currency)   Currency = str (ISO 4217)
 Rate(Decimal)                                # 0.02 = 2% a year
 Duration(days: Decimal)                      # "7.0y" parses to this
@@ -215,7 +216,10 @@ CapexEvent(
 
 Portfolio(events: tuple[CapexEvent, ...], inflation: InflationModel)
 
-Preset(id, name, lifetime, cost, cost_as_of, category, renewal, origin: PresetOrigin)
+Preset(id, name, lifetime, cost, cost_as_of,
+       renewal: Renewal,                   # required in packs
+       category: CategoryId | None,        # optional in packs; passed through to the draft
+       origin: PresetOrigin)
 PackInfo(name: str, version: str)
 Source(title: str, url: str, retrieved: date)
 PresetOrigin(
