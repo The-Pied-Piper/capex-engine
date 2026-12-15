@@ -163,6 +163,7 @@ class DistributionFamily(Protocol):
 
 FamilyRegistry   # family name -> DistributionFamily; built in registrations,
                  # used by YamlPresetSource and by callers parsing wire data
+                 # register(family), get(name); ValueError on a duplicate or unknown name
 
 Fit[D](distribution: D, misfit: float)   # what a fitter returns
 Quantiles[T](p10: T, p50: T, p90: T)     # plain-language low / typical / high
