@@ -183,13 +183,19 @@ View = Enum(PER_PERIOD, CUMULATIVE)
 Step = Enum(DAY, WEEK, MONTH)                # accuracy knob; DAY is the default
 
 # domain.numerics
-Grid    # evenly spaced points with a unit: time (days), money (smallest currency unit) or rate
-Pmf     # probabilities on a Grid; wraps an array, never leaves numerics and plugin kernels
-class Kernel(Protocol):
-    def discretise(self, dist: Distribution, grid: Grid) -> Pmf: ...  # vectorised CDF
+Grid(unit, step, size, start=0.0)   # `size` evenly spaced points; unit is Unit.TIME (days),
+                                    # Unit.MONEY (smallest currency unit) or Unit.RATE (per year)
+Pmf(grid, probabilities)   # probabilities on a Grid; wraps an array, never leaves numerics
+                           # and plugin kernels. Non-negative, finite, one per grid point, sum
+                           # at most 1 (+1e-9); the missing mass is the tail beyond the grid.
+                           # The stored array is a read-only copy
+class Kernel[T](Protocol):
+    def discretise(self, dist: Distribution[T], grid: Grid) -> Pmf: ...  # vectorised CDF
     # one method for every grid: lifetimes on the time grid, costs on the money
     # grid, shared rates at the quadrature points
 KernelRegistry   # family name -> Kernel, built in registrations, injected by the factory
+                 # register(family, kernel), get(family); ValueError on a duplicate or unknown
+                 # family. Like FamilyRegistry, the caller states T on get()
 
 # plugins (distributions/<family>/model.py)
 Dirac[T](value: T)
