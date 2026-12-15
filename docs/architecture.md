@@ -118,7 +118,9 @@ capex_engine/
 | --- | --- | --- |
 | Layers point inward | `layers` | `factory → registrations → adapters → application → domain`, as in tax-engine |
 | Model stays plain | `layers` (inside domain) | `domain.numerics` above `domain.model`: numerics may use the model, never the reverse |
-| Plugins stay plugins | `forbidden` | `distributions` and `packs` never import `application`, `adapters`, `registrations` or `factory`. They may import the domain only |
+| Plugins stay plugins | `forbidden` | `distributions` and `packs` never import `application`, `adapters`, `registrations` or `factory` |
+| Plugins are independent | `independence` + `forbidden` | Distribution plugins never import each other (`independence` over `capex_engine.distributions.*`); `packs` never imports `distributions` or `domain.numerics` (packs are data) |
+| No I/O in the core | `forbidden` | Sources: `domain`, `application`, `distributions`, `registrations`, `factory`. Forbidden: `yaml`. `allow_indirect_imports = true`, so `factory → adapters → yaml` passes. Only the outbound adapters read files |
 | Core never imports a plugin | `forbidden` | `domain`, `application` and `adapters` never import `distributions` or `packs` |
 | Plugin models stay pure | `forbidden` | `capex_engine.distributions.*.model` never imports `capex_engine.distributions.*.kernel` or `capex_engine.domain.numerics` |
 | NumPy is contained | `forbidden` | Source modules: `domain.model`, `application`, `adapters`, `registrations`, `factory`, `packs`, `distributions`. Forbidden: `numpy`. `allow_indirect_imports = true`, so `application → domain.numerics → numpy` is allowed. `ignore_imports = ["capex_engine.distributions.*.kernel -> numpy"]` lets kernels import it (use `*.kernel.**` if a kernel becomes a package) |
@@ -126,7 +128,7 @@ capex_engine/
 
 `include_external_packages = true` is set once, in the global `[tool.importlinter]` section, so the NumPy and SciPy contracts can name external packages.
 
-"Arrays don't escape" is not an import rule, so a test enforces it instead: `domain.numerics` works on its own `Grid` and `Pmf` wrappers internally, everything it returns is plain Python, and a test asserts that no field of a `ReserveForecast` holds a NumPy object.
+"Arrays don't escape" is not an import rule, so a test enforces it instead: `domain.numerics` and the plugin kernels work on `Grid` and `Pmf` wrappers, everything it returns is plain Python, and a test asserts that no field of a `ReserveForecast` holds a NumPy object.
 
 Dependencies: PyYAML and NumPy are required. SciPy is optional for v1; Weibull, lognormal and Dirac can be written with NumPy alone, so SciPy is added only when a plugin needs it.
 
@@ -157,7 +159,7 @@ Fit[D](distribution: D, misfit: float)   # what a fitter returns
 
 # domain.numerics
 Grid    # evenly spaced points with a unit: time (days), money (cents) or rate
-Pmf     # probabilities on a Grid; wraps an array, never leaves numerics
+Pmf     # probabilities on a Grid; wraps an array, never leaves numerics and plugin kernels
 class Kernel(Protocol):
     def discretise(self, dist: Distribution, grid: Grid) -> Pmf: ...  # vectorised CDF
     # one method for every grid: lifetimes on the time grid, costs on the money
@@ -198,7 +200,11 @@ Portfolio(events: tuple[CapexEvent, ...], inflation: InflationModel)
 
 Preset(id, name, lifetime, cost, cost_as_of, category, renewal, origin: PresetOrigin)
 PackInfo(name: str, version: str)
-PresetOrigin(preset_id: str, fitted_from: Mapping[str, Duration] | None, source: Source)
+PresetOrigin(
+    preset_id: str,
+    fitted_from: Mapping[str, Mapping[str, object]],  # per assumption, e.g. {"lifetime": {"p10": ..., "p50": ..., "p90": ...}}
+    source: Source,
+)
 ```
 
 **Drafts and defaults live in application, not the domain.** Callers build a `PortfolioDraft` of `EventDraft`s, where any assumption may be left empty. `Defaults` is an application type; `registrations.defaults()` builds the value (economy inflation `Dirac(2%)`, category offset `Dirac(0)`, current age `Dirac(0)`, quantity 1, renewal like-new) and the factory injects it into `ForecastService`, which resolves the draft into a complete domain `Portfolio` before calling the domain. Changing a default, or using another family as one, is a one-line change in registrations.
@@ -267,22 +273,24 @@ Presets are YAML data files grouped into packs. Each pack is a Python package li
 ```yaml
 # capex_engine/packs/trucking/presets.yaml
 pack: trucking
-version: 2026.1
+version: "2026.1"                       # a string, so 2026.10 stays 2026.10
 presets:
   - id: trucking.engine-overhaul
     name: Diesel engine overhaul (Class 8)
     category: heavy-trucks              # picks the category inflation layer
     lifetime:
-      weibull: { shape: 3.87, scale: 7.0y }
-      fitted_from: { p10: 4y, p50: 6y, p90: 9y }
+      family: weibull
+      params: { shape: 3.87, scale: 7.0y }
+      fitted_from: { p10: 4y, p50: 6y, p90: 9y }   # optional, on any assumption
     cost:
-      dirac: { value: 25000 USD }       # until there is data for a range
+      family: dirac
+      params: { value: 25000 USD }      # until there is data for a range
     cost_as_of: 2026-01-01
     renewal: like_new
     source: { title: "<cited source>", url: "<url>", retrieved: 2026-11-20 }
 ```
 
-- The adapter parses unit strings (`7.0y`, `25000 USD`) and looks up each family (`weibull`, `dirac`) in the injected `FamilyRegistry`, so no YAML reaches the domain.
+- Every assumption has the same shape: `family`, `params` and an optional `fitted_from`. The adapter parses unit strings (`7.0y`, `25000 USD`), looks up `family` in the injected `FamilyRegistry` and calls `from_params(params)`, so no YAML reaches the domain. The adapter rejects a non-string `version`.
 - `PresetCatalog.event_from()` gives an `EventDraft` with those values and `origin` set. The caller can change any field, and anything still empty is filled from `Defaults` at forecast time.
 - Every number needs a `source`. CI fails if one is missing, like the tax-engine rule that datasets are copied as printed.
 
