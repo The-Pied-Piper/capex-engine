@@ -9,6 +9,13 @@ from capex_engine.domain.model.distribution import (
     Quantiles,
 )
 from capex_engine.domain.model.enums import Period, Renewal, Step, View
+from capex_engine.domain.model.presets import (
+    FittedFrom,
+    PackInfo,
+    Preset,
+    PresetOrigin,
+    Source,
+)
 from capex_engine.domain.model.values import (
     DAYS_PER_YEAR,
     CategoryId,
@@ -27,12 +34,17 @@ __all__ = [
     "Duration",
     "FamilyRegistry",
     "Fit",
+    "FittedFrom",
     "Money",
+    "PackInfo",
     "Param",
     "Period",
+    "Preset",
+    "PresetOrigin",
     "Quantiles",
     "Rate",
     "Renewal",
+    "Source",
     "Step",
     "View",
 ]
