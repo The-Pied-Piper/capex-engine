@@ -57,3 +57,11 @@ def test_equality_compares_grid_and_values() -> None:
     assert Pmf(GRID, [0.1, 0.2, 0.3]) == Pmf(GRID, [0.1, 0.2, 0.3])
     assert Pmf(GRID, [0.1, 0.2, 0.3]) != Pmf(GRID, [0.1, 0.2, 0.4])
     assert Pmf(GRID, [0.1, 0.2, 0.3]) != Pmf(Grid(Unit.MONEY, 1.0, 3), [0.1, 0.2, 0.3])
+
+
+def test_grid_and_probabilities_cannot_be_reassigned() -> None:
+    pmf = Pmf(GRID, [0.1, 0.2, 0.3])
+    with pytest.raises(AttributeError):
+        pmf.grid = Grid(Unit.MONEY, 1.0, 3)  # type: ignore[misc]
+    with pytest.raises(AttributeError):
+        pmf.probabilities = np.zeros(3)  # type: ignore[misc]

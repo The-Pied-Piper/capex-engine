@@ -21,7 +21,7 @@ class Pmf:
     point. They are checked once, here, and the stored array is read-only.
     """
 
-    __slots__ = ("_probabilities", "grid")
+    __slots__ = ("_grid", "_probabilities")
 
     def __init__(self, grid: Grid, probabilities: ArrayLike | Sequence[float]) -> None:
         array = np.array(probabilities, dtype=np.float64)  # a copy, so the caller's can't change it
@@ -35,8 +35,13 @@ class Pmf:
         if total > 1 + TOLERANCE:
             raise ValueError(f"probabilities add up to {total}, which is more than 1")
         array.flags.writeable = False
-        self.grid = grid
+        self._grid = grid
         self._probabilities: NDArray[np.float64] = array
+
+    @property
+    def grid(self) -> Grid:
+        """The grid the probabilities sit on."""
+        return self._grid
 
     @property
     def probabilities(self) -> NDArray[np.float64]:
