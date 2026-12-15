@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-capex-engine is pre-1.0. Security fixes are made on the `main` branch and published as a new release on [PyPI](https://pypi.org/project/capex-engine/). Only the latest release is supported.
+capex-engine is pre-1.0. Security fixes are made on the `main` branch. There are no releases yet.
 
 ## Reporting a vulnerability
 
