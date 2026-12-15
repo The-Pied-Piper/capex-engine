@@ -2,25 +2,16 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import ROUND_HALF_EVEN, Decimal
+from types import MappingProxyType
+from typing import ClassVar
 
 type CategoryId = str
 
 DAYS_PER_YEAR = Decimal("365.25")
 """Length of a year used to convert a `Duration` to and from years (the Julian year)."""
-
-_DECIMALS = {
-    "USD": 2,
-    "CAD": 2,
-    "EUR": 2,
-    "GBP": 2,
-    "AUD": 2,
-    "CHF": 2,
-    "JPY": 0,
-    "CNY": 2,
-}
-"""The supported ISO 4217 codes, each with its number of decimal places."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,17 +21,31 @@ class Currency:
     Any other code is rejected, so a `Currency` that exists is always supported.
     """
 
+    SUPPORTED: ClassVar[Mapping[str, int]] = MappingProxyType(
+        {
+            "USD": 2,
+            "CAD": 2,
+            "EUR": 2,
+            "GBP": 2,
+            "AUD": 2,
+            "CHF": 2,
+            "JPY": 0,
+            "CNY": 2,
+        }
+    )
+    """The supported ISO 4217 codes, each with its number of decimal places."""
+
     code: str
 
     def __post_init__(self) -> None:
-        if self.code not in _DECIMALS:
-            supported = ", ".join(_DECIMALS)
+        if self.code not in self.SUPPORTED:
+            supported = ", ".join(self.SUPPORTED)
             raise ValueError(f"unsupported currency {self.code!r}; supported: {supported}")
 
     @property
     def decimals(self) -> int:
         """Decimal places of the currency's smallest unit (2 for cents, 0 for yen)."""
-        return _DECIMALS[self.code]
+        return self.SUPPORTED[self.code]
 
     def __str__(self) -> str:
         return self.code

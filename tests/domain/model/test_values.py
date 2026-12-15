@@ -60,6 +60,12 @@ def test_currency_rejects_an_unsupported_code(code: str) -> None:
         Currency(code)
 
 
+def test_supported_currencies_are_read_only() -> None:
+    assert set(Currency.SUPPORTED) == {"USD", "CAD", "EUR", "GBP", "AUD", "CHF", "JPY", "CNY"}
+    with pytest.raises(TypeError):
+        Currency.SUPPORTED["XYZ"] = 2  # type: ignore[index]
+
+
 def test_currency_knows_its_decimal_places() -> None:
     assert Currency("USD").decimals == 2
     assert Currency("JPY").decimals == 0

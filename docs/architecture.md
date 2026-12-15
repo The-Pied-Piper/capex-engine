@@ -181,7 +181,7 @@ View = Enum(PER_PERIOD, CUMULATIVE)
 Step = Enum(DAY, WEEK, MONTH)                # accuracy knob; DAY is the default
 
 # domain.numerics
-Grid    # evenly spaced points with a unit: time (days), money (cents) or rate
+Grid    # evenly spaced points with a unit: time (days), money (smallest currency unit) or rate
 Pmf     # probabilities on a Grid; wraps an array, never leaves numerics and plugin kernels
 class Kernel(Protocol):
     def discretise(self, dist: Distribution, grid: Grid) -> Pmf: ...  # vectorised CDF
