@@ -6,7 +6,7 @@
 
 **capex-engine computes how much cash to hold for capital expenditure over time.** Each asset or event has a lifetime distribution and a replacement cost. The engine returns the full distribution of spend per period and cumulatively, so any risk level (P90, P95, ...) is a query on the result.
 
-> Status: pre-alpha. The package skeleton, tooling and dependency rules are in place; the engine itself is built ticket by ticket. The design is in [docs/architecture.md](docs/architecture.md).
+> Status: pre-alpha. The tooling and dependency rules are in place; the engine itself is built ticket by ticket. The design is in [docs/architecture.md](docs/architecture.md).
 
 The engine assumes nothing about its caller: a web service, a CLI or a notebook all use the same entry points.
 

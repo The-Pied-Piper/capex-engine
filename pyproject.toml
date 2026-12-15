@@ -220,7 +220,8 @@ source_modules = [
 ]
 forbidden_modules = ["numpy"]
 allow_indirect_imports = true
-# Kernels may import NumPy. Use `*.kernel.**` if a kernel becomes a package.
+# Kernels may import NumPy; the first kernel must import it, or this ignore matches nothing and
+# import-linter fails. Use `*.kernel.**` if a kernel becomes a package.
 ignore_imports = [
     "capex_engine.distributions.*.kernel -> numpy",
 ]

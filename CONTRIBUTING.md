@@ -32,7 +32,7 @@ python -m pip install -e ".[dev]"
 python -m ruff check .
 python -m ruff format --check .
 python -m mypy src tests
-lint-imports
+lint-imports   # only once src/capex_engine/factory.py exists
 python -m pytest
 ```
 
@@ -40,7 +40,7 @@ pip does not use the uv lockfile.
 
 ## Architecture rules
 
-`docs/architecture.md` is the design, and the import-linter contracts in `pyproject.toml` are its enforced copy. Change both in the same pull request as the code that changes the design. When a kernel first needs SciPy, add the `ignore_imports` line described next to the `scipy-contained` contract.
+`docs/architecture.md` is the design, and the import-linter contracts in `pyproject.toml` are its enforced copy. Change both in the same pull request as the code that changes the design. `./dev.sh layers` skips the contracts until `src/capex_engine/factory.py` exists, because they name modules that are not written yet; the PR that adds the factory must make them pass. When a kernel first needs SciPy, add the `ignore_imports` line described next to the `scipy-contained` contract.
 
 ## Docstrings
 
