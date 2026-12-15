@@ -54,11 +54,12 @@ class Dirac[T: DiracValue]:
     def cdf(self, x: T) -> float:
         """0.0 below the value and 1.0 at or above it.
 
-        Raises `ValueError` for money in another currency, like `Money` comparisons do.
+        Raises `TypeError` for a different kind of value and `ValueError` for money in another
+        currency.
         """
+        if not isinstance(x, type(self.value)):
+            raise TypeError(f"expected {type(self.value).__name__}, got {type(x).__name__}")
         if isinstance(self.value, Money):
-            if not isinstance(x, Money):
-                raise TypeError(f"expected Money, got {type(x)}")
             return 1.0 if x >= self.value else 0.0
         return 1.0 if _amount(x) >= _amount(self.value) else 0.0
 

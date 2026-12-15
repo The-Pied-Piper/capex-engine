@@ -67,3 +67,8 @@ def test_family_registers_under_its_name() -> None:
     families.register(DiracFamily())
     family: DistributionFamily[Rate] = families.get("dirac")
     assert family.from_params({"value": Rate("0.02")}).cdf(Rate("0.02")) == 1.0
+
+
+def test_cdf_rejects_another_kind_of_value() -> None:
+    with pytest.raises(TypeError, match="expected Duration"):
+        Dirac(Duration(Decimal(1))).cdf(Money(Decimal(5), USD))  # type: ignore[arg-type]
