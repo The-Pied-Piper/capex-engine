@@ -1,0 +1,45 @@
+"""Forecast settings: scope, output, economics and accuracy. None of these is an assumption."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
+
+from capex_engine.domain.model.enums import Period, Step, View
+from capex_engine.domain.model.values import Currency, Duration, Money
+
+
+@dataclass(frozen=True, slots=True)
+class ForecastSettings:
+    """What to forecast and how finely to compute it."""
+
+    start: date
+    horizon: Duration
+    currency: Currency
+    report_period: Period = Period.YEAR
+    views: frozenset[View] = frozenset({View.PER_PERIOD, View.CUMULATIVE})
+    time_step: Step = Step.DAY
+    money_step: Money | None = None
+    """Size of one money grid cell; `None` lets the numerics choose."""
+    tail_tolerance: float = 1e-9
+    """Probability mass the calculation may cut off in the tails."""
+    inflation_points: int = 16
+    """Quadrature points used to integrate the shared (inflation) assumptions."""
+
+    def __post_init__(self) -> None:
+        if self.horizon.days <= Decimal(0):
+            raise ValueError("horizon must be longer than zero")
+        if not self.views:
+            raise ValueError("views must name at least one view")
+        if self.money_step is not None:
+            if self.money_step.currency != self.currency:
+                raise ValueError(
+                    f"money_step is in {self.money_step.currency} but currency is {self.currency}"
+                )
+            if self.money_step.amount <= Decimal(0):
+                raise ValueError("money_step must be positive")
+        if not 0.0 < self.tail_tolerance < 1.0:
+            raise ValueError("tail_tolerance must be between 0 and 1, exclusive")
+        if self.inflation_points < 1:
+            raise ValueError("inflation_points must be at least 1")
