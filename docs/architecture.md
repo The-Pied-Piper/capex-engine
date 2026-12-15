@@ -40,6 +40,7 @@ flowchart LR
   caller --> psvc
   caller --> inputs
   caller --> model
+  factory --> model
   factory --> registrations
   factory --> yaml
   factory --> fsvc
@@ -68,7 +69,7 @@ flowchart LR
   - `ForecastService(kernels: KernelRegistry, defaults: Defaults)`. Its `forecast(draft: PortfolioDraft, settings: ForecastSettings) -> ReserveForecast` resolves the draft into a domain `Portfolio`, filling every assumption the caller left empty from `Defaults`, then calls the domain pipeline. It holds no ports.
   - `PresetCatalog(source: PresetSource)`. `packs() -> tuple[PackInfo, ...]`, `presets(pack) -> tuple[Preset, ...]` and `event_from(preset_id) -> EventDraft` turn presets into drafts the caller can edit. Fields a preset doesn't cover (such as `current_age` and `quantity`) stay empty for `ForecastService` to fill.
   - `PresetSource` is the outbound port, owned by application, like tax-engine's `JurisdictionSource`: `packs() -> tuple[PackInfo, ...]` and `presets(pack: str) -> tuple[Preset, ...]`.
-  - **Input types** live in application: `EventDraft`, `InflationDraft` and `PortfolioDraft` mirror the domain types. `lifetime` and `cost` are required; `current_age`, `quantity`, `renewal` and the inflation assumptions are optional, each with a fallback in `Defaults`. The domain never sees a draft or a default.
+  - **Input types** live in application: `EventDraft`, `InflationDraft` and `PortfolioDraft` mirror the domain types. `id`, `name`, `lifetime`, `cost` and `cost_as_of` are required; `current_age`, `quantity`, `renewal` and the inflation assumptions are optional, each with a fallback in `Defaults`. The domain never sees a draft or a default.
 - **Domain** is pure calculation with no I/O.
   - `domain.model`: the `Distribution` and `DistributionFamily` protocols, `FamilyRegistry`, `Fit`, events, `InflationModel`, `CategoryInflation`, portfolio, settings (`ForecastSettings`, `Period`, `View`, `Step`, `Currency`), presets (`Preset`, `PackInfo`, `PresetOrigin`, `Source`), the forecast types and the value types (`Money`, `Rate`, `Duration`, `CategoryId`, `Renewal`). Pure Python and `Decimal`.
   - `domain.numerics`: the forecast pipeline, `forecast(portfolio, settings, kernels) -> ReserveForecast`, and its parts: discretiser, FFT renewal, dollar mapping, convolution, quadrature over shared assumptions. It also defines `Grid`, `Pmf`, the `Kernel` protocol and `KernelRegistry`, which plugin kernels import.
@@ -121,7 +122,8 @@ capex_engine/
 | Plugins stay plugins | `forbidden` | `distributions` and `packs` never import `application`, `adapters`, `registrations` or `factory` |
 | Plugins are independent | `independence` + `forbidden` | Distribution plugins never import each other (`independence` over `capex_engine.distributions.*`); `packs` never imports `distributions` or `domain.numerics` (packs are data) |
 | Packs are independent | `independence` | Packs never import each other (`capex_engine.packs.*`) |
-| No I/O in the core | `forbidden` | Sources: `domain`, `application`, `distributions`, `packs`, `registrations`, `factory`. Forbidden: `yaml`. `allow_indirect_imports = true`, so `factory → adapters → yaml` passes. Only the outbound adapters read files |
+| No file access in the core | `forbidden` | Sources: `domain`, `application`. Forbidden: `pathlib`, `io`, `importlib.resources`. Reading files is the outbound adapters' job |
+| YAML only in adapters | `forbidden` | Sources: `domain`, `application`, `distributions`, `packs`, `registrations`, `factory`. Forbidden: `yaml`. `allow_indirect_imports = true`, so `factory → adapters → yaml` passes. Only the outbound adapters read files |
 | Core never imports a plugin | `forbidden` | `domain`, `application` and `adapters` never import `distributions` or `packs` |
 | Plugin models stay pure | `forbidden` | `capex_engine.distributions.*.model` never imports `capex_engine.distributions.*.kernel` or `capex_engine.domain.numerics` |
 | NumPy is contained | `forbidden` | Source modules: `domain.model`, `application`, `adapters`, `registrations`, `factory`, `packs`, `distributions`. Forbidden: `numpy`. `allow_indirect_imports = true`, so `application → domain.numerics → numpy` is allowed. `ignore_imports = ["capex_engine.distributions.*.kernel -> numpy"]` lets kernels import it (use `*.kernel.**` if a kernel becomes a package) |
@@ -145,18 +147,32 @@ class Distribution[T](Protocol):
     family: str                        # "dirac", "weibull", "lognormal", ...
     def cdf(self, x: T) -> float: ...   # scalar, for previews and fits
 
-    def params(self) -> Mapping[str, object]: ...   # inverse of from_params, for wire data
+    def params(self) -> Mapping[str, Param]: ...    # inverse of from_params
 
 class DistributionFamily(Protocol):
     name: str
-    def from_params(self, params: Mapping[str, object]) -> Distribution: ...
-    def fit_quantiles(self, p10, p50, p90) -> Fit | None: ...
+    def from_params(self, params: Mapping[str, Param]) -> Distribution: ...
+    # Param = float | Duration | Money | Rate: always parsed domain values, never
+    # unit strings. Parsing "7.0y" or "25000 USD" is the YAML adapter's job, and
+    # the job of callers such as capex-service for wire data
+    def fit_quantiles(self, q: Quantiles) -> Fit | None: ...
     # None when the family can't be fitted from quantiles (e.g. Dirac)
 
 FamilyRegistry   # family name -> DistributionFamily; built in registrations,
                  # used by YamlPresetSource and by callers parsing wire data
 
 Fit[D](distribution: D, misfit: float)   # what a fitter returns
+Quantiles[T](p10: T, p50: T, p90: T)     # plain-language low / typical / high
+
+# value types (domain.model)
+Money(amount: Decimal, currency: Currency)   Currency = str (ISO 4217)
+Rate(Decimal)                                # 0.02 = 2% a year
+Duration(days: Decimal)                      # "7.0y" parses to this
+CategoryId = str
+Renewal = Enum(LIKE_NEW)                     # more kinds later
+Period = Enum(MONTH, QUARTER, YEAR)
+View = Enum(PER_PERIOD, CUMULATIVE)
+Step = Enum(DAY, WEEK, MONTH)                # accuracy knob; DAY is the default
 
 # domain.numerics
 Grid    # evenly spaced points with a unit: time (days), money (cents) or rate
@@ -204,7 +220,7 @@ PackInfo(name: str, version: str)
 Source(title: str, url: str, retrieved: date)
 PresetOrigin(
     preset_id: str,
-    fitted_from: Mapping[str, Mapping[str, object]],  # per assumption, e.g. {"lifetime": {"p10": ..., "p50": ..., "p90": ...}}
+    fitted_from: Mapping[str, Quantiles],  # per assumption, e.g. {"lifetime": Quantiles(4y, 6y, 9y)}
     source: Source,
 )
 ```
@@ -221,7 +237,13 @@ InflationDraft(
     categories: Mapping[CategoryId, Distribution[Rate] | None] = {},
 )   # a category an event uses that is missing here, or None, gets Defaults.category_offset
 PortfolioDraft(events: tuple[EventDraft, ...], inflation: InflationDraft = InflationDraft())
-Defaults(economy_inflation, category_offset, current_age, quantity, renewal)
+Defaults(
+    economy_inflation: Distribution[Rate],
+    category_offset: Distribution[Rate],
+    current_age: Distribution[Duration],
+    quantity: int,
+    renewal: Renewal,
+)
 ```
 
 **Settings** hold scope, output, economics and accuracy. Accuracy knobs are public, with safe defaults. Nothing here is an assumption, so nothing here is a distribution.
@@ -311,7 +333,7 @@ presets:
 | Defaults | Callers send drafts; `Defaults` (an application type, built in registrations) fills empty assumptions in `ForecastService`. No assumption has a default in the domain |
 | Plugin wiring | Only `registrations` imports plugins. Registries (families, kernels) are built fresh there; `PACKS` is an immutable module-level list. The factory injects them, as in tax-engine. No global registries |
 | Cost | A distribution; presets use Dirac until there is data for a range |
-| Output | Full per-period and cumulative distributions as quantile tables; the engine does the yearly roll-up; risk levels are queries |
+| Output | Full per-period and cumulative distributions as quantile tables; the engine rolls up to the reporting period; risk levels are queries |
 | Explanation | No text trace. Drivers are structured data on the result; fit misfit is on the `Fit` a fitter returns |
 | Accuracy knobs | Public, with safe defaults |
 | Architecture | Hexagonal, mirroring tax-engine: domain, application with ports, adapters, plugin packages, registrations, composition root |
