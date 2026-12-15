@@ -1,14 +1,14 @@
 # Research: water heater and appliance lifetimes and installed costs (rental and homeowner pack)
 
 Ticket: #50. Feeds #38 (the rental pack presets) and the decision in #53 (how published lifetime figures become P10/P50/P90). Sister note: [rental-hvac.md](rental-hvac.md).
-Retrieved: 2026-12-15, unless a row says otherwise.
+Retrieved: read on 2026-12-15 through a fetch tool that serves stored copies of each page. The stored-copy dates the tool reported are in the Sources list (an unknown date is marked).
 
 This note records what the sources publish, with what each figure *means*. It does not decide how a figure becomes a P10, P50 or P90. Where this note turns a published range into percentiles, it says so and calls it an assumption.
 
 ## How to read this note
 
 - **Sourced** means a number printed in the source. **Derived** means we computed it from sourced numbers (the formula is shown). **Estimate** means a judgment with no source behind it. No estimates were made for this note.
-- **How the sources were read (important).** As in the HVAC note, the hosts of the DOE, EIA and LBNL documents (eia.gov, energy.gov, www1.eere.energy.gov, govinfo.gov, osti.gov, regulations.gov) could not be downloaded from the research environment. Every figure below was read through a web-fetch tool that returns a text summary of the page, from a stored copy of the page (dates in the notes below). That tool only returns the first 120,000 characters of a document. This had two consequences: (1) the DOE final rules and technical support documents (TSDs) could be read only up to their summary sections, so the lifetime sections (IV.F.6 and chapter 8 appendices) were out of reach; (2) the EIA report was readable only up to about page 80, so its **dishwasher, clothes washer and clothes dryer pages (about pp. 97 to 105 per the contents list) were not read**. We also tried the EIA appendices, the EIA Annual Energy Outlook (AEO) assumptions documents and the DOE rulemaking pages; none put the missing pages within reach. Direct downloads and regulations.gov were blocked by the network policy.
+- **How the sources were read (important).** As in the HVAC note, the hosts of the DOE, EIA and LBNL documents (eia.gov, energy.gov, www1.eere.energy.gov, govinfo.gov, osti.gov, regulations.gov) could not be downloaded from the research environment. Every figure below was read through a web-fetch tool that returns a text summary of the page, from a stored copy of the page (dates in the notes below). That tool only returns the first 120,000 characters of a document. This had two consequences: (1) the DOE final rules and technical support documents (TSDs) could be read only up to their summary sections, so the lifetime sections (IV.F.6 and chapter 8 appendices) were out of reach; (2) the EIA report was readable only to about page 94 (the cut-off fell inside the electric range table), so its **dishwasher, clothes washer and clothes dryer pages (about pp. 97 to 105 per the contents list) were not read**. We also tried the EIA appendices, the EIA Annual Energy Outlook (AEO) assumptions documents and the DOE rulemaking pages; none put the missing pages within reach. Direct downloads and regulations.gov were blocked by the network policy.
 - A figure marked **verify** was read at lower confidence (for example a table column that came out jumbled). Open the page named and check it before a preset is built on it.
 - The EIA Weibull footnotes are printed as "(scale, shape, delay)", the order EIA states in its heat pump footnote (see [rental-hvac.md](rental-hvac.md)). A check below confirms that order for most rows.
 
@@ -30,7 +30,7 @@ One row per product. Costs are 2022 dollars for the unit shown, from [EIA, Mar 2
 | Gas range, oven, cooktop | see below | 920 oven, 460 cooktop (2020 base and later) | not found | 15 | EIA: (14.56, 5.73). Mean mismatch, see check |
 | Electric range, oven, cooktop | see below | 770 oven, 620 cooktop (base) | not found | 17 | EIA: (16.88, 6.99). Mean mismatch, see check |
 
-The ticket named gas storage water heaters at "$750 (top-mount) to $1,130 (side-mount)". Those two numbers are the **refrigerator** top-mount and side-mount costs (EIA pp. 77 and 78: 750 and 1,130), not a water heater. They were mixed up in the ticket text; the water heater costs are in the section below.
+The ticket named gas storage water heaters at "$750 (top-mount) to $1,130 (side-mount)". Those two numbers are the **refrigerator** top-mount and side-mount costs (EIA pp. 77 and 78: 750 and 1,130), not a water heater. They match the refrigerator pages (the gas storage row also contains 740 and 1,130, but the columns could not be aligned), so the ticket text most likely mixed them up; the water heater costs are in the section below.
 
 ## Water heaters
 
@@ -64,7 +64,7 @@ A second, clearer cost source is EIA's AEO assumptions table: [AEO2022 Residenti
 
 - **DOE average: 15.2 years.** DOE's 2024 dishwasher final rule, section I.A ([Federal Register 2024-04-24, 2024-08212](https://www.govinfo.gov/content/pkg/FR-2024-04-24/html/2024-08212.htm), also [DOE PDF](https://www.energy.gov/sites/default/files/2024-04/dw_dfr_km1.pdf)): "the average lifetime of dishwashers, which is estimated to be 15.2 years" (section IV.F.6, not reachable). The 2022 TSD says the same ([dw-tsd.pdf](https://www.energy.gov/sites/default/files/2022-01/dw-tsd.pdf), executive summary). Kind: average.
 - **DOE 2012 rule: 15.4 years.** [TSD chapter 8, section 8.2.3](https://www1.eere.energy.gov/buildings/appliance_standards/pdfs/dw_dfr_tsd_ch8_rev.pdf): "calculated the average lifetime for both product classes at 15.4 years" (Figure 8.2.3 is labelled mean 15.43 years). This section gives the Weibull formula and points to Appendix 8D for the values; **we could not reach Appendix 8D**. Data gathered 2010.
-- **A fragment of DOE's distribution** appears in the National Academies review: DOE's table lists "Weibul distribution with shape parameter 16.25, and location parameter 2.18" and "average=15.4 years, minimum=5 years and maximum=50 years", with the maximum taken as the 99th percentile ([chapter 7, Table 4A.2, p. 96](https://www.nationalacademies.org/read/25992/chapter/7); the committee's comment on Appendix 8.D.3 is at p. 97). **Do not use "16.25" and "2.18" as shape and delay without checking.** A shifted Weibull with delay 2.18 and mean 15.4 needs scale times Gamma(1+1/shape) = 13.22, and Gamma(1+1/shape) cannot go below about 0.886, so a scale of 16.25 is impossible (checked, derived). The review's text probably mislabels the parameters (for example, 16.25 may be a scale, with a different shape). The only reliable parts are the average (15.4), the minimum (5), the maximum (50) and that the maximum is a P99.
+- **A fragment of DOE's distribution** appears in the National Academies review: DOE's table lists "Weibul distribution with shape parameter 16.25, and location parameter 2.18" and "average=15.4 years, minimum=5 years and maximum=50 years", with the maximum taken as the 99th percentile ([chapter 7, Table 4A.2, p. 96](https://www.nationalacademies.org/read/25992/chapter/7); the committee's comment on Appendix 8.D.3 is at about p. 96 to 97, page read from a text copy). **Do not use "16.25" and "2.18" as shape and delay without checking.** A shifted Weibull with delay 2.18 and mean 15.4 needs scale times Gamma(1+1/shape) = 13.22, and Gamma(1+1/shape) cannot go below about 0.886, so a scale of 16.25 is impossible (checked, derived). The review's text probably mislabels the parameters (for example, 16.25 may be a scale, with a different shape). If 16.25 is a scale and 2.18 a shape with delay 0, the mean would be about 14.4 and the P99 about 33 (derived), which fits neither the stated 15.4 nor 50, so the table does not look self-consistent as quoted. The only reliable parts are the average (15.4), the minimum (5), the maximum (50) and that the maximum is a P99.
 - **Cost (2010 dollars, 2012 rule).** TSD chapter 8, Table 8.2.6, standard baseline unit: product price $327.45, installation $303.00, total installed cost $630.45 (compact: $621.43). **Cost (2020 dollars, 2022 TSD).** Table ES.3.6.1, standard-size average installed cost: baseline $441, rising to $617 at the highest efficiency level (EL4); compact baseline $485. These are costs DOE used for its savings model, in different dollar years that disagree with each other ($630 in 2010 dollars against $441 in 2020 dollars is a large drop; we could not see why, for example a change of what the installation figure covers). Neither is EIA's number.
 - EIA's dishwasher page: **not read.**
 
@@ -81,7 +81,7 @@ A second, clearer cost source is EIA's AEO assumptions table: [AEO2022 Residenti
 ## Refrigerators and freezers
 
 - **EIA, p. 77 (top-mount, 19 ft3) and p. 78 (side-mount, 25 ft3).** Average life 15 years in every column, no range. Weibull footnote (scale, shape, delay) **(10.26, 1.28, 5.13)**; the fetch tool found no source named for it. Total installed cost 2022 dollars: top-mount "670 750 740 750 760 760 750 760" and side-mount "1,400 1,130 1,130 1,130 1,160 1,470" (columns not aligned, verify). A third read of the refrigerator table (a later page with columns 2015 base, 2020 base, 2022 standard, ENERGY STAR) gave retail costs of 1,190 (2015 base) and 920 (2020 base) and said installed cost equals retail cost; this appears to be a different refrigerator type (probably bottom-mount, p. 79 area), and we could not tell which. Verify.
-- **EIA freezers.** Chest (p. 84): life 21 years, retail 510 (2015 base), 590 (2020 base), 680 later; Weibull (21.96, 1.83, 1). Upright (p. 85): life 21 years, retail 690, 880, 830; "assume same lifetime as chest freezers". Retail costs, not installed.
+- **EIA freezers.** Chest (p. 83 or 84, verify): life 21 years, retail 510 (2015 base), 590 (2020 base), 680 later; Weibull (21.96, 1.83, 1). Upright (next page): life 21 years, retail 690, 880, 830; "assume same lifetime as chest freezers". Retail costs, not installed.
 - **AEO2022 Table 2** (2017 dollars): top-mount 19 ft3 refrigerator $700 minimum and $880 best.
 - **LBNL fit** (Lutz 2011): refrigerators, Table 11, 20 observations (RECS data only): median 17.68, shape 1.272, delay 8.874, scale 11.75, mean 19.77. Freezers, Table 12: median 21.21, shape 1.885, delay 6.459, scale 17.92, mean 22.36. These are *longer* than EIA's 15 years for refrigerators. The paper also treats second refrigerators separately (Table 13: scale 53.449, shape 1.827; no usable range).
 - No DOE refrigerator average was gathered (not in the ticket's sources).
@@ -94,7 +94,7 @@ EIA pp. 87 to 94, 2022 dollars (retail and installed as printed; installed cost 
 |---|---|---|---|---|
 | Gas cooktop | 87 | 15 | 420 (2015 base), 460 later | (14.56, 5.73) |
 | Gas oven | 88 | 15 | 870 (2015 base), 920 later | (14.56, 5.73) |
-| Gas range | 89 | 15 | 2,900 (2015 base), 920 later (verify: the 2,900 does not match the oven and cooktop) | not shown separately |
+| Gas range | 89 | 15 | 2,900 (2015 base), 920 later (verify: the 2,900 is probably a misread; a second read suggested about 900 in 2015) | not shown separately |
 | Electric cooktop | 92 | 17 | 620 base, 1,230 high efficiency | (16.88, 6.99) |
 | Electric oven | 93 | 17 | 770 base, 870 high efficiency | (16.88, 6.99) |
 | Electric range | 94 | not read | not read (table cut off) | not read |
@@ -123,8 +123,8 @@ quantile = delay + scale x (-ln(1-p))^(1/shape). Years. The "mean check" compare
 | EIA gas storage | 15.1, 1.76, 1 | 5.2 | 13.3 | 25.3 | 14.44 | 14.5 (match) |
 | EIA electric storage | 15.7, 1.57, 1 | 4.7 | 13.4 | 27.7 | 15.10 | 15.1 (match) |
 | EIA gas tankless | 21.3, 1.76, 1 | 6.9 | 18.3 | 35.2 | 19.96 | 20 (match) |
-| EIA refrigerator | 10.26, 1.28, 5.13 | 6.9 | 12.8 | 24.8 | 14.64 | 15 (close, rounding) |
-| EIA chest freezer | 21.96, 1.83, 1 | 7.4 | 19.0 | 35.6 | 20.51 | 21 (close) |
+| EIA refrigerator | 10.26, 1.28, 5.13 | 6.9 | 12.8 | 24.8 | 14.64 | 15 (0.4 years under; unexplained) |
+| EIA chest freezer | 21.96, 1.83, 1 | 7.4 | 19.0 | 35.6 | 20.51 | 21 (0.5 years under; unexplained) |
 | EIA gas cooking, delay 0 | 14.56, 5.73, 0 | 9.8 | 13.7 | 16.8 | 13.47 | 15 (**does not match**) |
 | EIA electric cooking, delay 0 | 16.88, 6.99, 0 | 12.2 | 16.0 | 19.0 | 15.79 | 17 (**does not match**) |
 | LBNL gas storage | 11.64, 1.307, 3.196 | 5.3 | 12.0 | 25.2 | 13.93 | median 11.99, mean 13.93 (match) |
@@ -132,7 +132,7 @@ quantile = delay + scale x (-ln(1-p))^(1/shape). Years. The "mean check" compare
 | LBNL refrigerator | 11.75, 1.272, 8.874 | 10.9 | 17.7 | 31.5 | 19.78 | median 17.68, mean 19.77 (match) |
 | LBNL freezer | 17.92, 1.885, 6.459 | 11.9 | 21.2 | 34.4 | 22.36 | median 21.21, mean 22.36 (match) |
 
-Notes: the match for the EIA water heaters and the LBNL fits confirms the parameter order. The cooking rows miss by about 1.5 years; adding a delay of 1 year gives means of 14.5 and 16.8, so the printed averages may have been computed from three parameters and the fetch tool may have dropped the delay. **Verify the cooking Weibulls against the PDF before use.** The long upper tails (P90 of 25 to 35 years) are what a two- or three-parameter Weibull gives, not evidence that units last that long.
+Notes: the match for the EIA water heaters and the LBNL fits confirms the parameter order. The cooking rows miss by about 1.5 years; adding a delay of 1 year gives means of 14.5 and 16.8, so one possible explanation (a guess, not confirmed) is that the printed averages come from three parameters and the fetch tool dropped the delay. **Verify the cooking Weibulls against the PDF before use.** The long upper tails (P90 of 25 to 35 years) are what a two- or three-parameter Weibull gives, not evidence that units last that long.
 
 ## Assumptions and estimates
 
@@ -160,10 +160,10 @@ No estimates were made to fill gaps. Anything below is an assumption a later tic
 
 1. EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023: https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf (read up to about p. 94; stored copy dated 2026-12-14)
 2. EIA, AEO2022 Residential Demand Module assumptions, Mar 2022: https://www.eia.gov/outlooks/AEO/assumptions/pdf/residential.pdf (stored copy 2026-12-03); EIA AEO RDM assumptions: https://www.eia.gov/outlooks/aeo/assumptions/pdf/RDM_Assumptions.pdf (stored copy 2026-12-08)
-3. DOE, Energy Conservation Standards for Consumer Water Heaters, final rule 2024-05-06: https://www.govinfo.gov/content/pkg/FR-2024-05-06/html/2024-09209.htm; proposed rule: https://www.energy.gov/sites/default/files/2023-07/DOE%20EERE_ECS%20Consumer%20Water%20Heaters_NOPR_0.pdf
+3. DOE, Energy Conservation Standards for Consumer Water Heaters, final rule 2024-05-06: https://www.govinfo.gov/content/pkg/FR-2024-05-06/html/2024-09209.htm (stored copy 2026-12-09); proposed rule: https://www.energy.gov/sites/default/files/2023-07/DOE%20EERE_ECS%20Consumer%20Water%20Heaters_NOPR_0.pdf
 4. DOE, Energy Conservation Standards for Dishwashers, direct final rule 2024-04-24: https://www.govinfo.gov/content/pkg/FR-2024-04-24/html/2024-08212.htm ; 2022 TSD: https://www.energy.gov/sites/default/files/2022-01/dw-tsd.pdf ; 2012 TSD chapter 8: https://www1.eere.energy.gov/buildings/appliance_standards/pdfs/dw_dfr_tsd_ch8_rev.pdf
-5. DOE, Energy Conservation Standards for Residential Clothes Washers, final rule, Mar 2024: https://www.energy.gov/sites/default/files/2024-02/clothes-washer-ecs-dfr.pdf
-6. DOE, Energy Conservation Standards for Consumer Clothes Dryers, final rule 2024-03-12: https://regulations.justia.com/regulations/fedreg/2024/03/12/2024-04765.html (Federal Register 2024-04765)
+5. DOE, Energy Conservation Standards for Residential Clothes Washers, final rule, Mar 2024: https://www.energy.gov/sites/default/files/2024-02/clothes-washer-ecs-dfr.pdf (stored copy 2026-11-20)
+6. DOE, Energy Conservation Standards for Consumer Clothes Dryers, final rule 2024-03-12: https://regulations.justia.com/regulations/fedreg/2024/03/12/2024-04765.html (Federal Register 2024-04765; stored copy date unknown)
 7. Lutz et al., Using National Survey Data to Estimate Lifetimes of Residential Appliances, LBNL, Oct 2011: https://www.osti.gov/servlets/purl/1182737
 8. National Academies, review of DOE's lifetime method, chapter 7: https://www.nationalacademies.org/read/25992/chapter/7
 9. InterNACHI life expectancy chart (opinion): https://nachi.org/life-expectancy
