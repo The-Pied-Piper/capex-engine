@@ -16,8 +16,10 @@ from capex_engine.domain.model import (
     Money,
     Param,
     Portfolio,
+    PresetOrigin,
     Rate,
     Renewal,
+    Source,
 )
 
 
@@ -49,6 +51,7 @@ def make_event(**changes: Any) -> CapexEvent:
         quantity=1,
         category="trucks",
         renewal=Renewal.LIKE_NEW,
+        origin=None,
     )
     return replace(event, **changes)
 
@@ -132,3 +135,9 @@ def test_the_category_mapping_is_a_read_only_copy() -> None:
     assert set(inflation.categories) == {"trucks"}
     with pytest.raises(TypeError):
         inflation.categories["x"] = CategoryInflation(offset=_Fixed(Rate("0")))  # type: ignore[index]
+
+
+def test_an_event_may_carry_the_origin_of_its_preset() -> None:
+    origin = PresetOrigin("engine", {}, Source("ATRI", "https://example.com", date(2026, 11, 20)))
+    assert make_event(origin=origin).origin == origin
+    assert make_event().origin is None

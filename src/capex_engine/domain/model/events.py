@@ -8,6 +8,7 @@ from datetime import date
 from capex_engine.domain.model._checks import require_distribution
 from capex_engine.domain.model.distribution import Distribution
 from capex_engine.domain.model.enums import Renewal
+from capex_engine.domain.model.presets import PresetOrigin
 from capex_engine.domain.model.values import CategoryId, Duration, Money
 
 
@@ -18,6 +19,7 @@ class CapexEvent:
     `lifetime`, `cost` and `current_age` are per asset. `cost` is in the money of
     `cost_as_of`; inflation applies from that date. `quantity` identical units share one
     computation. `category` picks the layer-2 inflation, or only the economy when `None`.
+    `origin` says which preset the event came from, or is `None` for a custom event.
     """
 
     id: str
@@ -29,6 +31,7 @@ class CapexEvent:
     quantity: int
     category: CategoryId | None
     renewal: Renewal
+    origin: PresetOrigin | None
 
     def __post_init__(self) -> None:
         require_distribution("CapexEvent", "lifetime", self.lifetime)
