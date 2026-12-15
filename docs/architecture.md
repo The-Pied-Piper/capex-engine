@@ -8,7 +8,7 @@ Service and frontend design live in their own repositories.
 
 ## Components
 
-The engine is hexagonal and mirrors tax-engine's layout. Layers are enforced by import-linter: `factory → registrations → adapters → application → domain`. Plugin packages sit outside the layers and are governed by their own contracts, as `jurisdictions/` are in tax-engine.
+The engine is hexagonal and mirrors the layout of [tax-engine](https://github.com/The-Pied-Piper/tax-engine) (`src/tax_engine`); later mentions of tax-engine refer to that repo. Layers are enforced by import-linter: `factory → registrations → adapters → application → domain`. Plugin packages sit outside the layers and are governed by their own contracts, as `jurisdictions/` are in tax-engine.
 
 ```mermaid
 flowchart LR
