@@ -61,7 +61,7 @@ case "$cmd" in
     "$0" test "$@"
     ;;
   build) uv build ;;
-  docker-check) docker compose run --rm --build dev ./dev.sh check ;;
+  docker-check) docker compose run --rm --build -T dev ./dev.sh check ;;
   docker-shell) docker compose run --rm --build dev bash ;;
   docker-build) docker compose build dev ;;
   help | -h | --help) usage ;;

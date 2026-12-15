@@ -12,8 +12,6 @@ services:
       - venv:/opt/venv
     environment:
       UV_PROJECT_ENVIRONMENT: /opt/venv
-    stdin_open: true
-    tty: true
 
 volumes:
   venv:

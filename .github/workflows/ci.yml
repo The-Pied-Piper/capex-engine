@@ -18,6 +18,8 @@ jobs:
   check:
     name: check (py${{ matrix.python-version }})
     runs-on: ubuntu-latest
+    env:
+      UV_PYTHON: ${{ matrix.python-version }}
     strategy:
       # Let every version finish, so one failure shows all the versions that fail.
       fail-fast: false
