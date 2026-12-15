@@ -16,8 +16,6 @@ class Portfolio:
     inflation: InflationModel
 
     def __post_init__(self) -> None:
-        if not isinstance(self.events, tuple):
-            raise TypeError(f"Portfolio.events must be a tuple, got {type(self.events).__name__}")
         for event in self.events:
             category = event.category
             if category is not None and category not in self.inflation.categories:

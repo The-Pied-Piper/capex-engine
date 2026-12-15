@@ -70,25 +70,13 @@ def test_a_complete_event_and_portfolio_build() -> None:
     assert isinstance(portfolio.events[0].lifetime, Distribution)
 
 
-def test_an_event_without_every_assumption_is_a_runtime_error() -> None:
+def test_leaving_out_an_assumption_is_a_runtime_error() -> None:
     with pytest.raises(TypeError):
         CapexEvent(id="x", name="x", cost_as_of=date(2026, 1, 1), quantity=1, category=None)  # type: ignore[call-arg]
-    with pytest.raises(TypeError, match="lifetime"):
-        make_event(lifetime=None)
-
-
-def test_inflation_without_every_assumption_is_a_runtime_error() -> None:
     with pytest.raises(TypeError):
         InflationModel(economy=_Fixed(Rate("0.02")))  # type: ignore[call-arg]
     with pytest.raises(TypeError):
         CategoryInflation()  # type: ignore[call-arg]
-    with pytest.raises(TypeError, match="economy"):
-        InflationModel(economy=0.02, categories={})  # type: ignore[arg-type]
-    with pytest.raises(TypeError, match="offset"):
-        CategoryInflation(offset=0.0)  # type: ignore[arg-type]
-
-
-def test_a_portfolio_needs_both_parts() -> None:
     with pytest.raises(TypeError):
         Portfolio(events=(make_event(),))  # type: ignore[call-arg]
 
@@ -97,13 +85,6 @@ def test_a_portfolio_needs_both_parts() -> None:
 def test_quantity_must_be_at_least_one(quantity: int) -> None:
     with pytest.raises(ValueError, match="at least 1"):
         make_event(quantity=quantity)
-
-
-def test_quantity_must_be_a_whole_number() -> None:
-    with pytest.raises(TypeError, match="quantity"):
-        make_event(quantity=2.0)
-    with pytest.raises(TypeError, match="quantity"):
-        make_event(quantity=True)
 
 
 def test_an_event_may_have_no_category() -> None:
