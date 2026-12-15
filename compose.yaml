@@ -1,0 +1,19 @@
+# Development container. `docker compose run --rm dev ./dev.sh check` or ./dev.sh docker-check.
+services:
+  dev:
+    build:
+      context: .
+      args:
+        PYTHON_VERSION: "3.12"
+    working_dir: /app
+    volumes:
+      - .:/app
+      # Keep the container's environment out of the host checkout's .venv.
+      - venv:/opt/venv
+    environment:
+      UV_PROJECT_ENVIRONMENT: /opt/venv
+    stdin_open: true
+    tty: true
+
+volumes:
+  venv:
