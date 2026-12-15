@@ -121,16 +121,17 @@ capex_engine/
 | Layers point inward | `layers` | `factory → registrations → adapters → application → domain`, as in tax-engine |
 | Model stays plain | `layers` (inside domain) | `domain.numerics` above `domain.model`: numerics may use the model, never the reverse |
 | Plugins stay plugins | `forbidden` | `distributions` and `packs` never import `application`, `adapters`, `registrations` or `factory` |
-| Plugins are independent | `independence` + `forbidden` | Distribution plugins never import each other (`independence` over `capex_engine.distributions.*`); `packs` never imports `distributions` or `domain.numerics` (packs are data) |
+| Plugins are independent | `independence` | Distribution plugins never import each other (`capex_engine.distributions.*`) |
+| Packs are data | `forbidden` | `packs` never imports `distributions` or `domain.numerics` |
 | Packs are independent | `independence` | Packs never import each other (`capex_engine.packs.*`) |
-| No file access in the core | `forbidden` | Sources: `domain`, `application`. Forbidden: `pathlib`, `io`, `importlib` (import-linter can't name `importlib.resources` itself, as a subpackage of an external package). Reading files is the outbound adapters' job |
+| No file access in the core | `forbidden` | Sources: `domain`, `application`. Forbidden: `pathlib`, `io`, `importlib` (import-linter can't name `importlib.resources` itself, as a subpackage of an external package). Reading files is the outbound adapters' job. The builtin `open()` can't be caught by an import contract and is left to review |
 | YAML only in adapters | `forbidden` | Sources: `domain`, `application`, `distributions`, `packs`, `registrations`, `factory`. Forbidden: `yaml`. `allow_indirect_imports = true`, so `factory → adapters → yaml` passes. Only the outbound adapters read files |
 | Core never imports a plugin | `forbidden` | `domain`, `application` and `adapters` never import `distributions` or `packs` |
 | Plugin models stay pure | `forbidden` | `capex_engine.distributions.*.model` never imports `capex_engine.distributions.*.kernel` or `capex_engine.domain.numerics` |
 | NumPy is contained | `forbidden` | Source modules: `domain.model`, `application`, `adapters`, `registrations`, `factory`, `packs`, `distributions`. Forbidden: `numpy`. `allow_indirect_imports = true`, so `application → domain.numerics → numpy` is allowed. `ignore_imports = ["capex_engine.distributions.*.kernel -> numpy"]` lets kernels import it (use `*.kernel.**` if a kernel becomes a package) |
 | SciPy is contained | `forbidden` | Source: `capex_engine`. Forbidden: `scipy`, with `allow_indirect_imports = true`. No `ignore_imports` in v1: import-linter fails on an ignore that matches nothing. When a kernel first needs SciPy, add `"capex_engine.distributions.*.kernel -> scipy"` in the same PR |
 
-`include_external_packages = true` is set once, in the global `[tool.importlinter]` section, so the NumPy and SciPy contracts can name external packages.
+`include_external_packages = true` is set once, in the global `[tool.importlinter]` section, so the contracts that name external packages (file access, YAML, NumPy, SciPy) can do so.
 
 "Arrays don't escape" is not an import rule, so a test enforces it instead: `domain.numerics` and the plugin kernels work on `Grid` and `Pmf` wrappers, everything it returns is plain Python, and a test asserts that no field of a `ReserveForecast` holds a NumPy object.
 
@@ -342,5 +343,3 @@ presets:
 | Accuracy knobs | Public, with safe defaults |
 | Architecture | Hexagonal, mirroring tax-engine: domain, application with ports, adapters, plugin packages, registrations, composition root |
 | NumPy and SciPy | Numerics is part of the domain. NumPy only there and in plugin kernels; the model never imports numerics; SciPy only in kernels and optional in v1. Enforced by import-linter |
-
-**Still open:** which industry pack ships first.
