@@ -102,7 +102,7 @@ capex_engine/
   adapters/
     outbound/              YamlPresetSource, PresetPacks
   distributions/           plugins
-    dirac/
+    dirac/                 model.py: Dirac, DiracFamily; kernel.py: DiracKernel
     weibull/
       model.py             parameters + fitter, pure Python
       kernel.py            vectorised CDF (NumPy, SciPy allowed)
@@ -198,7 +198,9 @@ KernelRegistry   # family name -> Kernel, built in registrations, injected by th
                  # family. Like FamilyRegistry, the caller states T on get()
 
 # plugins (distributions/<family>/model.py)
-Dirac[T](value: T)
+Dirac[T](value: T)        # T is Duration, Money or Rate. Its kernel puts all the mass on the first
+                          # grid point at or after the value (below the grid: the first point;
+                          # past the grid: none, so it is all tail)
 Weibull(shape: float, scale: Duration)
 Lognormal(median: Duration, sigma: float)
 
