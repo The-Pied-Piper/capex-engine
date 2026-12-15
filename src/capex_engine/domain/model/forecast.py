@@ -58,7 +58,7 @@ class PeriodDistribution:
         probs = [q for q, _ in self.table]
         i = bisect_left(probs, p)
         p1, m1 = self.table[i]
-        if i == 0 or p1 == p:
+        if p1 == p:
             return m1
         p0, m0 = self.table[i - 1]
         share = Decimal((p - p0) / (p1 - p0))
