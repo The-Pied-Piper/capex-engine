@@ -289,6 +289,8 @@ PeriodDistribution(
 )
 ```
 
+The table runs from probability 0 to 1, and neither probabilities nor amounts decrease, so every `p` in [0, 1] has a quantile. `quantile(p)` raises `ValueError` outside [0, 1]. Both methods interpolate linearly between table points, and `cdf` clamps to 0 below the first amount and 1 at or above the last. `ForecastSettings` rejects a non-positive horizon, empty `views`, a `money_step` that is non-positive or in another currency than `currency`, `tail_tolerance` outside (0, 1), and `inflation_points` below 1.
+
 ## How the calculation works
 
 All six steps live in the domain, in `domain.numerics.forecast()`. `ForecastService` only resolves the draft and calls it. The engine computes the distributions deterministically, by weighing probabilities with FFT convolutions. Nothing is sampled. Monte Carlo is kept as the test oracle, and as the route to assets that affect each other, should that ever be modelled.
