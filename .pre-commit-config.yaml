@@ -30,7 +30,7 @@ repos:
       - id: lint-imports
         name: import-linter
         # Skipped until the composition root exists (the contracts name modules not yet written).
-        entry: bash -c 'test -f src/capex_engine/factory.py && uv run --locked --extra dev lint-imports || echo "skipped: no factory.py yet"'
+        entry: bash -c 'test ! -f src/capex_engine/factory.py || uv run --locked --extra dev lint-imports'
         language: system
         pass_filenames: false
         types: [python]

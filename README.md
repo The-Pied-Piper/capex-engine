@@ -21,7 +21,7 @@ uv sync --extra dev --locked
 uv run --extra dev --locked ruff check .
 uv run --extra dev --locked ruff format --check .
 uv run --extra dev --locked mypy src tests
-uv run --extra dev --locked lint-imports
+uv run --extra dev --locked lint-imports   # skip until src/capex_engine/factory.py exists
 uv run --extra dev --locked python -m pytest
 ```
 
