@@ -11,19 +11,6 @@ from capex_engine.domain.numerics import Grid, Pmf, Unit
 _EXPECTED: dict[Unit, str] = {Unit.TIME: "Duration", Unit.MONEY: "Money", Unit.RATE: "Rate"}
 
 
-def _position(value: DiracValue, unit: Unit) -> float:
-    """Where `value` sits on a grid of `unit`: days, the smallest currency unit, or per year."""
-    if isinstance(value, Duration):
-        found, position = Unit.TIME, value.days
-    elif isinstance(value, Money):
-        found, position = Unit.MONEY, value.amount.scaleb(value.currency.decimals)
-    else:
-        found, position = Unit.RATE, value
-    if found is not unit:
-        raise ValueError(f"a {_EXPECTED[found]} Dirac cannot go on a {unit.name} grid")
-    return float(position)
-
-
 class DiracKernel:
     """Discretises a `Dirac` onto a grid.
 
@@ -33,10 +20,23 @@ class DiracKernel:
     last point: that is the tail.
     """
 
+    @staticmethod
+    def _position(value: DiracValue, unit: Unit) -> float:
+        """Where `value` sits on a grid of `unit`: days, the smallest currency unit, or per year."""
+        if isinstance(value, Duration):
+            found, position = Unit.TIME, value.days
+        elif isinstance(value, Money):
+            found, position = Unit.MONEY, value.amount.scaleb(value.currency.decimals)
+        else:
+            found, position = Unit.RATE, value
+        if found is not unit:
+            raise ValueError(f"a {_EXPECTED[found]} Dirac cannot go on a {unit.name} grid")
+        return float(position)
+
     def discretise[T: DiracValue](self, dist: Distribution[T], grid: Grid) -> Pmf:
         if not isinstance(dist, Dirac):
             raise TypeError(f"DiracKernel needs a Dirac, got family {dist.family!r}")
-        position = _position(dist.value, grid.unit)
+        position = self._position(dist.value, grid.unit)
         # The slack stops a value that sits on a point from slipping to the next one through
         # float error, e.g. 0.02 on a grid of 0.005 steps.
         reached = grid.points() >= position - 1e-9 * grid.step
