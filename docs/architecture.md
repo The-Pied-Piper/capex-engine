@@ -104,7 +104,7 @@ capex_engine/
   distributions/           plugins
     dirac/                 model.py: Dirac, DiracFamily; kernel.py: DiracKernel
     weibull/
-      model.py             Weibull, WeibullFamily (parameters + P10/P50/P90 fitter), pure Python
+      model.py             Weibull (with optional delay), WeibullFamily (parameters + P10/P50/P90 fitter), pure Python
       kernel.py            WeibullKernel: vectorised CDF (NumPy only)
     lognormal/             model.py: Lognormal, LognormalFamily; kernel.py: LognormalKernel
   packs/                   plugins: each a package with YAML as package data
@@ -209,7 +209,7 @@ Weibull(shape: float, scale: Duration, delay: Duration = 0)   # lifetime = delay
                           # cdf(x), quantile(p) for p in [0, 1). The fitter works on the two-parameter form:
                           # least squares on ln(t) against ln(-ln(1-p)) over P10/P50/P90, and always
                           # returns delay 0; misfit is the RMS of ln(fitted/given). Needs 0 < P10 < P50 < P90,
-                          # else ValueError (never None). from_params takes an optional `delay`; params()
+                          # else ValueError (never None). `delay` must be finite and at least 0, else ValueError. from_params takes an optional `delay`; params()
                           # always returns it. A delay is a published fitting parameter, not a warranty
 Lognormal(median: Duration, sigma: float)
 
@@ -235,7 +235,7 @@ CapexEvent(
     quantity: int,                         # identical units share one computation
     category: CategoryId | None,           # picks the layer-2 inflation, else economy only
     renewal: Renewal,                      # LIKE_NEW in v1
-    origin: PresetOrigin | None,           # preset id, fitted_from, source; None if custom
+    origin: PresetOrigin | None,           # preset id, fitted_from, estimates, source; None if custom
 )
 
 Portfolio(events: tuple[CapexEvent, ...], inflation: InflationModel)
@@ -351,7 +351,7 @@ presets:
     source: { title: "<cited source>", url: "<url>", retrieved: 2026-11-20 }
 ```
 
-- Every assumption has the same shape: `family`, `params` and an optional `fitted_from`. The adapter parses unit strings (`7.0y`, `25000 USD`), looks up `family` in the injected `FamilyRegistry` and calls `from_params(params)`, so no YAML reaches the domain. The adapter rejects a non-string `version`.
+- Every assumption has the same shape: `family`, `params`, an optional `fitted_from` and an optional `estimate` note (below). The adapter parses unit strings (`7.0y`, `25000 USD`), looks up `family` in the injected `FamilyRegistry` and calls `from_params(params)`, so no YAML reaches the domain. The adapter rejects a non-string `version`.
 - `PresetCatalog.event_from()` gives an `EventDraft` with those values and `origin` set. The caller can change any field, and anything still empty is filled from `Defaults` at forecast time.
 - Every number needs a `source`. CI fails if one is missing, like the tax-engine rule that datasets are copied as printed.
 
@@ -363,7 +363,7 @@ Sources publish lifetimes in different forms, and the preset records which form 
 | --- | --- | --- |
 | **(a) Weibull parameters** (scale, shape and, if printed, delay) | `family: weibull` and `params` exactly as printed, with the `source`; no `fitted_from`. The author compares the mean of the parameters with the average printed beside them and records a mismatch in a YAML comment (EIA's cooking fits do not reproduce their own averages) | sourced |
 | **(b) P10, P50 and P90** as printed | Stored as `fitted_from` and fitted with `fit_quantiles`; `params` are the fit. A fit with misfit above 0.05 (about 5% off) is not shipped as a fit | sourced |
-| **(c) Two percentiles the source states** (for example a median and a maximum that the source says is the 99th percentile; DOE's dishwasher maximum is) | The Weibull through the two points is solved exactly, with L = -ln(1-p), shape = ln(L2/L1) / ln(t2/t1) and scale = t1 / L1^(1/shape), and stored as `params` with no `fitted_from`. Both points go in a YAML comment and the research note. A minimum or maximum whose percentile the source does not state is never read as a P-anything | sourced |
+| **(c) Two published figures that fix a Weibull:** two stated percentiles (for example a median and a maximum the source says is the 95th percentile), or an average and one stated percentile (DOE's dishwasher: average 15.4 years and a maximum of 50 that DOE takes as the 99th percentile) | The two-parameter Weibull (delay 0) through the two figures is solved and stored as `params` with no `fitted_from`. Two percentiles have a closed form: with L = -ln(1-p), shape = ln(L2/L1) / ln(t2/t1) and scale = t1 / L1^(1/shape). An average and a percentile are solved numerically for the shape at which the mean and the percentile both hold. The figures used go in a YAML comment and the research note. A minimum or maximum whose percentile the source does not state is never read as a P-anything | sourced |
 | **(d) A single average** | Estimate. The shape is borrowed from a sourced Weibull of a similar product, named in the note, and the scale is set so the mean equals the average (scale = (average - delay) / Gamma(1 + 1/shape)) | estimate |
 | **A loose range from an opinion chart** | Estimate. The low end is read as P10, the high end as P90 and the midpoint as P50; stored as `fitted_from` and fitted. A narrow range gives a very tight curve, which is a sign the range is not a spread | estimate |
 
@@ -380,9 +380,9 @@ Sources publish lifetimes in different forms, and the preset records which form 
     estimate: "Range of 8 to 10 years read as P10 and P90; P50 taken as the midpoint."
 ```
 
-**Estimates.** An assumption is an estimate when its YAML has an `estimate` note, which `YamlPresetSource` loads into `PresetOrigin.estimates`; one without a note is sourced. The note says what was assumed and how the spread was chosen, so a reviewer sees it next to the number, and a caller can show an "estimate" badge. The CI source check requires a non-blank note on every estimate and, for every assumption with `fitted_from`, that fitting it again gives its `params` with a misfit of at most 0.05. It cannot tell whether a figure ought to have been labelled an estimate; review does that.
+**Estimates.** An assumption is an estimate when its YAML has an `estimate` note, which `YamlPresetSource` loads into `PresetOrigin.estimates`; one without a note is sourced. The note says what was assumed and how the spread was chosen, so a reviewer sees it next to the number, and a caller can show an "estimate" badge. The CI source check requires a non-blank note on every estimate and, for every assumption with `fitted_from`, that fitting it again gives a curve whose P10, P50 and P90 are within 1% of the stored `params` curve's, with a misfit of at most 0.05. It cannot tell whether a figure ought to have been labelled an estimate, and it does not check the figures used for (c) or the average used for (d) against the YAML; review does that.
 
-**Delay.** The Weibull plugin takes an optional `delay`, so a published fit is stored as printed. Without it the options are worse. On the ten published fits with a delay (six at 1 year, four at 3 to 9 years), refitting a two-parameter Weibull to the P10, P50 and P90 of the published curve is close for a delay of 1 year (P10, P50 and P90 within 3%, but the first percentile 19% to 33% off) and poor for 3 to 9 years (misfit 0.03 to 0.08, P99 10% to 22% off). Dropping the delay moves the whole curve earlier: for a delay of 1 year P10 is 14% to 21% too early and P50 5% to 8%, and for 3 to 9 years P50 is 27% to 50% too early and P10 54% to 82%. The delay does not make the hazard jump: published shapes are above 1, so the hazard starts at 0 and rises. A warranty is a different thing (the item ages from day 0 and the owner pays for failures only after it ends, so the hazard steps up at expiry); it is not modelled here.
+**Delay.** The Weibull plugin takes an optional `delay`, so a published fit is stored as printed. Without it the options are worse. On the ten published fits with a delay (at 1 year: EIA's gas and electric storage water heaters, gas tankless, heat pump, dishwasher and chest freezer; at 3 to 9 years: EIA's refrigerator at 5.13 and Berkeley Lab's gas water heater at 3.2, refrigerator at 8.9 and freezer at 6.5), refitting a two-parameter Weibull to the P10, P50 and P90 of the published curve is close for a delay of 1 year (P10, P50 and P90 within 3%, but the first percentile 19% to 33% off) and poor for 3 to 9 years (misfit 0.03 to 0.08, P99 10% to 22% off). Dropping the delay moves the whole curve earlier: for a delay of 1 year P10 is 14% to 21% too early and P50 5% to 8%, and for 3 to 9 years P50 is 27% to 50% too early and P10 54% to 82%. The delay does not make the hazard jump: the published fits that have a delay have shapes of 1.17 to 2.45, above 1, so the hazard starts at 0 and rises. A warranty is a different thing (the item ages from day 0 and the owner pays for failures only after it ends, so the hazard steps up at expiry); it is not modelled here.
 
 ## Decisions
 
