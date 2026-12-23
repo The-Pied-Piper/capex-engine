@@ -38,7 +38,7 @@ The ticket quoted "$750 (top-mount) to $1,130 (side-mount)" next to the gas stor
 
 | Equipment (EIA page, unit) | 2015 installed base, low to high | 2020 installed base, low to high | 2022 current standard, low to high |
 |---|---|---|---|
-| Gas storage (p. 56, 40 gal) | 1,240 to 1,240 | 1,650 to 2,880 | 740 to 1,690 |
+| Gas storage (p. 56, 40 gal) | 1,240 to 1,240 (both rows print 1,240) | 1,650 to 2,880 | 740 to 1,690 |
 | Electric resistance storage (p. 62, 36 gal) | 590 to 940 | 710 to 1,290 | 500 to 1,310 |
 | Heat pump storage (p. 65, 36 gal) | 1,710 to 2,940 | 1,880 to 3,000 | 870 to 2,230 |
 | Gas tankless (p. 71, 199 kBtu/h) | 2,590 to 3,820 | 1,760 to 3,350 | 920 to 2,860 |
@@ -114,7 +114,7 @@ EIA states these footnotes as **two** parameters, "scale (α) and shape (β)", w
 
 - **DOE's high end is not a P90.** For the dishwasher, DOE's fit used an average of 15.4, a minimum of 5 and a maximum of 50, with the maximum read as the 99th percentile (National Academies review, see above). We did not confirm that the water heater, washer or dryer distributions were built the same way.
 - **EIA's min/max life table (AEO) is not a percentile pair.** It is the span the model uses before the Weibull shape spreads units outside it.
-- **Weibull parameters are the most direct input.** Three parameters mean a shifted Weibull: lifetime = delay + Weibull(shape, scale). The cooking rows are printed by EIA as two parameters (scale and shape, no delay), so delay 0 is what EIA printed.
+- **Weibull parameters are the most direct input.** Three parameters mean a shifted Weibull: lifetime = delay + Weibull(shape, scale). The design's `Weibull(shape, scale)` in docs/architecture.md has no delay, so a published delay cannot be entered as is: either the design changes or #38 refits (for example through `fitted_from`); that is for #38 and #53 to decide. The cooking rows are printed by EIA as two parameters (scale and shape, no delay), so delay 0 is what EIA printed.
 - **Published fits disagree with each other.** For gas storage heaters LBNL's mean is 13.9 and EIA's fit mean is 14.4; for refrigerators LBNL's mean is 19.8 and EIA's is 15. For electric storage heaters LBNL's median is 9.7 against EIA's 13.4 (derived).
 
 ## Derived figures (computed here, not published)
@@ -144,7 +144,7 @@ No estimates were made to fill gaps. Anything below is an assumption a later tic
 
 1. **Reading a range's two ends as P10 and P90.** The AEO minimum/maximum life table does not say what its ends are. Treating them as P10 and P90 is an assumption (see #53).
 2. **Which cost is "the" cost.** EIA gives costs for the installed base, current-standard, ENERGY STAR and high-efficiency units. A preset has to pick one.
-3. **Dollar year.** EIA costs are 2022 dollars; DOE dishwasher costs are 2010 and 2020 dollars; the older AEO table is 2017 dollars. None has been moved to a common year. Inflation is the caller's job in this engine.
+3. **Dollar year.** EIA costs are 2022 dollars; DOE dishwasher costs are 2010 and 2020 dollars; the older AEO table is 2017 dollars. None has been moved to a common year, and none should be by the preset author: per docs/architecture.md, a preset sets `cost_as_of` to the cost's own date and the engine's inflation layers apply from there, so pre-inflating a figure would inflate it twice.
 4. **Cooking Weibull delay.** EIA prints two parameters, so delay 0; the printed averages suggest EIA may have used about 1 year.
 
 ## What could not be found (gaps)
@@ -168,6 +168,6 @@ No estimates were made to fill gaps. Anything below is an assumption a later tic
 4. DOE, Energy Conservation Standards for Dishwashers, direct final rule 2024-04-24: https://www.govinfo.gov/content/pkg/FR-2024-04-24/html/2024-08212.htm ; 2022 TSD: https://www.energy.gov/sites/default/files/2022-01/dw-tsd.pdf ; 2012 TSD chapter 8: https://www1.eere.energy.gov/buildings/appliance_standards/pdfs/dw_dfr_tsd_ch8_rev.pdf
 5. DOE, Energy Conservation Standards for Residential Clothes Washers, final rule, Mar 2024: https://www.energy.gov/sites/default/files/2024-02/clothes-washer-ecs-dfr.pdf (stored copy 2026-11-20)
 6. DOE, Energy Conservation Standards for Consumer Clothes Dryers, final rule 2024-03-12: https://regulations.justia.com/regulations/fedreg/2024/03/12/2024-04765.html (Federal Register 2024-04765; stored copy date unknown)
-7. Lutz et al., Using National Survey Data to Estimate Lifetimes of Residential Appliances, LBNL, Oct 2011: https://www.osti.gov/servlets/purl/1182737 (stored copy date unknown)
+7. Lutz et al., Using National Survey Data to Estimate Lifetimes of Residential Appliances, LBNL, Oct 2011: https://www.osti.gov/servlets/purl/1182737 (read 2026-12-15 through the fetch tool, which did not report its stored-copy date)
 8. National Academies, review of DOE's lifetime method, chapter 7: https://www.nationalacademies.org/read/25992/chapter/7 (stored copy 2026-12-06)
 9. InterNACHI life expectancy chart (opinion): https://nachi.org/life-expectancy (read in the project's earlier data check, 2026-12-15; not re-read)
