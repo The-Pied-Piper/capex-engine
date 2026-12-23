@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
+from decimal import Decimal
 from types import MappingProxyType
 
 from capex_engine.domain.model.distribution import Distribution, Quantiles
@@ -13,6 +14,13 @@ from capex_engine.domain.model.values import CategoryId, Duration, Money, Rate
 
 type FittedFrom = Quantiles[Duration] | Quantiles[Money] | Quantiles[Rate]
 """The low, typical and high figures a distribution was fitted from."""
+
+
+def _size(figure: Duration | Money | Rate) -> Decimal:
+    """A figure as a plain number, for checking the order of quantiles."""
+    if isinstance(figure, Money):
+        return figure.amount
+    return figure.days if isinstance(figure, Duration) else figure
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,6 +53,13 @@ class PresetOrigin:
     def __post_init__(self) -> None:
         # Keep a read-only copy so the caller's dict can't change this value later.
         object.__setattr__(self, "fitted_from", MappingProxyType(dict(self.fitted_from)))
+        for name, q in self.fitted_from.items():
+            figures = (q.p10, q.p50, q.p90)
+            if len({f.currency for f in figures if isinstance(f, Money)}) > 1:
+                raise ValueError(f"fitted_from {name!r}: p10, p50 and p90 must be in one currency")
+            sizes = [_size(f) for f in figures]
+            if not sizes[0] <= sizes[1] <= sizes[2]:
+                raise ValueError(f"fitted_from {name!r}: p10, p50 and p90 must not decrease")
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,6 +74,18 @@ class Preset:
     renewal: Renewal
     origin: PresetOrigin
     category: CategoryId | None = None
+
+    def __post_init__(self) -> None:
+        if any(isinstance(v, Money | Rate) for v in self.lifetime.params().values()):
+            raise ValueError("lifetime must be in time (Duration), not money or a rate")
+        if any(isinstance(v, Duration | Rate) for v in self.cost.params().values()):
+            raise ValueError("cost must be in money, not time or a rate")
+        currencies = {v.currency for v in self.cost.params().values() if isinstance(v, Money)}
+        fit = self.origin.fitted_from.get("cost")
+        if fit is not None and isinstance(fit.p50, Money):
+            currencies.add(fit.p50.currency)
+        if len(currencies) > 1:
+            raise ValueError("cost and its fitted_from must be in one currency")
 
 
 @dataclass(frozen=True, slots=True)

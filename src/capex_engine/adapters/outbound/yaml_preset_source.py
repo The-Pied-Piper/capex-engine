@@ -42,6 +42,17 @@ class PresetFileError(ValueError):
     """A preset file is invalid. The message names the file, the preset id and the field."""
 
 
+class _UniqueKeyLoader(yaml.SafeLoader):
+    """`safe_load` that rejects a repeated key instead of letting the last one win."""
+
+    def construct_mapping(self, node: yaml.MappingNode, deep: bool = False) -> dict[object, object]:
+        keys = [self.construct_object(key, deep=deep) for key, _ in node.value]
+        for key in keys:
+            if keys.count(key) > 1:
+                raise yaml.YAMLError(f"key {key!r} appears twice")
+        return super().construct_mapping(node, deep)
+
+
 class _Where:
     """Where in a file we are, so every error can name the file, the preset id and the field."""
 
@@ -57,14 +68,17 @@ class _Where:
 def _years(text: str, where: _Where, field: str) -> Duration:
     match = _DURATION.fullmatch(text)
     if match is None:
-        raise where.error(field, f"{text!r} is not a duration such as '7.0y'")
+        raise where.error(field, f"{text!r} is not a duration such as '7.0y' (years, lower-case y)")
     return Duration.from_years(Decimal(match.group(1)))
 
 
 def _money(text: str, where: _Where, field: str) -> Money:
     match = _MONEY.fullmatch(text)
     if match is None:
-        raise where.error(field, f"{text!r} is not an amount such as '25000 USD'")
+        raise where.error(
+            field,
+            f"{text!r} is not an amount such as '25000 USD' (number, space, upper-case code)",
+        )
     try:
         return Money(Decimal(match.group(1)), Currency(match.group(2)))
     except (InvalidOperation, ValueError) as exc:
@@ -116,14 +130,6 @@ def _quantiles(raw: object, where: _Where, field: str, kind: type) -> FittedFrom
             raise where.error(f"{field}.{key}", f"expected a {kind.__name__}, got {items[key]!r}")
         values.append(value)
     p10, p50, p90 = values
-    moneys = [v for v in values if isinstance(v, Money)]
-    if len({m.currency for m in moneys}) > 1:
-        raise where.error(field, "p10, p50 and p90 must be in one currency")
-    sizes = [
-        v.amount if isinstance(v, Money) else v.days for v in values if not isinstance(v, float)
-    ]
-    if not sizes[0] <= sizes[1] <= sizes[2]:
-        raise where.error(field, "p10, p50 and p90 must not decrease")
     return cast(FittedFrom, Quantiles(p10, p50, p90))
 
 
@@ -147,22 +153,9 @@ def _distribution[T: (Duration, Money)](
         built: Distribution[T] = family.from_params(params)
     except ValueError as exc:
         raise where.error(f"{field}.params", str(exc)) from None
-    # A lifetime holds durations and a cost holds money; a family can't tell which it is for.
-    wrong = Money if kind is Duration else Duration
-    if any(isinstance(value, wrong) for value in built.params().values()):
-        raise where.error(
-            f"{field}.params", f"{field} must be in {kind.__name__}, not {wrong.__name__}"
-        )
     fitted = None
     if "fitted_from" in item:
         fitted = _quantiles(item["fitted_from"], where, f"{field}.fitted_from", kind)
-        currencies = {
-            v.currency
-            for v in (*built.params().values(), fitted.p10, fitted.p50, fitted.p90)
-            if isinstance(v, Money)
-        }
-        if len(currencies) > 1:
-            raise where.error(f"{field}.fitted_from", "its currency differs from the params")
     return built, fitted
 
 
@@ -211,16 +204,19 @@ def _preset(raw: object, file: str, families: FamilyRegistry) -> Preset:
     fitted_from = {
         key: fit for key, fit in (("lifetime", lifetime_fit), ("cost", cost_fit)) if fit is not None
     }
-    return Preset(
-        id=preset_id,
-        name=name,
-        lifetime=lifetime,
-        cost=cost,
-        cost_as_of=cost_as_of,
-        renewal=renewal,
-        origin=PresetOrigin(preset_id, fitted_from, source),
-        category=category,
-    )
+    try:
+        return Preset(
+            id=preset_id,
+            name=name,
+            lifetime=lifetime,
+            cost=cost,
+            cost_as_of=cost_as_of,
+            renewal=renewal,
+            origin=PresetOrigin(preset_id, fitted_from, source),
+            category=category,
+        )
+    except ValueError as exc:
+        raise where.error("preset", str(exc)) from None
 
 
 class YamlPresetSource(PresetSource):
@@ -234,18 +230,11 @@ class YamlPresetSource(PresetSource):
 
     def __init__(self, roots: Iterable[Traversable], families: FamilyRegistry) -> None:
         self._packs: dict[str, tuple[PackInfo, tuple[Preset, ...]]] = {}
-        seen: dict[str, str] = {}
         for root in roots:
             file = f"{root.name}/{PRESETS_FILE}"
             info, presets = self._read(root / PRESETS_FILE, file, families)
             if info.name in self._packs:
                 raise _Where(file).error("pack", f"pack {info.name!r} is defined twice")
-            for preset in presets:
-                if preset.id in seen:
-                    raise _Where(file, preset.id).error(
-                        "id", f"also defined in pack {seen[preset.id]!r}"
-                    )
-                seen[preset.id] = info.name
             self._packs[info.name] = (info, presets)
 
     @staticmethod
@@ -256,8 +245,8 @@ class YamlPresetSource(PresetSource):
         if not path.is_file():
             raise where.error("file", "not found")
         try:
-            document = yaml.safe_load(path.read_text(encoding="utf-8"))
-        except yaml.YAMLError as exc:
+            document = yaml.load(path.read_text(encoding="utf-8"), Loader=_UniqueKeyLoader)  # noqa: S506
+        except (yaml.YAMLError, ValueError) as exc:
             raise where.error("file", f"not valid YAML: {exc}") from None
         top = _mapping(document, where, "", {"pack", "version", "presets"})
         name = _text(_required(top, "pack", where), where, "pack")

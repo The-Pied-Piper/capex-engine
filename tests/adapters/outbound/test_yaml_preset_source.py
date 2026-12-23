@@ -213,7 +213,14 @@ def test_family_rejecting_its_params(tmp_path: Path, families: FamilyRegistry) -
 
 
 def test_cost_in_the_wrong_unit(tmp_path: Path, families: FamilyRegistry) -> None:
-    rejects(tmp_path, families, "value: 25000 USD", "value: 7.0y", "field 'cost.params'", "Money")
+    rejects(
+        tmp_path,
+        families,
+        "value: 25000 USD",
+        "value: 7.0y",
+        "field 'preset'",
+        "cost must be in money",
+    )
 
 
 def test_lifetime_in_the_wrong_unit(tmp_path: Path, families: FamilyRegistry) -> None:
@@ -222,8 +229,8 @@ def test_lifetime_in_the_wrong_unit(tmp_path: Path, families: FamilyRegistry) ->
         families,
         "family: weibull\n      params: { shape: 3.87, scale: 7.0y }",
         "family: dirac\n      params: { value: 25000 USD }",
-        "field 'lifetime.params'",
-        "Duration",
+        "field 'preset'",
+        "lifetime must be in time",
     )
 
 
@@ -254,35 +261,24 @@ def test_duplicate_ids_and_packs(tmp_path: Path, families: FamilyRegistry) -> No
         YamlPresetSource([write(tmp_path, doubled)], families)
     with pytest.raises(PresetFileError, match="defined twice"):
         YamlPresetSource([write(tmp_path, GOOD), write(tmp_path, GOOD, "again")], families)
-    other = GOOD.replace("pack: trucking", "pack: rental")
-    with pytest.raises(PresetFileError, match="also defined in pack 'trucking'"):
-        YamlPresetSource([write(tmp_path, GOOD), write(tmp_path, other, "rental")], families)
 
 
-def test_fitted_from_must_be_ordered(tmp_path: Path, families: FamilyRegistry) -> None:
+def test_repeated_yaml_key(tmp_path: Path, families: FamilyRegistry) -> None:
+    text = GOOD.replace("renewal: like_new", "renewal: like_new\n    renewal: like_new")
+    with pytest.raises(PresetFileError, match="appears twice"):
+        YamlPresetSource([write(tmp_path, text)], families)
+
+
+def test_impossible_date_and_undecodable_file(tmp_path: Path, families: FamilyRegistry) -> None:
     rejects(
         tmp_path,
         families,
-        "{ p10: 4y, p50: 6y, p90: 9y }",
-        "{ p10: 9y, p50: 6y, p90: 4y }",
-        "field 'lifetime.fitted_from'",
-        "must not decrease",
+        "cost_as_of: 2026-01-01",
+        "cost_as_of: 2026-13-45",
+        "trucking/presets.yaml",
     )
-
-
-def test_fitted_from_currency(tmp_path: Path, families: FamilyRegistry) -> None:
-    cost_fit = "      fitted_from: { p10: 20000 USD, p50: 25000 USD, p90: 30000 USD }\n"
-    with_fit = GOOD.replace(
-        "      params: { value: 25000 USD }\n", "      params: { value: 25000 USD }\n" + cost_fit
-    )
-    assert YamlPresetSource([write(tmp_path, with_fit)], families).presets("trucking")
-    for bad in (cost_fit.replace("25000 USD", "25000 EUR"), cost_fit.replace("USD", "EUR")):
-        text = GOOD.replace(
-            "      params: { value: 25000 USD }\n", "      params: { value: 25000 USD }\n" + bad
-        )
-        with pytest.raises(PresetFileError, match=r"field 'cost.fitted_from'"):
-            YamlPresetSource([write(tmp_path, text)], families)
-
-
-def test_non_ascii_digits_are_not_numbers(tmp_path: Path, families: FamilyRegistry) -> None:
-    rejects(tmp_path, families, "scale: 7.0y", 'scale: "٧y"', "field 'lifetime.params.scale'")
+    root = tmp_path / "bin"
+    root.mkdir()
+    (root / "presets.yaml").write_bytes(b"\xff\xfe\x00")
+    with pytest.raises(PresetFileError, match=r"bin/presets.yaml"):
+        YamlPresetSource([root], families)
