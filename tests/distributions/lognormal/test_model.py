@@ -1,5 +1,6 @@
 import math
 from decimal import Decimal
+from statistics import NormalDist
 
 import pytest
 
@@ -108,8 +109,6 @@ def test_from_params_checks_the_types() -> None:
 
 
 def _quantiles_of(ln: Lognormal) -> Quantiles[Duration]:
-    from statistics import NormalDist
-
     z = NormalDist().inv_cdf(0.9)
     m = float(ln.median.days)
     return Quantiles(
@@ -135,11 +134,45 @@ def test_fit_misfit_is_large_for_quantiles_a_lognormal_cannot_match() -> None:
     skewed = Quantiles(Y(4), Y(5), Y(20))
     fit = LognormalFamily().fit_quantiles(skewed)
     assert fit is not None
-    assert fit.misfit > 0.3
-    # The fitted P10 and P90 are each off by exactly the misfit, relative to the given ones.
     d = fit.distribution
     assert isinstance(d, Lognormal)
     assert d.cdf(skewed.p50) == pytest.approx(0.5)
+    # The fitted P10 and P90 are each off by exactly the misfit, relative to the given ones.
+    assert fit.misfit == pytest.approx(_gap(d, skewed))
+    assert fit.misfit > 0.3
+
+
+def _gap(d: Lognormal, q: Quantiles[Duration]) -> float:
+    z = NormalDist().inv_cdf(0.9)
+    fitted10 = float(d.median.days) * math.exp(-z * d.sigma)
+    fitted90 = float(d.median.days) * math.exp(z * d.sigma)
+    gap10 = abs(fitted10 - float(q.p10.days)) / float(q.p10.days)
+    gap90 = abs(fitted90 - float(q.p90.days)) / float(q.p90.days)
+    assert gap10 == pytest.approx(gap90)
+    return gap10
+
+
+def test_fit_misfit_is_the_relative_gap_of_the_fitted_tails() -> None:
+    # (10, 50, 1000) days: P50 is far below the geometric middle (100), so the fitted
+    # P10 and P90 are each 50% away from the given ones, not 100%.
+    q = Quantiles(Duration(Decimal(10)), Duration(Decimal(50)), Duration(Decimal(1000)))
+    fit = LognormalFamily().fit_quantiles(q)
+    assert fit is not None
+    assert fit.misfit == pytest.approx(0.5)
+    assert isinstance(fit.distribution, Lognormal)
+    assert _gap(fit.distribution, q) == pytest.approx(0.5)
+    # And above the geometric middle: (10, 500, 1000) checked the same way.
+    q2 = Quantiles(Duration(Decimal(10)), Duration(Decimal(500)), Duration(Decimal(1000)))
+    fit2 = LognormalFamily().fit_quantiles(q2)
+    assert fit2 is not None
+    assert isinstance(fit2.distribution, Lognormal)
+    assert fit2.misfit == pytest.approx(_gap(fit2.distribution, q2))
+
+
+def test_fit_refuses_quantiles_too_large_for_a_float() -> None:
+    q = Quantiles(Duration(Decimal(10)), Duration(Decimal(50)), Duration(Decimal("1e400")))
+    with pytest.raises(ValueError, match="too large"):
+        LognormalFamily().fit_quantiles(q)
 
 
 def test_fit_misfit_is_symmetric_in_its_direction() -> None:

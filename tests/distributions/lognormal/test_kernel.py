@@ -1,16 +1,26 @@
 import math
+from collections.abc import Mapping
 from decimal import Decimal
 
 import numpy as np
 import pytest
 
-from capex_engine.distributions.dirac.model import Dirac
 from capex_engine.distributions.lognormal.kernel import LognormalKernel
 from capex_engine.distributions.lognormal.model import Lognormal
-from capex_engine.domain.model import Duration
+from capex_engine.domain.model import Duration, Param
 from capex_engine.domain.numerics import Grid, Kernel, KernelRegistry, Unit
 
 Y = Duration.from_years
+
+
+class _OtherFamily:
+    family = "other"
+
+    def cdf(self, x: Duration) -> float:
+        return 1.0
+
+    def params(self) -> Mapping[str, Param]:
+        return {}
 
 
 def test_cumulative_mass_matches_the_scalar_cdf_on_every_point() -> None:
@@ -76,8 +86,8 @@ def test_other_grid_units_are_refused() -> None:
 
 
 def test_another_family_is_refused() -> None:
-    with pytest.raises(TypeError, match="dirac"):
-        LognormalKernel().discretise(Dirac(Y(8)), Grid(Unit.TIME, step=1.0, size=5))
+    with pytest.raises(TypeError, match="other"):
+        LognormalKernel().discretise(_OtherFamily(), Grid(Unit.TIME, step=1.0, size=5))
 
 
 def test_it_satisfies_the_kernel_protocol_and_registry() -> None:

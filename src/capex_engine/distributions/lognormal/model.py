@@ -99,7 +99,11 @@ class LognormalFamily:
             raise ValueError(f"quantiles must satisfy 0 < P10 < P50 < P90, got {q}")
         l10, l50, l90 = (math.log(d) for d in (p10, p50, p90))
         sigma = (l90 - l10) / (2.0 * _Z90)
+        if not math.isfinite(sigma):
+            raise ValueError(f"quantiles are too large to fit, got {q}")
         # Fitted P10 and P90 sit at l50 -/+ sigma*z, so both miss by this much in log space.
-        log_gap = abs((l10 + l90) / 2.0 - l50)
-        misfit = math.expm1(log_gap)
+        # Each given quantile is `log_gap` above its fitted one in log space, which is a
+        # relative gap of `1 - exp(-log_gap)` in either direction.
+        log_gap = (l10 + l90) / 2.0 - l50
+        misfit = abs(math.expm1(-log_gap))
         return Fit(Lognormal(q.p50, sigma), misfit)
