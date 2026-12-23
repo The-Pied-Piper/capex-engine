@@ -152,3 +152,26 @@ def test_cdf_rejects_non_finite_x() -> None:
 def test_rejects_scale_below_float_range() -> None:
     with pytest.raises(ValueError, match="scale"):
         Weibull(2.0, Duration(Decimal("1e-400")))
+
+
+def test_cdf_is_zero_for_x_below_float_range() -> None:
+    assert Weibull(2.0, YEARS(1)).cdf(Duration(Decimal("1e-400"))) == 0.0
+
+
+def test_quantile_too_large_for_a_float_raises_value_error() -> None:
+    with pytest.raises(ValueError, match="too large"):
+        Weibull(0.001, Duration(Decimal(100))).quantile(0.9)
+
+
+@pytest.mark.parametrize(
+    "days",
+    [
+        ("1", "1.00000000000000000001", "1.00000000000000000002"),  # equal as floats
+        ("1e-400", "1", "2"),
+        ("1", "2", "1e400"),
+    ],
+)
+def test_fit_rejects_quantiles_a_float_cannot_hold_apart(days: tuple[str, str, str]) -> None:
+    q = Quantiles(*(Duration(Decimal(d)) for d in days))
+    with pytest.raises(ValueError, match="P10 < P50 < P90"):
+        WeibullFamily().fit_quantiles(q)

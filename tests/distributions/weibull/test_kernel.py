@@ -3,13 +3,24 @@ from decimal import Decimal
 import numpy as np
 import pytest
 
-from capex_engine.distributions.dirac.model import Dirac
 from capex_engine.distributions.weibull.kernel import WeibullKernel
 from capex_engine.distributions.weibull.model import Weibull
 from capex_engine.domain.model import Duration
 from capex_engine.domain.numerics import Grid, Kernel, Unit
 
 YEARS = Duration.from_years
+
+
+class _Other:
+    """A distribution of another family, to check the kernel refuses it."""
+
+    family = "other"
+
+    def cdf(self, x: Duration) -> float:
+        return 0.0
+
+    def params(self) -> dict[str, float]:
+        return {}
 
 
 def test_kernel_cdf_matches_scalar_cdf_on_a_grid() -> None:
@@ -50,7 +61,7 @@ def test_rejects_non_time_grid() -> None:
 
 def test_rejects_other_family() -> None:
     with pytest.raises(TypeError, match="needs a Weibull"):
-        WeibullKernel().discretise(Dirac(YEARS(1)), Grid(Unit.TIME, step=1.0, size=5))
+        WeibullKernel().discretise(_Other(), Grid(Unit.TIME, step=1.0, size=5))
 
 
 def test_satisfies_the_kernel_protocol() -> None:

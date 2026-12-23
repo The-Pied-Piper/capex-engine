@@ -56,7 +56,7 @@ class Weibull:
             raise TypeError(f"expected Duration, got {type(x).__name__}")
         if not x.days.is_finite():
             raise ValueError(f"x must be finite, got {x}")
-        if x.days <= 0:
+        if not float(x.days) > 0:  # at or below zero, or too small for a float
             return 0.0
         # In log space, because `(x / scale) ** shape` overflows for a large shape. Past
         # `exp(z)` of about 745 the answer is 1.0 to the last bit anyway.
@@ -67,11 +67,16 @@ class Weibull:
         """The lifetime that a share `p` of assets fail by (the inverse of `cdf`).
 
         `p` is from 0 up to but not including 1, since the 100th percentile is unbounded.
-        Raises `ValueError` otherwise.
+        Raises `ValueError` otherwise, or if the answer is too large to hold in days.
         """
         if not (math.isfinite(p) and 0.0 <= p < 1.0):
             raise ValueError(f"p must be at least 0 and below 1, got {p}")
-        days = float(self.scale.days) * (-math.log1p(-p)) ** (1.0 / self.shape)
+        try:
+            days = float(self.scale.days) * (-math.log1p(-p)) ** (1.0 / self.shape)
+        except OverflowError:
+            days = math.inf
+        if not math.isfinite(days):
+            raise ValueError(f"the {p} quantile is too large to hold as a number of days")
         return Duration(Decimal(days))
 
     def params(self) -> Mapping[str, Param]:
@@ -114,14 +119,20 @@ class WeibullFamily:
         off. Show it to the user when it is large; a symmetric or heavily skewed trio of
         figures a Weibull can't match gives a large one.
 
-        Raises `ValueError` unless `0 < p10 < p50 < p90`, because no Weibull has two
+        Raises `ValueError` unless `0 < p10 < p50 < p90` (finite, and apart by more than a
+        float's precision), because no Weibull has two
         quantiles at the same time, or a quantile out of order. It never returns `None`.
         """
-        days = [q.p10.days, q.p50.days, q.p90.days]
-        if not all(d.is_finite() for d in days) or not 0 < days[0] < days[1] < days[2]:
-            raise ValueError(f"lifetimes must satisfy 0 < P10 < P50 < P90, got {q}")
+        days = [float(d.days) for d in (q.p10, q.p50, q.p90)]
+        # Compared as floats, since that is what the fit works in: two lifetimes that differ
+        # by less than a float can tell apart count as equal.
+        if not all(math.isfinite(d) for d in days) or not 0 < days[0] < days[1] < days[2]:
+            raise ValueError(
+                "lifetimes must be finite, within float range and satisfy 0 < P10 < P50 < P90, "
+                f"got {q}"
+            )
         ys = [_log_log(p) for p in _PROBABILITIES]
-        xs = [math.log(float(d)) for d in days]  # ln(t) = ln(scale) + y / shape
+        xs = [math.log(d) for d in days]  # ln(t) = ln(scale) + y / shape
         mean_y, mean_x = sum(ys) / 3, sum(xs) / 3
         slope = sum((y - mean_y) * (x - mean_x) for y, x in zip(ys, xs, strict=True)) / sum(
             (y - mean_y) ** 2 for y in ys
