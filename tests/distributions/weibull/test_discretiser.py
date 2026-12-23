@@ -3,8 +3,8 @@
 from decimal import Decimal
 
 import numpy as np
-from numpy.typing import NDArray
 import pytest
+from numpy.typing import NDArray
 
 from capex_engine.distributions.dirac.kernel import DiracKernel
 from capex_engine.distributions.dirac.model import Dirac
@@ -48,7 +48,8 @@ def test_an_age_between_grid_points_is_off_by_less_than_one_step() -> None:
     def conditional(a: float) -> NDArray[np.float64]:
         cdf = 1 - np.exp(-(((a + t) / scale) ** shape)) / np.exp(-((a / scale) ** shape))
         cdf[0] = 0.0
-        return cdf
+        out: NDArray[np.float64] = cdf
+        return out
 
     got = np.cumsum(result.first.probabilities)
     np.testing.assert_allclose(got, conditional(1827.0), atol=1e-12)  # rounded up to the point
