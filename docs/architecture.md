@@ -104,8 +104,8 @@ capex_engine/
   distributions/           plugins
     dirac/                 model.py: Dirac, DiracFamily; kernel.py: DiracKernel
     weibull/
-      model.py             parameters + fitter, pure Python
-      kernel.py            vectorised CDF (NumPy, SciPy allowed)
+      model.py             Weibull, WeibullFamily (parameters + P10/P50/P90 fitter), pure Python
+      kernel.py            WeibullKernel: vectorised CDF (NumPy only)
     lognormal/
   packs/                   plugins: each a package with YAML as package data
     general/
@@ -201,7 +201,9 @@ KernelRegistry   # family name -> Kernel, built in registrations, injected by th
 Dirac[T](value: T)        # T is Duration, Money or Rate. Its kernel puts all the mass on the first
                           # grid point at or after the value (below the grid: the first point;
                           # past the grid: none, so it is all tail)
-Weibull(shape: float, scale: Duration)
+Weibull(shape: float, scale: Duration)   # cdf(x), quantile(p) for p in [0, 1). Fitted by least squares on
+                          # ln(t) against ln(-ln(1-p)) over P10/P50/P90; misfit is the RMS of
+                          # ln(fitted/given). Needs 0 < P10 < P50 < P90, else ValueError (never None)
 Lognormal(median: Duration, sigma: float)
 
 # each family's DistributionFamily object exposes its fitter, so callers reach it
