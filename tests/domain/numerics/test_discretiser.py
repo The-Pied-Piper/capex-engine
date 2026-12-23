@@ -156,3 +156,10 @@ def test_a_grid_that_is_not_time_from_zero_is_refused() -> None:
         discretise_lifetimes(
             Expo(1.0), Fixed(0.0), _kernels(), Grid(Unit.TIME, step=1.0, size=5, start=1.0), TOL
         )
+
+
+def test_age_mass_off_the_grid_is_spread_over_the_rest() -> None:
+    # Expo(1) age: about e^-400 of it is past 400 points, well inside the tolerance, but with a
+    # loose tolerance the missing age mass is renormalised away and the result stays a proper pmf
+    result = discretise_lifetimes(Fixed(100.0), Expo(40.0), _kernels(), GRID, 1e-3)
+    assert result.first.total == pytest.approx(1.0)

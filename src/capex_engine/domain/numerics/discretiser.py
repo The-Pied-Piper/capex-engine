@@ -39,7 +39,9 @@ def discretise_lifetimes(
 
     `grid` must be a time grid starting at 0. The age is a distribution, so each age point
     on the grid gets the remaining life given survival past it, and the results are mixed by
-    the age's probabilities. Age 0 means a new asset: the first lifetime equals the later one.
+    the age's probabilities. The age is discretised on the grid's step, so it is rounded up to
+    the next grid point: exact on the grid, off by less than one step between points.
+    Age 0 means a new asset: the first lifetime equals the later one.
 
     An age at which the survival probability is below `tail_tolerance` (older than
     essentially all the lifetime's mass) cannot be conditioned without dividing by almost

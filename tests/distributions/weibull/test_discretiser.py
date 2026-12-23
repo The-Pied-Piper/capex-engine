@@ -3,6 +3,7 @@
 from decimal import Decimal
 
 import numpy as np
+from numpy.typing import NDArray
 import pytest
 
 from capex_engine.distributions.dirac.kernel import DiracKernel
@@ -31,3 +32,24 @@ def test_weibull_aged_by_a_dirac_matches_the_closed_form() -> None:
     assert result.later.probabilities.sum() == pytest.approx(
         1 - np.exp(-((t[-1] / scale) ** shape))
     )
+
+
+def test_an_age_between_grid_points_is_off_by_less_than_one_step() -> None:
+    registry = KernelRegistry()
+    registry.register("weibull", WeibullKernel())
+    registry.register("dirac", DiracKernel())
+    w = Weibull(2.5, Duration.from_years(8))
+    grid = Grid(Unit.TIME, step=1.0, size=300)
+    age = Duration.from_years(5)  # 1826.25 days: between points
+    result = discretise_lifetimes(w, Dirac(age), registry, grid, 1e-9)
+    scale, shape = float(w.scale.days), w.shape
+    t = grid.points()
+
+    def conditional(a: float) -> NDArray[np.float64]:
+        cdf = 1 - np.exp(-(((a + t) / scale) ** shape)) / np.exp(-((a / scale) ** shape))
+        cdf[0] = 0.0
+        return cdf
+
+    got = np.cumsum(result.first.probabilities)
+    np.testing.assert_allclose(got, conditional(1827.0), atol=1e-12)  # rounded up to the point
+    assert np.max(np.abs(got - conditional(float(age.days)))) < 2e-4
