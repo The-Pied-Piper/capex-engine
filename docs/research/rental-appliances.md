@@ -23,12 +23,12 @@ One row per product. Costs are 2022 dollars for the unit shown, from [EIA, Mar 2
 | Heat pump water heater | 36 gal | 870 low to 2,230 high (2022 current standard) | not found separately | 15.1 (same as electric resistance) | none (EIA says same lifetime as electric resistance) |
 | Gas tankless water heater | 199 kBtu/h | 920 low to 2,860 high (2022 current standard) | about 20 years (instantaneous heaters) | 20 (19 for installed base) | EIA: (21.3, 1.76, 1) |
 | Dishwasher | standard size, 215 cycles/year | 490 (2022 current standard), 520 (2022 typical); retail 310 and 340 (EIA p. 105). DOE 2022 TSD: 441 (baseline, 2020 $) | 15.2 years (2024 rule); 15.4 years (2012 rule) | 15 | EIA: (15.9, 1.8, 1). DOE's own: not found (fragment quoted in the National Academies review, see below) |
-| Clothes washer | front-load 3.4 to 4.5 ft3; top-load 3.5 to 4.4 ft3 | front-load 880 (2022 current standard), 1,130 (2022 typical); top-load 715 and 715; retail 705 / 930 and 520 / 520 (EIA pp. 101 and 102) | 13.4 years (2024 rule) | no average printed; range 6 to 17 ("span of typical values") | none published |
+| Clothes washer | front-load 3.4 to 4.5 ft3; top-load 3.3 to 3.5 ft3 (capacity in the columns reported) | front-load 880 (2022 current standard), 1,130 (2022 typical); top-load 715 and 715; retail 705 / 930 and 520 / 520 (EIA pp. 101 and 102) | 13.4 years (2024 rule) | no average printed; range 6 to 17 ("span of typical values") | none published |
 | Clothes dryer | electric and gas, 7.4 ft3 | electric 710 (2022, standard and typical), 1,110 for the 4.5 ft3 high-efficiency unit; gas 860 to 870; retail 580 and 660 to 670 (EIA pp. 97 and 98) | 14 years (2024 rule) | no average printed; range 8 to 18 ("span of typical values") | none published |
 | Refrigerator-freezer | top-mount 19 ft3 / side-mount 25 to 26 ft3 / bottom-mount 19 ft3 | 740 / 1,130 / 920 (2022 current standard); retail equals installed | not found | 15 | EIA: (10.26, 1.28, 5.13). LBNL: scale 11.75, shape 1.272, delay 8.874 |
 | Chest / upright freezer | not stated | chest 680 (2022), installed equals retail; upright retail 830 (installed not read) | not found | 21 | EIA chest: (21.96, 1.83, 1). LBNL: scale 17.92, shape 1.885, delay 6.459 |
-| Gas range, oven, cooktop | see below | range 920, oven 920, cooktop 460 (2020 base and 2022 typical) | not found | 15 | EIA: (14.56, 5.73), two parameters. Mean mismatch, see check |
-| Electric range, oven, cooktop | see below | range 770, oven 770, cooktop 620 (2022) | not found | 17 | EIA: (16.88, 6.99), two parameters. Mean mismatch, see check |
+| Gas range, oven, cooktop | cooktop 9 and 23 kBtu/h, oven 16 and 18 kBtu/h and 4.0 or 5.0 ft3 (EIA lists two capacities; see below) | range 920, oven 920, cooktop 460 (2020 base and 2022 typical) | not found | 15 | EIA: (14.56, 5.73), two parameters. Mean mismatch, see check |
+| Electric range, oven, cooktop | cooktop 1,200 and 3,700 W, oven 2,000 and 3,400 W and 4.0 or 5.0 ft3; range is a 30-inch unit (see below) | range 770, oven 770, cooktop 620 (2022) | not found | 17 | EIA: (16.88, 6.99), two parameters. Mean mismatch, see check |
 
 The ticket quoted "$750 (top-mount) to $1,130 (side-mount)" next to the gas storage water heater. Those two numbers are the 2020 installed-base **refrigerator** costs (EIA pp. 77 and 78), not water heater costs (confirmed against the PDF). The water heater costs are in the section below.
 
@@ -73,7 +73,7 @@ A second, clearer cost source is EIA's AEO assumptions table: [AEO2022 Residenti
 ## Clothes washers
 
 - **DOE average: 13.4 years.** [DOE clothes washer final rule, Mar 2024](https://www.energy.gov/sites/default/files/2024-02/clothes-washer-ecs-dfr.pdf), section I.A: the payback is "less than the average lifetime of RCWs, which is estimated to be 13.4 years (see section IV.F.6 of this document)". Kind: average. Section IV.F.6 not reachable. No Weibull, minimum, median or maximum, and no installed cost found.
-- **EIA, pp. 101 (front-load) and 102 (top-load)** (read from the PDF). Life: two rows, **6 and 17 years**, the same in every column. No average and no Weibull footnote are printed; the note says "The range for average life represents the span of typical values." Front-load (about 3.4 to 4.5 ft3): retail 735 (2015 installed base), 1,000 (2020), 705 (2022 current standard), 930 (2022 typical); **total installed cost 915, 1,175, 880 and 1,130** (2022 dollars). Top-load (about 3.3 to 4.4 ft3): retail 590, 590, 520, 520; **total installed 765, 765, 715, 715**. Annual maintenance 15 dollars. The current standard took effect in January 2018. The 6 to 17 range matches the AEO min/max table below.
+- **EIA, pp. 101 (front-load) and 102 (top-load)** (read from the PDF). Life: two rows, **6 and 17 years**, the same in every column. No average and no Weibull footnote are printed; the note says "The range for average life represents the span of typical values." Front-load (3.4 to 4.5 ft3 across the reported columns): retail 735 (2015 installed base), 1,000 (2020), 705 (2022 current standard), 930 (2022 typical); **total installed cost 915, 1,175, 880 and 1,130** (2022 dollars). Top-load (3.3 to 3.5 ft3 across the reported columns; the ENERGY STAR column is 4.4 ft3): retail 590, 590, 520, 520; **total installed 765, 765, 715, 715**. Annual maintenance 15 dollars. The current standard took effect in January 2018. The 6 to 17 range matches the AEO min/max table below.
 - LBNL's clothes washer fit: not in the part of the paper that could be read.
 
 ## Clothes dryers
@@ -91,7 +91,7 @@ A second, clearer cost source is EIA's AEO assumptions table: [AEO2022 Residenti
 
 ## Cooking products
 
-EIA pp. 87 to 94 (read from the PDF), 2022 dollars. Costs are in the columns 2015 installed base, 2020 installed base, 2022 typical, 2022 high efficiency. Average life is kind: average, one row, no range. EIA footnotes for electric ranges: installed cost is "around $140 more than retail equipment cost" for a typical unit.
+EIA pp. 87 to 94 (read from the PDF), 2022 dollars. Costs are in the columns 2015 installed base, 2020 installed base, 2022 typical, 2022 high efficiency. Average life is kind: average, one row, no range. Unit sizes (EIA's typical capacities): gas cooktop 9 and 23 kBtu/h; gas oven 16 and 18 kBtu/h with 4.0 and 5.0 ft3 cavity; electric cooktop 1,200 and 3,700 W; electric oven 2,000 and 3,400 W with 4.0 and 5.0 ft3 cavity; ranges are standard 30-inch units. EIA footnotes for electric ranges: installed cost is "around $140 more than retail equipment cost" for a typical unit.
 
 | Product | EIA page | Average life | Total installed cost, 2022 $ | Weibull (scale, shape) |
 |---|---|---|---|---|
@@ -126,7 +126,7 @@ quantile = delay + scale x (-ln(1-p))^(1/shape). Years. The "mean check" compare
 | EIA gas storage | 15.1, 1.76, 1 | 5.2 | 13.3 | 25.3 | 14.44 | 14.5 (match) |
 | EIA electric storage | 15.7, 1.57, 1 | 4.7 | 13.4 | 27.7 | 15.10 | 15.1 (match) |
 | EIA gas tankless | 21.3, 1.76, 1 | 6.9 | 18.3 | 35.2 | 19.96 | 20 (match) |
-| EIA refrigerator | 10.26, 1.28, 5.13 | 6.9 | 12.8 | 24.8 | 14.64 | 15 (0.4 years under; unexplained) |
+| EIA refrigerator | 10.26, 1.28, 5.13 | 6.9 | 12.8 | 24.8 | 14.64 | 15 (0.4 years under; unexplained, see the notes below the table) |
 | EIA dishwasher | 15.9, 1.8, 1 | 5.6 | 14.0 | 26.3 | 15.14 | 15 (match) |
 | EIA chest freezer | 21.96, 1.83, 1 | 7.4 | 19.0 | 35.6 | 20.51 | 21 (0.5 years under; unexplained) |
 | EIA gas cooking, delay 0 | 14.56, 5.73, 0 | 9.8 | 13.7 | 16.8 | 13.47 | 15 (**does not match**) |
@@ -136,7 +136,7 @@ quantile = delay + scale x (-ln(1-p))^(1/shape). Years. The "mean check" compare
 | LBNL refrigerator | 11.75, 1.272, 8.874 | 10.9 | 17.7 | 31.5 | 19.78 | median 17.68, mean 19.77 (match) |
 | LBNL freezer | 17.92, 1.885, 6.459 | 11.9 | 21.2 | 34.4 | 22.36 | median 21.21, mean 22.36 (match) |
 
-Notes: the match for the EIA water heaters, the dishwasher and the LBNL fits confirms the parameter order. The cooking rows miss by about 1.5 years; adding a delay of 1 year gives means of 14.5 and 16.8, so one possible explanation (a guess, not confirmed) is that EIA computed the averages with a delay it did not print. The parameters were confirmed against the PDF, so the mismatch is in EIA's own table. **Do not take the cooking averages and Weibulls as a pair without resolving this.** The long upper tails (P90 of 25 to 35 years) are what a two- or three-parameter Weibull gives, not evidence that units last that long.
+Notes: the match for the EIA water heaters, the dishwasher and the LBNL fits confirms the parameter order. The cooking rows miss by about 1.5 years; adding a delay of 1 year gives means of 14.5 and 16.8, so one possible explanation (a guess, not confirmed) is that EIA computed the averages with a delay it did not print. The parameters were confirmed against the PDF, so the mismatch is in EIA's own table. **Do not take the cooking averages and Weibulls as a pair without resolving this.** The refrigerator and chest freezer means come out 0.4 to 0.5 years under their printed averages (14.64 against 15, 20.51 against 21); this is unexplained and may be EIA rounding. The long upper tails (P90 of 25 to 35 years) are what a two- or three-parameter Weibull gives, not evidence that units last that long.
 
 ## Assumptions and estimates
 
@@ -168,6 +168,6 @@ No estimates were made to fill gaps. Anything below is an assumption a later tic
 4. DOE, Energy Conservation Standards for Dishwashers, direct final rule 2024-04-24: https://www.govinfo.gov/content/pkg/FR-2024-04-24/html/2024-08212.htm ; 2022 TSD: https://www.energy.gov/sites/default/files/2022-01/dw-tsd.pdf ; 2012 TSD chapter 8: https://www1.eere.energy.gov/buildings/appliance_standards/pdfs/dw_dfr_tsd_ch8_rev.pdf
 5. DOE, Energy Conservation Standards for Residential Clothes Washers, final rule, Mar 2024: https://www.energy.gov/sites/default/files/2024-02/clothes-washer-ecs-dfr.pdf (stored copy 2026-11-20)
 6. DOE, Energy Conservation Standards for Consumer Clothes Dryers, final rule 2024-03-12: https://regulations.justia.com/regulations/fedreg/2024/03/12/2024-04765.html (Federal Register 2024-04765; stored copy date unknown)
-7. Lutz et al., Using National Survey Data to Estimate Lifetimes of Residential Appliances, LBNL, Oct 2011: https://www.osti.gov/servlets/purl/1182737
-8. National Academies, review of DOE's lifetime method, chapter 7: https://www.nationalacademies.org/read/25992/chapter/7
-9. InterNACHI life expectancy chart (opinion): https://nachi.org/life-expectancy
+7. Lutz et al., Using National Survey Data to Estimate Lifetimes of Residential Appliances, LBNL, Oct 2011: https://www.osti.gov/servlets/purl/1182737 (stored copy date unknown)
+8. National Academies, review of DOE's lifetime method, chapter 7: https://www.nationalacademies.org/read/25992/chapter/7 (stored copy 2026-12-06)
+9. InterNACHI life expectancy chart (opinion): https://nachi.org/life-expectancy (read in the project's earlier data check, 2026-12-15; not re-read)
