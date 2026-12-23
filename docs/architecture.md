@@ -119,7 +119,7 @@ capex_engine/
 | Contract | import-linter type | Rule |
 | --- | --- | --- |
 | Layers point inward | `layers` | `factory → registrations → adapters → application → domain`, as in tax-engine |
-| Adapters use ports only | `forbidden` | `adapters` never import `application`, except `application.ports` (`ignore_imports`, with `unmatched_ignore_imports_alerting = "none"` while that package doesn't exist yet). Adapters implement ports and build domain types; they never call services or touch drafts. This narrows the `layers` rule, which on its own would let adapters import any of `application` |
+| Adapters use ports only | `forbidden` | `adapters` never import `application`, except `application.ports` (`ignore_imports`, with `unmatched_ignore_imports_alerting = "none"` until the first adapter, YamlPresetSource, exists). Adapters implement ports and build domain types; they never call services or touch drafts. This narrows the `layers` rule, which on its own would let adapters import any of `application` |
 | Model stays plain | `layers` (inside domain) | `domain.numerics` above `domain.model`: numerics may use the model, never the reverse |
 | Plugins stay plugins | `forbidden` | `distributions` and `packs` never import `application`, `adapters`, `registrations` or `factory` |
 | Plugins are independent | `independence` | Distribution plugins never import each other (`capex_engine.distributions.*`) |
