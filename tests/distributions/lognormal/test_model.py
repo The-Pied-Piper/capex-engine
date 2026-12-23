@@ -128,62 +128,72 @@ def _quantiles_of(ln: Lognormal) -> Quantiles[Duration]:
     )
 
 
+def _least_squares_misfit(q: Quantiles[Duration]) -> tuple[float, float]:
+    """The geometric mean and misfit by a plain least-squares line, worked independently."""
+    z = NormalDist().inv_cdf(0.9)
+    scores = [-z, 0.0, z]
+    logs = [math.log(float(d.days)) for d in (q.p10, q.p50, q.p90)]
+    mean_s, mean_x = sum(scores) / 3, sum(logs) / 3
+    slope = sum((s - mean_s) * (x - mean_x) for s, x in zip(scores, logs, strict=True)) / sum(
+        (s - mean_s) ** 2 for s in scores
+    )
+    fitted = [mean_x + slope * (s - mean_s) for s in scores]
+    rms = math.sqrt(sum((f - x) ** 2 for f, x in zip(fitted, logs, strict=True)) / 3)
+    return math.exp(mean_x), rms
+
+
 @pytest.mark.parametrize(("median", "sigma"), [(8, 0.4), (3, 0.15), (25, 0.9)])
 def test_fit_recovers_known_parameters_from_exact_quantiles(median: int, sigma: float) -> None:
     truth = Lognormal(Y(median), sigma)
     fit = LognormalFamily().fit_quantiles(_quantiles_of(truth))
-    assert fit is not None
     assert isinstance(fit.distribution, Lognormal)
-    assert fit.distribution.median == truth.median
+    assert float(fit.distribution.median.days) == pytest.approx(float(truth.median.days))
     assert fit.distribution.sigma == pytest.approx(sigma, rel=1e-9)
     assert fit.misfit == pytest.approx(0.0, abs=1e-9)
 
 
 def test_fit_misfit_is_large_for_quantiles_a_lognormal_cannot_match() -> None:
     # P50 sits near P10: the middle is far from the geometric middle of P10 and P90.
-    skewed = Quantiles(Y(4), Y(5), Y(20))
-    fit = LognormalFamily().fit_quantiles(skewed)
-    assert fit is not None
-    d = fit.distribution
-    assert isinstance(d, Lognormal)
-    assert d.cdf(skewed.p50) == pytest.approx(0.5)
-    # The fitted P10 and P90 are each off by exactly the misfit, relative to the given ones.
-    assert fit.misfit == pytest.approx(_gap(d, skewed))
-    assert fit.misfit > 0.3
+    fit = LognormalFamily().fit_quantiles(Quantiles(Y(4), Y(5), Y(20)))
+    assert fit.misfit > 0.1
 
 
-def _gap(d: Lognormal, q: Quantiles[Duration]) -> float:
-    z = NormalDist().inv_cdf(0.9)
-    fitted10 = float(d.median.days) * math.exp(-z * d.sigma)
-    fitted90 = float(d.median.days) * math.exp(z * d.sigma)
-    gap10 = abs(fitted10 - float(q.p10.days)) / float(q.p10.days)
-    gap90 = abs(fitted90 - float(q.p90.days)) / float(q.p90.days)
-    assert gap10 == pytest.approx(gap90)
-    return gap10
-
-
-def test_fit_misfit_is_the_relative_gap_of_the_fitted_tails() -> None:
-    # (10, 50, 1000) days: P50 is far below the geometric middle (100), so the fitted
-    # P10 and P90 are each 50% away from the given ones, not 100%.
-    q = Quantiles(Duration(Decimal(10)), Duration(Decimal(50)), Duration(Decimal(1000)))
+@pytest.mark.parametrize(
+    "days",
+    [(10, 50, 1000), (10, 500, 1000), (100, 200, 500), (1, 2, 3), (365, 3650, 7300)],
+)
+def test_fit_matches_a_least_squares_line_and_its_misfit(days: tuple[int, int, int]) -> None:
+    q = Quantiles(*(Duration(Decimal(d)) for d in days))
     fit = LognormalFamily().fit_quantiles(q)
-    assert fit is not None
-    assert fit.misfit == pytest.approx(0.5)
+    median, misfit = _least_squares_misfit(q)
     assert isinstance(fit.distribution, Lognormal)
-    assert _gap(fit.distribution, q) == pytest.approx(0.5)
-    # And above the geometric middle: (10, 500, 1000) checked the same way.
-    q2 = Quantiles(Duration(Decimal(10)), Duration(Decimal(500)), Duration(Decimal(1000)))
-    fit2 = LognormalFamily().fit_quantiles(q2)
-    assert fit2 is not None
-    assert isinstance(fit2.distribution, Lognormal)
-    assert fit2.misfit == pytest.approx(_gap(fit2.distribution, q2))
+    assert float(fit.distribution.median.days) == pytest.approx(median)
+    assert fit.misfit == pytest.approx(misfit)
 
 
-def test_fit_misfit_is_symmetric_in_its_direction() -> None:
+def test_fit_misfit_value_for_a_known_case() -> None:
+    # (10, 50, 1000): logs 2.3026, 3.9120, 6.9078, mean 4.3741. Worked by hand: the fitted P50
+    # sits 0.4621 above the given one and the fitted tails 0.2310 below theirs, so the RMS
+    # is sqrt((2 * 0.2310**2 + 0.4621**2) / 3) = 0.3268.
+    q = Quantiles(Duration(Decimal(10)), Duration(Decimal(50)), Duration(Decimal(1000)))
+    assert LognormalFamily().fit_quantiles(q).misfit == pytest.approx(0.3268, abs=1e-3)
+
+
+def test_fit_is_symmetric_in_the_log_of_the_lifetimes() -> None:
+    # Mirroring the lifetimes about their middle in log space gives the same misfit.
     low = LognormalFamily().fit_quantiles(Quantiles(Y(4), Y(5), Y(20)))
-    high = LognormalFamily().fit_quantiles(Quantiles(Y(4), Y(19), Y(20)))
-    assert low is not None and high is not None
-    assert low.misfit > 0 and high.misfit > 0
+    high = LognormalFamily().fit_quantiles(Quantiles(Y(4), Y(16), Y(20)))
+    assert low.misfit == pytest.approx(high.misfit)
+
+
+def test_fit_refuses_quantiles_too_close_for_a_float() -> None:
+    q = Quantiles(
+        Duration(Decimal(1)),
+        Duration(Decimal("1.0000000000000000000001")),
+        Duration(Decimal("1.0000000000000000000002")),
+    )
+    with pytest.raises(ValueError, match="too close"):
+        LognormalFamily().fit_quantiles(q)
 
 
 @pytest.mark.parametrize(

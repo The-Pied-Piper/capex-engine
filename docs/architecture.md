@@ -159,7 +159,10 @@ class DistributionFamily[T](Protocol):
     # unit strings. Parsing "7.0y" or "25000 USD" is the YAML adapter's job, and
     # the job of callers such as capex-service for wire data
     def fit_quantiles(self, q: Quantiles[T]) -> Fit[Distribution[T]] | None: ...
-    # None when the family can't be fitted from quantiles (e.g. Dirac)
+    # None when the family can't be fitted from quantiles (e.g. Dirac). Otherwise the fit is least
+    # squares on ln(t) over the three quantiles, so the fitted P50 need not equal the one given, and
+    # misfit is the RMS of ln(fitted/given) (0.0 exact, about 0.05 for 5% off), the same for every
+    # family. Quantiles that aren't 0 < P10 < P50 < P90, finite and in float range, raise ValueError
 
 FamilyRegistry   # family name -> DistributionFamily; built in registrations,
                  # used by YamlPresetSource and by callers parsing wire data

@@ -96,27 +96,35 @@ class LognormalFamily:
         return Lognormal(median, float(sigma))
 
     def fit_quantiles(self, q: Quantiles[Duration]) -> Fit[Distribution[Duration]]:
-        """Fit a Lognormal to a P10 / P50 / P90 of lifetimes.
+        """Fit a Lognormal to the P10, P50 and P90 lifetimes in `q`.
 
-        The median is the P50 and `sigma` is read off the P10 to P90 spread. Two numbers
-        cannot match three, so `misfit` says how far off the other two come out: the
-        largest gap between a fitted and a given quantile, as a fraction of the given
-        one (about 0.1 means 10%). It is 0.0 when the given P50 is the geometric
-        middle of P10 and P90, as it is for any lognormal.
+        A lognormal is a straight line in `ln(t)` against the normal score of `p`, with
+        slope `sigma`. The line is fitted by least squares on the three points, taking
+        `ln(t)` as the quantity to be matched, so that the error is relative. The three
+        scores are symmetric, so `sigma` is read off the P10 to P90 spread and the
+        median is the geometric mean of the three lifetimes: it equals the given P50 only
+        when the P50 is the geometric middle of P10 and P90.
+
+        The `misfit` is the root mean square of `ln(fitted / given)` over the three
+        quantiles, about the relative error: 0.0 for an exact lognormal, 0.05 for roughly 5%
+        off. It means the same as for the other families.
 
         Raises `ValueError` unless 0 < P10 < P50 < P90, all finite and within float range,
-        since a spread needs three distinct, positive lifetimes in order.
+        since a spread needs three distinct, positive lifetimes in order. It never returns
+        `None`.
         """
         p10, p50, p90 = (d.days for d in (q.p10, q.p50, q.p90))
         if not (all(_is_usable(d) for d in (p10, p50, p90)) and p10 < p50 < p90):
             raise ValueError(f"quantiles must satisfy 0 < P10 < P50 < P90, got {q}")
-        l10, l50, l90 = (math.log(d) for d in (p10, p50, p90))
-        sigma = (l90 - l10) / (2.0 * _Z90)
+        xs = [math.log(d) for d in (p10, p50, p90)]
+        sigma = (xs[2] - xs[0]) / (2.0 * _Z90)
         if not math.isfinite(sigma):
             raise ValueError(f"quantiles are too large to fit, got {q}")
-        # Fitted P10 and P90 sit at l50 -/+ sigma*z, so both miss by this much in log space.
-        # Each given quantile is `log_gap` above its fitted one in log space, which is a
-        # relative gap of `1 - exp(-log_gap)` in either direction.
-        log_gap = (l10 + l90) / 2.0 - l50
-        misfit = abs(math.expm1(-log_gap))
-        return Fit(Lognormal(q.p50, sigma), misfit)
+        if not sigma > 0:
+            raise ValueError(f"quantiles are too close together to fit, got {q}")
+        mean = sum(xs) / 3.0
+        # The scores are -z, 0 and z, so the least-squares line passes through the mean of
+        # the logs and its slope is sigma; the fitted logs follow from those two numbers.
+        fitted = [mean - sigma * _Z90, mean, mean + sigma * _Z90]
+        misfit = math.sqrt(sum((f - x) ** 2 for f, x in zip(fitted, xs, strict=True)) / 3.0)
+        return Fit(Lognormal(Duration(Decimal(math.exp(mean))), sigma), misfit)
