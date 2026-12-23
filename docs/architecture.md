@@ -119,7 +119,7 @@ capex_engine/
 | Contract | import-linter type | Rule |
 | --- | --- | --- |
 | Layers point inward | `layers` | `factory → registrations → adapters → application → domain`, as in tax-engine |
-| Adapters use ports only | `forbidden` | `adapters` never import `application`, except `application.ports` (`ignore_imports`, with `unmatched_ignore_imports_alerting = "none"` until the first adapter, YamlPresetSource, exists). Adapters implement ports and build domain types; they never call services or touch drafts. This narrows the `layers` rule, which on its own would let adapters import any of `application` |
+| Adapters use ports only | `forbidden` | `adapters` never import `application`, except `application.ports` (`ignore_imports`). Adapters implement ports and build domain types; they never call services or touch drafts. This narrows the `layers` rule, which on its own would let adapters import any of `application` |
 | Model stays plain | `layers` (inside domain) | `domain.numerics` above `domain.model`: numerics may use the model, never the reverse |
 | Plugins stay plugins | `forbidden` | `distributions` and `packs` never import `application`, `adapters`, `registrations` or `factory` |
 | Plugins are independent | `independence` | Distribution plugins never import each other (`capex_engine.distributions.*`) |
@@ -344,7 +344,7 @@ presets:
     source: { title: "<cited source>", url: "<url>", retrieved: 2026-11-20 }
 ```
 
-- Every assumption has the same shape: `family`, `params` and an optional `fitted_from`. The adapter parses unit strings (`7.0y`, `25000 USD`), looks up `family` in the injected `FamilyRegistry` and calls `from_params(params)`, so no YAML reaches the domain. The adapter rejects a non-string `version`.
+- Every assumption has the same shape: `family`, `params` and an optional `fitted_from`. The adapter parses unit strings (`7.0y`, `25000 USD`), looks up `family` in the injected `FamilyRegistry` and calls `from_params(params)`, so no YAML reaches the domain. The adapter reads `presets.yaml` in each root it is given (a root is an `importlib.resources` folder, so packs work from an installed wheel). It checks everything when it is created and raises `PresetFileError`, which names the file, the preset id and the field, for a non-string `version`, a missing `source`, an unknown family, a malformed unit string or an unknown field.
 - `PresetCatalog.event_from()` gives an `EventDraft` with those values and `origin` set. The caller can change any field, and anything still empty is filled from `Defaults` at forecast time.
 - Every number needs a `source`. CI fails if one is missing, like the tax-engine rule that datasets are copied as printed.
 
