@@ -106,7 +106,7 @@ capex_engine/
     weibull/
       model.py             parameters + fitter, pure Python
       kernel.py            vectorised CDF (NumPy, SciPy allowed)
-    lognormal/
+    lognormal/             model.py: Lognormal, LognormalFamily; kernel.py: LognormalKernel
   packs/                   plugins: each a package with YAML as package data
     general/
     trucking/

@@ -1,0 +1,105 @@
+"""`Lognormal`: a lifetime whose logarithm is normal. Pure Python."""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Mapping
+from dataclasses import dataclass
+from statistics import NormalDist
+
+from capex_engine.domain.model import (
+    Distribution,
+    Duration,
+    Fit,
+    Param,
+    Quantiles,
+)
+
+FAMILY = "lognormal"
+
+_Z90 = NormalDist().inv_cdf(0.9)
+"""How many standard deviations the 90th percentile of a normal sits above its mean."""
+
+
+@dataclass(frozen=True, slots=True)
+class Lognormal:
+    """A lifetime whose natural log is normal: `median` is its middle and `sigma` its spread.
+
+    `sigma` is the standard deviation of the log lifetime, so a larger `sigma` means a
+    longer right tail. Both must be positive and finite.
+    """
+
+    median: Duration
+    sigma: float
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.median, Duration):
+            raise TypeError(f"a Lognormal median must be a Duration, got {type(self.median)}")
+        if not (self.median.days.is_finite() and self.median.days > 0):
+            raise ValueError(f"a Lognormal median must be positive, got {self.median}")
+        if isinstance(self.sigma, bool) or not isinstance(self.sigma, int | float):
+            raise TypeError(f"a Lognormal sigma must be a number, got {type(self.sigma)}")
+        if not (math.isfinite(self.sigma) and self.sigma > 0):
+            raise ValueError(f"a Lognormal sigma must be positive, got {self.sigma}")
+
+    @property
+    def family(self) -> str:
+        return FAMILY
+
+    def cdf(self, x: Duration) -> float:
+        """Probability of a lifetime of at most `x`: 0.0 for zero or less. Raises `TypeError`
+        if `x` is not a `Duration`."""
+        if not isinstance(x, Duration):
+            raise TypeError(f"expected Duration, got {type(x).__name__}")
+        if x.days <= 0:
+            return 0.0
+        z = (math.log(x.days) - math.log(self.median.days)) / self.sigma
+        return 0.5 * math.erfc(-z / math.sqrt(2.0))
+
+    def params(self) -> Mapping[str, Param]:
+        return {"median": self.median, "sigma": self.sigma}
+
+
+@dataclass(frozen=True, slots=True)
+class LognormalFamily:
+    """The lognormal family: builds a `Lognormal` from its parameters or fits one to quantiles."""
+
+    @property
+    def name(self) -> str:
+        return FAMILY
+
+    def from_params(self, params: Mapping[str, Param]) -> Distribution[Duration]:
+        """Build a Lognormal from `{"median": Duration, "sigma": number}`.
+
+        Raises `ValueError` on any other parameters or a value out of range.
+        """
+        if set(params) != {"median", "sigma"}:
+            raise ValueError(f"lognormal takes exactly 'median' and 'sigma'; got {sorted(params)}")
+        median, sigma = params["median"], params["sigma"]
+        if not isinstance(median, Duration):
+            raise ValueError(f"lognormal median must be a Duration, got {type(median)}")
+        if isinstance(sigma, bool) or not isinstance(sigma, int | float):
+            raise ValueError(f"lognormal sigma must be a number, got {type(sigma)}")
+        return Lognormal(median, float(sigma))
+
+    def fit_quantiles(self, q: Quantiles[Duration]) -> Fit[Distribution[Duration]]:
+        """Fit a Lognormal to a P10 / P50 / P90 of lifetimes.
+
+        The median is the P50 and `sigma` is read off the P10 to P90 spread. Two numbers
+        cannot match three, so `misfit` says how far off the other two come out: the
+        largest gap between a fitted and a given quantile, as a fraction of the given
+        one (about 0.1 means 10%). It is 0.0 when the given P50 is the geometric
+        middle of P10 and P90, as it is for any lognormal.
+
+        Raises `ValueError` unless 0 < P10 < P50 < P90, since a spread needs three
+        distinct, positive lifetimes in order.
+        """
+        p10, p50, p90 = (d.days for d in (q.p10, q.p50, q.p90))
+        if not (0 < p10 < p50 < p90 and p90.is_finite()):
+            raise ValueError(f"quantiles must satisfy 0 < P10 < P50 < P90, got {q}")
+        l10, l50, l90 = (math.log(d) for d in (p10, p50, p90))
+        sigma = (l90 - l10) / (2.0 * _Z90)
+        # Fitted P10 and P90 sit at l50 -/+ sigma*z, so both miss by this much in log space.
+        log_gap = abs((l10 + l90) / 2.0 - l50)
+        misfit = math.expm1(log_gap)
+        return Fit(Lognormal(q.p50, sigma), misfit)
