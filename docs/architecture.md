@@ -93,7 +93,7 @@ capex_engine/
                            Param, value types,
                            events, inflation, portfolio, presets, settings, forecast types
                            (pure Python, Decimal)
-    numerics/              forecast pipeline: discretiser, FFT renewal, dollar mapping,
+    numerics/              forecast pipeline: discretiser (discretise_lifetimes), FFT renewal, dollar mapping,
                            convolution, quadrature; Grid, Pmf, Kernel, KernelRegistry (NumPy)
   application/
     inputs.py              EventDraft, InflationDraft, PortfolioDraft, Defaults
@@ -306,7 +306,7 @@ The table runs from probability 0 to 1, and neither probabilities nor amounts de
 
 All six steps live in the domain, in `domain.numerics.forecast()`. `ForecastService` only resolves the draft and calls it. The engine computes the distributions deterministically, by weighing probabilities with FFT convolutions. Nothing is sampled. Monte Carlo is kept as the test oracle, and as the route to assets that affect each other, should that ever be modelled.
 
-1. **Lifetimes onto a grid.** Each lifetime distribution is discretised on the time grid (daily by default) using its family's kernel from the `KernelRegistry`. The first lifetime is conditioned on the asset's current age; later ones start new.
+1. **Lifetimes onto a grid.** Each lifetime distribution is discretised on the time grid (daily by default) using its family's kernel from the `KernelRegistry`. The first lifetime is conditioned on the asset's current age; later ones start new. `discretise_lifetimes(lifetime, current_age, kernels, grid, tail_tolerance)` returns `Lifetimes(first, later)`, two `Pmf`s on the time grid. `current_age` is a distribution: it is discretised on the same step, each age point gets the remaining life given survival past it (`P(L in cell k+i) / P(L > age)`), and the results are mixed by the age's probabilities. Age 0 is a new asset, so `first` equals `later`. An age with survival below `tail_tolerance` (older than essentially all the mass) fails at once: all its mass goes on the first grid point, never a division by zero. Mass beyond the horizon stays in the `Pmf` as its missing tail.
 2. **Replacement counts per asset (renewal).** The time of the n-th replacement is a sum of lifetimes, so its distribution is a convolution, done with FFT. P(at least n replacements by t) is the CDF of that sum. This needs no age state. Identical units share one computation.
 3. **Counts into dollars per asset.** Combine the count distribution with the cost distribution for each reporting period, per period and cumulatively.
 4. **Shared assumptions on the outside.** Shared assumptions (inflation's economy and category layers) are integrated at a handful of weighted quadrature points. Within each point, assets are independent.
