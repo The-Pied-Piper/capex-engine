@@ -7,7 +7,7 @@ from collections.abc import Iterable, Mapping
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from importlib.resources.abc import Traversable
-from typing import Any
+from typing import cast
 
 import yaml
 
@@ -80,7 +80,7 @@ def _value(raw: object, where: _Where, field: str) -> float | Duration | Money:
     return _years(raw, where, field) if raw.endswith("y") else _money(raw, where, field)
 
 
-def _mapping(raw: object, where: _Where, field: str, allowed: set[str]) -> Mapping[str, Any]:
+def _mapping(raw: object, where: _Where, field: str, allowed: set[str]) -> Mapping[str, object]:
     if not isinstance(raw, Mapping):
         raise where.error(field, f"expected a mapping, got {raw!r}")
     for key in raw:
@@ -89,7 +89,7 @@ def _mapping(raw: object, where: _Where, field: str, allowed: set[str]) -> Mappi
     return raw
 
 
-def _required(raw: Mapping[str, Any], key: str, where: _Where, prefix: str = "") -> Any:
+def _required(raw: Mapping[str, object], key: str, where: _Where, prefix: str = "") -> object:
     if key not in raw:
         raise where.error(f"{prefix}{key}", "missing")
     return raw[key]
@@ -109,18 +109,18 @@ def _date(raw: object, where: _Where, field: str) -> date:
 
 def _quantiles(raw: object, where: _Where, field: str, kind: type) -> FittedFrom:
     items = _mapping(raw, where, field, {"p10", "p50", "p90"})
-    values: list[Any] = []
+    values: list[float | Duration | Money] = []
     for key in ("p10", "p50", "p90"):
         value = _value(_required(items, key, where, f"{field}."), where, f"{field}.{key}")
         if not isinstance(value, kind):
             raise where.error(f"{field}.{key}", f"expected a {kind.__name__}, got {items[key]!r}")
         values.append(value)
-    return Quantiles(*values)
+    return cast(FittedFrom, Quantiles(*values))
 
 
-def _distribution(
-    raw: object, where: _Where, field: str, families: FamilyRegistry, kind: type
-) -> tuple[Distribution[Any], FittedFrom | None]:
+def _distribution[T: (Duration, Money)](
+    raw: object, where: _Where, field: str, families: FamilyRegistry, kind: type[T]
+) -> tuple[Distribution[T], FittedFrom | None]:
     """Build one assumption. `kind` is `Duration` or `Money`, the value type it must have."""
     item = _mapping(raw, where, field, {"family", "params", "fitted_from"})
     name = _text(_required(item, "family", where, f"{field}."), where, f"{field}.family")
@@ -133,7 +133,7 @@ def _distribution(
     if name not in families:
         known = ", ".join(sorted(families)) or "none"
         raise where.error(f"{field}.family", f"unknown family {name!r}; registered: {known}")
-    family: DistributionFamily[Any] = families.get(name)
+    family: DistributionFamily[T] = families.get(name)
     try:
         built = family.from_params(params)
     except ValueError as exc:
