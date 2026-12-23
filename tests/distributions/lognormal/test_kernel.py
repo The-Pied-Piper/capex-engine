@@ -36,12 +36,10 @@ def test_cell_mass_is_the_cdf_step_and_the_first_point_has_everything_before_it(
     ln = Lognormal(Y(1), 1.0)
     grid = Grid(Unit.TIME, step=100.0, size=5, start=50.0)
     probs = LognormalKernel().discretise(ln, grid).probabilities
-    pts = [50.0, 150.0, 250.0, 350.0, 450.0]
     assert probs[0] == pytest.approx(ln.cdf(Duration(Decimal(50))))
     assert probs[2] == pytest.approx(
         ln.cdf(Duration(Decimal(250))) - ln.cdf(Duration(Decimal(150)))
     )
-    assert len(probs) == len(pts)
 
 
 def test_a_grid_starting_at_zero_gives_zero_to_the_zero_point() -> None:

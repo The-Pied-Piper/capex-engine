@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping
 from dataclasses import dataclass
+from decimal import Decimal
 from statistics import NormalDist
 
 from capex_engine.domain.model import (
@@ -21,6 +22,11 @@ _Z90 = NormalDist().inv_cdf(0.9)
 """How many standard deviations the 90th percentile of a normal sits above its mean."""
 
 
+def _is_usable(days: Decimal) -> bool:
+    """True for a positive number of days that is a normal float, so its log is finite."""
+    return days.is_finite() and 0.0 < float(days) < math.inf
+
+
 @dataclass(frozen=True, slots=True)
 class Lognormal:
     """A lifetime whose natural log is normal: `median` is its middle and `sigma` its spread.
@@ -35,8 +41,8 @@ class Lognormal:
     def __post_init__(self) -> None:
         if not isinstance(self.median, Duration):
             raise TypeError(f"a Lognormal median must be a Duration, got {type(self.median)}")
-        if not (self.median.days.is_finite() and self.median.days > 0):
-            raise ValueError(f"a Lognormal median must be positive, got {self.median}")
+        if not _is_usable(self.median.days):
+            raise ValueError(f"a Lognormal median must be positive and finite, got {self.median}")
         if isinstance(self.sigma, bool) or not isinstance(self.sigma, int | float):
             raise TypeError(f"a Lognormal sigma must be a number, got {type(self.sigma)}")
         if not (math.isfinite(self.sigma) and self.sigma > 0):
@@ -91,11 +97,11 @@ class LognormalFamily:
         one (about 0.1 means 10%). It is 0.0 when the given P50 is the geometric
         middle of P10 and P90, as it is for any lognormal.
 
-        Raises `ValueError` unless 0 < P10 < P50 < P90, since a spread needs three
-        distinct, positive lifetimes in order.
+        Raises `ValueError` unless 0 < P10 < P50 < P90, all finite and within float range,
+        since a spread needs three distinct, positive lifetimes in order.
         """
         p10, p50, p90 = (d.days for d in (q.p10, q.p50, q.p90))
-        if not (0 < p10 < p50 < p90 and p90.is_finite()):
+        if not (all(_is_usable(d) for d in (p10, p50, p90)) and p10 < p50 < p90):
             raise ValueError(f"quantiles must satisfy 0 < P10 < P50 < P90, got {q}")
         l10, l50, l90 = (math.log(d) for d in (p10, p50, p90))
         sigma = (l90 - l10) / (2.0 * _Z90)

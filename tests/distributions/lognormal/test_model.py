@@ -68,7 +68,17 @@ def test_bad_sigma_is_refused(sigma: float) -> None:
         Lognormal(Y(8), sigma)
 
 
-@pytest.mark.parametrize("days", [Decimal(0), Decimal(-1), Decimal("Infinity"), Decimal("NaN")])
+@pytest.mark.parametrize(
+    "days",
+    [
+        Decimal(0),
+        Decimal(-1),
+        Decimal("Infinity"),
+        Decimal("NaN"),
+        Decimal("1e-400"),
+        Decimal("1e400"),
+    ],
+)
 def test_bad_median_is_refused(days: Decimal) -> None:
     with pytest.raises(ValueError, match="median"):
         Lognormal(Duration(days), 0.4)
@@ -169,12 +179,6 @@ def test_fit_misfit_is_the_relative_gap_of_the_fitted_tails() -> None:
     assert fit2.misfit == pytest.approx(_gap(fit2.distribution, q2))
 
 
-def test_fit_refuses_quantiles_too_large_for_a_float() -> None:
-    q = Quantiles(Duration(Decimal(10)), Duration(Decimal(50)), Duration(Decimal("1e400")))
-    with pytest.raises(ValueError, match="too large"):
-        LognormalFamily().fit_quantiles(q)
-
-
 def test_fit_misfit_is_symmetric_in_its_direction() -> None:
     low = LognormalFamily().fit_quantiles(Quantiles(Y(4), Y(5), Y(20)))
     high = LognormalFamily().fit_quantiles(Quantiles(Y(4), Y(19), Y(20)))
@@ -196,3 +200,15 @@ def test_fit_misfit_is_symmetric_in_its_direction() -> None:
 def test_fit_refuses_quantiles_out_of_order(quantiles: Quantiles[Duration]) -> None:
     with pytest.raises(ValueError, match="P10 < P50 < P90"):
         LognormalFamily().fit_quantiles(quantiles)
+
+
+@pytest.mark.parametrize(
+    "bad", [Decimal("NaN"), Decimal("Infinity"), Decimal("1e-400"), Decimal("1e400")]
+)
+@pytest.mark.parametrize("slot", [0, 1, 2])
+def test_fit_refuses_quantiles_that_are_not_usable_numbers(bad: Decimal, slot: int) -> None:
+    days = [Decimal(10), Decimal(50), Decimal(1000)]
+    days[slot] = bad
+    q = Quantiles(*(Duration(d) for d in days))
+    with pytest.raises(ValueError, match="P10 < P50 < P90"):
+        LognormalFamily().fit_quantiles(q)
