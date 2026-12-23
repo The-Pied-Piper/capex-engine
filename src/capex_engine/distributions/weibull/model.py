@@ -124,14 +124,15 @@ class WeibullFamily:
         quantiles at the same time, or a quantile out of order. It never returns `None`.
         """
         days = [float(d.days) for d in (q.p10, q.p50, q.p90)]
-        # Compared as floats, since that is what the fit works in: two lifetimes that differ
-        # by less than a float can tell apart count as equal.
-        if not all(math.isfinite(d) for d in days) or not 0 < days[0] < days[1] < days[2]:
+        # Checked on the logs, since that is what the fit works in: lifetimes that differ by
+        # less than the logs can tell apart count as equal, and would give a zero slope.
+        xs = [math.log(d) if 0 < d < math.inf else math.nan for d in days]
+        if not all(math.isfinite(x) for x in xs) or not xs[0] < xs[1] < xs[2]:
             raise ValueError(
                 "lifetimes must be finite, within float range and satisfy 0 < P10 < P50 < P90, "
                 f"got {q}"
             )
-        ys = [_log_log(p) for p in _PROBABILITIES]
+        ys = [_log_log(p) for p in _PROBABILITIES]  # ln(t) = ln(scale) + y / shape
         xs = [math.log(d) for d in days]  # ln(t) = ln(scale) + y / shape
         mean_y, mean_x = sum(ys) / 3, sum(xs) / 3
         slope = sum((y - mean_y) * (x - mean_x) for y, x in zip(ys, xs, strict=True)) / sum(

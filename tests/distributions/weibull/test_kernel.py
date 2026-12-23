@@ -78,3 +78,14 @@ def test_large_shape_gives_one_without_warning() -> None:
             Weibull(3000.0, Duration(Decimal(1))), Grid(Unit.TIME, step=1.0, size=5)
         )
     assert pmf.probabilities.sum() == pytest.approx(1.0)
+
+
+def test_denormal_scale_gives_one_without_warning() -> None:
+    import warnings
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        pmf = WeibullKernel().discretise(
+            Weibull(2.0, Duration(Decimal("1e-320"))), Grid(Unit.TIME, step=1.0, size=5)
+        )
+    assert pmf.probabilities.sum() == pytest.approx(1.0)

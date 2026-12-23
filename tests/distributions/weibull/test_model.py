@@ -169,6 +169,7 @@ def test_quantile_too_large_for_a_float_raises_value_error() -> None:
         ("1", "1.00000000000000000001", "1.00000000000000000002"),  # equal as floats
         ("1e-400", "1", "2"),
         ("1", "2", "1e400"),
+        ("1e300", "1.0000000000000002e300", "1.0000000000000004e300"),  # equal logs
     ],
 )
 def test_fit_rejects_quantiles_a_float_cannot_hold_apart(days: tuple[str, str, str]) -> None:
