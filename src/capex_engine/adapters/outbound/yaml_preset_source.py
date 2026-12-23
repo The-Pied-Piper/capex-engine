@@ -33,7 +33,7 @@ from capex_engine.domain.model import (
 PRESETS_FILE = "presets.yaml"
 """The file each pack folder holds."""
 
-_NUMBER = r"\d+(?:\.\d+)?"
+_NUMBER = r"[0-9]+(?:\.[0-9]+)?"
 _DURATION = re.compile(rf"({_NUMBER})y")
 _MONEY = re.compile(rf"({_NUMBER}) ([A-Z]{{3}})")
 
@@ -115,7 +115,16 @@ def _quantiles(raw: object, where: _Where, field: str, kind: type) -> FittedFrom
         if not isinstance(value, kind):
             raise where.error(f"{field}.{key}", f"expected a {kind.__name__}, got {items[key]!r}")
         values.append(value)
-    return cast(FittedFrom, Quantiles(*values))
+    p10, p50, p90 = values
+    moneys = [v for v in values if isinstance(v, Money)]
+    if len({m.currency for m in moneys}) > 1:
+        raise where.error(field, "p10, p50 and p90 must be in one currency")
+    sizes = [
+        v.amount if isinstance(v, Money) else v.days for v in values if not isinstance(v, float)
+    ]
+    if not sizes[0] <= sizes[1] <= sizes[2]:
+        raise where.error(field, "p10, p50 and p90 must not decrease")
+    return cast(FittedFrom, Quantiles(p10, p50, p90))
 
 
 def _distribution[T: (Duration, Money)](
@@ -135,7 +144,7 @@ def _distribution[T: (Duration, Money)](
         raise where.error(f"{field}.family", f"unknown family {name!r}; registered: {known}")
     family: DistributionFamily[T] = families.get(name)
     try:
-        built = family.from_params(params)
+        built: Distribution[T] = family.from_params(params)
     except ValueError as exc:
         raise where.error(f"{field}.params", str(exc)) from None
     # A lifetime holds durations and a cost holds money; a family can't tell which it is for.
@@ -147,6 +156,13 @@ def _distribution[T: (Duration, Money)](
     fitted = None
     if "fitted_from" in item:
         fitted = _quantiles(item["fitted_from"], where, f"{field}.fitted_from", kind)
+        currencies = {
+            v.currency
+            for v in (*built.params().values(), fitted.p10, fitted.p50, fitted.p90)
+            if isinstance(v, Money)
+        }
+        if len(currencies) > 1:
+            raise where.error(f"{field}.fitted_from", "its currency differs from the params")
     return built, fitted
 
 

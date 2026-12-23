@@ -257,3 +257,32 @@ def test_duplicate_ids_and_packs(tmp_path: Path, families: FamilyRegistry) -> No
     other = GOOD.replace("pack: trucking", "pack: rental")
     with pytest.raises(PresetFileError, match="also defined in pack 'trucking'"):
         YamlPresetSource([write(tmp_path, GOOD), write(tmp_path, other, "rental")], families)
+
+
+def test_fitted_from_must_be_ordered(tmp_path: Path, families: FamilyRegistry) -> None:
+    rejects(
+        tmp_path,
+        families,
+        "{ p10: 4y, p50: 6y, p90: 9y }",
+        "{ p10: 9y, p50: 6y, p90: 4y }",
+        "field 'lifetime.fitted_from'",
+        "must not decrease",
+    )
+
+
+def test_fitted_from_currency(tmp_path: Path, families: FamilyRegistry) -> None:
+    cost_fit = "      fitted_from: { p10: 20000 USD, p50: 25000 USD, p90: 30000 USD }\n"
+    with_fit = GOOD.replace(
+        "      params: { value: 25000 USD }\n", "      params: { value: 25000 USD }\n" + cost_fit
+    )
+    assert YamlPresetSource([write(tmp_path, with_fit)], families).presets("trucking")
+    for bad in (cost_fit.replace("25000 USD", "25000 EUR"), cost_fit.replace("USD", "EUR")):
+        text = GOOD.replace(
+            "      params: { value: 25000 USD }\n", "      params: { value: 25000 USD }\n" + bad
+        )
+        with pytest.raises(PresetFileError, match=r"field 'cost.fitted_from'"):
+            YamlPresetSource([write(tmp_path, text)], families)
+
+
+def test_non_ascii_digits_are_not_numbers(tmp_path: Path, families: FamilyRegistry) -> None:
+    rejects(tmp_path, families, "scale: 7.0y", 'scale: "٧y"', "field 'lifetime.params.scale'")
