@@ -53,13 +53,20 @@ class Lognormal:
         return FAMILY
 
     def cdf(self, x: Duration) -> float:
-        """Probability of a lifetime of at most `x`: 0.0 for zero or less. Raises `TypeError`
-        if `x` is not a `Duration`."""
+        """Probability of a lifetime of at most `x`: 0.0 for zero or less, 1.0 for infinity.
+
+        Raises `TypeError` if `x` is not a `Duration` and `ValueError` if it is not a number.
+        """
         if not isinstance(x, Duration):
             raise TypeError(f"expected Duration, got {type(x).__name__}")
-        if x.days <= 0:
+        if x.days.is_nan():
+            raise ValueError(f"cannot take the cdf at {x}")
+        days = float(x.days)  # a float of 0.0 or inf covers values beyond float range too
+        if days <= 0.0:
             return 0.0
-        z = (math.log(x.days) - math.log(self.median.days)) / self.sigma
+        if days == math.inf:
+            return 1.0
+        z = (math.log(days) - math.log(self.median.days)) / self.sigma
         return 0.5 * math.erfc(-z / math.sqrt(2.0))
 
     def params(self) -> Mapping[str, Param]:

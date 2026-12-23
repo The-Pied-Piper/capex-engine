@@ -212,3 +212,21 @@ def test_fit_refuses_quantiles_that_are_not_usable_numbers(bad: Decimal, slot: i
     q = Quantiles(*(Duration(d) for d in days))
     with pytest.raises(ValueError, match="P10 < P50 < P90"):
         LognormalFamily().fit_quantiles(q)
+
+
+@pytest.mark.parametrize(
+    ("days", "expected"),
+    [
+        (Decimal("1e-400"), 0.0),
+        (Decimal("-Infinity"), 0.0),
+        (Decimal("1e400"), 1.0),
+        (Decimal("Infinity"), 1.0),
+    ],
+)
+def test_cdf_at_the_extremes_of_float_range(days: Decimal, expected: float) -> None:
+    assert Lognormal(Y(8), 0.4).cdf(Duration(days)) == expected
+
+
+def test_cdf_refuses_not_a_number() -> None:
+    with pytest.raises(ValueError, match="cdf"):
+        Lognormal(Y(8), 0.4).cdf(Duration(Decimal("NaN")))
