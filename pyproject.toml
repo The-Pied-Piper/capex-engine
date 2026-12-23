@@ -228,9 +228,8 @@ source_modules = [
 ]
 forbidden_modules = ["numpy"]
 allow_indirect_imports = true
-# No ignore_imports yet: import-linter fails on an ignore that matches nothing. When the first
-# kernel imports NumPy, add `ignore_imports = ["capex_engine.distributions.*.kernel -> numpy"]`
-# (use `*.kernel.**` if a kernel becomes a package) in the same PR.
+ignore_imports = ["capex_engine.distributions.*.kernel -> numpy"]
+# Use `*.kernel.**` if a kernel becomes a package.
 
 [[tool.importlinter.contracts]]
 id = "scipy-contained"
