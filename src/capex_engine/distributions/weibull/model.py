@@ -39,7 +39,9 @@ class Weibull:
             raise TypeError(f"a Weibull shape is a number, got {type(self.shape)}")
         if not (math.isfinite(self.shape) and self.shape > 0):
             raise ValueError(f"a Weibull shape must be positive and finite, got {self.shape}")
-        if not (self.scale.days.is_finite() and self.scale.days > 0):
+        if not (self.scale.days.is_finite() and math.isfinite(float(self.scale.days))):
+            raise ValueError(f"a Weibull scale must be positive and finite, got {self.scale}")
+        if not float(self.scale.days) > 0:
             raise ValueError(
                 f"a Weibull scale must be a positive, finite Duration, got {self.scale}"
             )
@@ -52,9 +54,14 @@ class Weibull:
         """Probability of a lifetime at most `x`. It is 0.0 at or below zero."""
         if not isinstance(x, Duration):
             raise TypeError(f"expected Duration, got {type(x).__name__}")
+        if not x.days.is_finite():
+            raise ValueError(f"x must be finite, got {x}")
         if x.days <= 0:
             return 0.0
-        return -math.expm1(-((float(x.days) / float(self.scale.days)) ** self.shape))
+        # In log space, because `(x / scale) ** shape` overflows for a large shape. Past
+        # `exp(z)` of about 745 the answer is 1.0 to the last bit anyway.
+        z = self.shape * (math.log(float(x.days)) - math.log(float(self.scale.days)))
+        return 1.0 if z > 700.0 else -math.expm1(-math.exp(z))
 
     def quantile(self, p: float) -> Duration:
         """The lifetime that a share `p` of assets fail by (the inverse of `cdf`).

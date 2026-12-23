@@ -136,3 +136,19 @@ def test_fit_rejects_non_finite_quantiles() -> None:
     q = Quantiles(YEARS(1), YEARS(2), Duration(Decimal("Infinity")))
     with pytest.raises(ValueError, match="P10 < P50 < P90"):
         WeibullFamily().fit_quantiles(q)
+
+
+def test_cdf_does_not_overflow_for_a_large_shape() -> None:
+    w = Weibull(100.0, Duration(Decimal(1)))
+    assert w.cdf(Duration(Decimal(10) ** 5)) == 1.0
+    assert w.cdf(Duration(Decimal("0.5"))) == pytest.approx(-math.expm1(-(0.5**100)))
+
+
+def test_cdf_rejects_non_finite_x() -> None:
+    with pytest.raises(ValueError, match="finite"):
+        Weibull(2.0, YEARS(1)).cdf(Duration(Decimal("NaN")))
+
+
+def test_rejects_scale_below_float_range() -> None:
+    with pytest.raises(ValueError, match="scale"):
+        Weibull(2.0, Duration(Decimal("1e-400")))

@@ -56,3 +56,14 @@ def test_rejects_other_family() -> None:
 def test_satisfies_the_kernel_protocol() -> None:
     kernel: Kernel[Duration] = WeibullKernel()
     assert kernel.discretise(Weibull(2.0, YEARS(1)), Grid(Unit.TIME, step=1.0, size=3)) is not None
+
+
+def test_large_shape_gives_one_without_warning() -> None:
+    import warnings
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        pmf = WeibullKernel().discretise(
+            Weibull(3000.0, Duration(Decimal(1))), Grid(Unit.TIME, step=1.0, size=5)
+        )
+    assert pmf.probabilities.sum() == pytest.approx(1.0)
