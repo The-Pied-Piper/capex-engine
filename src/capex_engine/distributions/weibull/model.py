@@ -22,15 +22,20 @@ def _log_log(p: float) -> float:
 
 @dataclass(frozen=True, slots=True)
 class Weibull:
-    """A lifetime with `cdf(t) = 1 - exp(-(t / scale) ** shape)`.
+    """A lifetime of `delay` plus a Weibull, so `cdf(t) = 1 - exp(-((t - delay) / scale) ** shape)`.
 
     `shape` above 1 means wear-out (failure gets likelier with age) and below 1 means
     infant mortality. `scale` is the characteristic life: the time by which 63.2% have
     failed, whatever the shape. Both must be positive and finite.
+
+    `delay` (default 0) shifts the whole curve later: nothing fails before it. It is the
+    third parameter some published stock models fit (EIA, Berkeley Lab), not a warranty.
+    It must not be negative.
     """
 
     shape: float
     scale: Duration
+    delay: Duration = Duration(Decimal(0))
 
     def __post_init__(self) -> None:
         if not isinstance(self.scale, Duration):
@@ -45,22 +50,29 @@ class Weibull:
             raise ValueError(
                 f"a Weibull scale must be a positive, finite Duration, got {self.scale}"
             )
+        if not isinstance(self.delay, Duration):
+            raise TypeError(f"a Weibull delay is a Duration, got {type(self.delay)}")
+        if not (self.delay.days.is_finite() and math.isfinite(float(self.delay.days))):
+            raise ValueError(f"a Weibull delay must be finite, got {self.delay}")
+        if self.delay.days < 0:
+            raise ValueError(f"a Weibull delay must not be negative, got {self.delay}")
 
     @property
     def family(self) -> str:
         return FAMILY
 
     def cdf(self, x: Duration) -> float:
-        """Probability of a lifetime at most `x`. It is 0.0 at or below zero."""
+        """Probability of a lifetime at most `x`. It is 0.0 at or below the delay."""
         if not isinstance(x, Duration):
             raise TypeError(f"expected Duration, got {type(x).__name__}")
         if not x.days.is_finite():
             raise ValueError(f"x must be finite, got {x}")
-        if not float(x.days) > 0:  # at or below zero, or too small for a float
+        age = float(x.days) - float(self.delay.days)
+        if not age > 0:  # at or below the delay, or too small for a float
             return 0.0
         # In log space, because `(x / scale) ** shape` overflows for a large shape. Past
         # `exp(z)` of about 745 the answer is 1.0 to the last bit anyway.
-        z = self.shape * (math.log(float(x.days)) - math.log(float(self.scale.days)))
+        z = self.shape * (math.log(age) - math.log(float(self.scale.days)))
         return 1.0 if z > 700.0 else -math.expm1(-math.exp(z))
 
     def quantile(self, p: float) -> Duration:
@@ -77,10 +89,10 @@ class Weibull:
             days = math.inf
         if not math.isfinite(days):
             raise ValueError(f"the {p} quantile is too large to hold as a number of days")
-        return Duration(Decimal(days))
+        return Duration(Decimal(days) + self.delay.days)
 
     def params(self) -> Mapping[str, Param]:
-        return {"shape": self.shape, "scale": self.scale}
+        return {"shape": self.shape, "scale": self.scale, "delay": self.delay}
 
 
 @dataclass(frozen=True, slots=True)
@@ -92,19 +104,26 @@ class WeibullFamily:
         return FAMILY
 
     def from_params(self, params: Mapping[str, Param]) -> Distribution[Duration]:
-        """Build a Weibull from `{"shape": float, "scale": Duration}`.
+        """Build a Weibull from `{"shape": float, "scale": Duration}` and an optional
+        `"delay": Duration` (default 0).
 
         Raises `ValueError` on missing or extra parameters, a wrong type or a value out of
         range.
         """
-        if set(params) != {"shape", "scale"}:
-            raise ValueError(f"weibull takes 'shape' and 'scale'; got {sorted(params)}")
+        keys = set(params)
+        if not {"shape", "scale"} <= keys <= {"shape", "scale", "delay"}:
+            raise ValueError(
+                f"weibull takes 'shape' and 'scale' and optionally 'delay'; got {sorted(params)}"
+            )
         shape, scale = params["shape"], params["scale"]
+        delay = params.get("delay", Duration(Decimal(0)))
         if isinstance(shape, bool) or not isinstance(shape, int | float):
             raise ValueError(f"weibull shape must be a number, got {type(shape)}")
         if not isinstance(scale, Duration):
             raise ValueError(f"weibull scale must be a Duration, got {type(scale)}")
-        return Weibull(float(shape), scale)
+        if not isinstance(delay, Duration):
+            raise ValueError(f"weibull delay must be a Duration, got {type(delay)}")
+        return Weibull(float(shape), scale, delay)
 
     def fit_quantiles(self, q: Quantiles[Duration]) -> Fit[Weibull]:
         """Fit a Weibull to the P10, P50 and P90 lifetimes in `q`.
