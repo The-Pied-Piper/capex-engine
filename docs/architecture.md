@@ -104,7 +104,7 @@ capex_engine/
   distributions/           plugins
     dirac/                 model.py: Dirac, DiracFamily; kernel.py: DiracKernel
     weibull/
-      model.py             Weibull, WeibullFamily (parameters + P10/P50/P90 fitter), pure Python
+      model.py             Weibull (with optional delay), WeibullFamily (parameters + P10/P50/P90 fitter), pure Python
       kernel.py            WeibullKernel: vectorised CDF (NumPy only)
     lognormal/             model.py: Lognormal, LognormalFamily; kernel.py: LognormalKernel
   packs/                   plugins: each a package with YAML as package data
@@ -196,6 +196,8 @@ class Kernel[T](Protocol):
     def discretise(self, dist: Distribution[T], grid: Grid) -> Pmf: ...  # vectorised CDF
     # one method for every grid: lifetimes on the time grid, costs on the money
     # grid, shared rates at the quadrature points
+Lifetimes(first: Pmf, later: Pmf)   # a lifetime on the time grid: first is the remaining life given
+                 # the current age, later a new one. Made by discretise_lifetimes (step 1)
 KernelRegistry   # family name -> Kernel, built in registrations, injected by the factory
                  # register(family, kernel), get(family); ValueError on a duplicate or unknown
                  # family. Like FamilyRegistry, the caller states T on get()
@@ -204,9 +206,14 @@ KernelRegistry   # family name -> Kernel, built in registrations, injected by th
 Dirac[T](value: T)        # T is Duration, Money or Rate. Its kernel puts all the mass on the first
                           # grid point at or after the value (below the grid: the first point;
                           # past the grid: none, so it is all tail)
-Weibull(shape: float, scale: Duration)   # cdf(x), quantile(p) for p in [0, 1). Fitted by least squares on
-                          # ln(t) against ln(-ln(1-p)) over P10/P50/P90; misfit is the RMS of
-                          # ln(fitted/given). Needs 0 < P10 < P50 < P90, else ValueError (never None)
+Weibull(shape: float, scale: Duration, delay: Duration = Duration(0))   # lifetime = delay + Weibull(shape, scale), so
+                          # cdf(x) = 0 up to the delay and the plain Weibull cdf at x - delay after it.
+                          # cdf(x), quantile(p) for p in [0, 1). The fitter works on the two-parameter form:
+                          # least squares on ln(t) against ln(-ln(1-p)) over P10/P50/P90, and always
+                          # returns delay 0; misfit is the RMS of ln(fitted/given). Needs 0 < P10 < P50 < P90,
+                          # else ValueError (never None). A negative delay raises ValueError.
+                          # from_params takes an optional `delay`; params() always returns it.
+                          # A delay is a published fitting parameter, not a warranty
 Lognormal(median: Duration, sigma: float)
 
 # each family's DistributionFamily object exposes its fitter, so callers reach it
@@ -231,7 +238,7 @@ CapexEvent(
     quantity: int,                         # identical units share one computation
     category: CategoryId | None,           # picks the layer-2 inflation, else economy only
     renewal: Renewal,                      # LIKE_NEW in v1
-    origin: PresetOrigin | None,           # preset id, fitted_from, source; None if custom
+    origin: PresetOrigin | None,           # preset id, fitted_from, estimates, source; None if custom
 )
 
 Portfolio(events: tuple[CapexEvent, ...], inflation: InflationModel)
@@ -247,6 +254,11 @@ PresetOrigin(
     fitted_from: Mapping[str, FittedFrom], # per assumption, e.g. {"lifetime": Quantiles(4y, 6y, 9y)};
                                            # FittedFrom = Quantiles[Duration] | Quantiles[Money] | Quantiles[Rate]
     source: Source,
+    estimates: Mapping[str, str] = {},     # per assumption, e.g. {"lifetime": "range read as P10 and P90"}:
+                                           # what was assumed instead of read from the source; empty when
+                                           # every assumption is sourced. A blank note, or a key that is not
+                                           # an assumption of the preset ("lifetime" or "cost"), raises
+                                           # ValueError at construction, as a blank Source title does
 )
 ```
 
@@ -309,7 +321,7 @@ The table runs from probability 0 to 1, and neither probabilities nor amounts de
 
 All six steps live in the domain, in `domain.numerics.forecast()`. `ForecastService` only resolves the draft and calls it. The engine computes the distributions deterministically, by weighing probabilities with FFT convolutions. Nothing is sampled. Monte Carlo is kept as the test oracle, and as the route to assets that affect each other, should that ever be modelled.
 
-1. **Lifetimes onto a grid.** Each lifetime distribution is discretised on the time grid (daily by default) using its family's kernel from the `KernelRegistry`. The first lifetime is conditioned on the asset's current age; later ones start new.
+1. **Lifetimes onto a grid.** Each lifetime distribution is discretised on the time grid (daily by default) using its family's kernel from the `KernelRegistry`. The first lifetime is conditioned on the asset's current age; later ones start new. `discretise_lifetimes(lifetime, current_age, kernels, grid, tail_tolerance) -> Lifetimes` returns `Lifetimes(first, later)`, two `Pmf`s on the time grid; `grid` must be a `TIME` grid starting at 0, else `ValueError`. `current_age` is a distribution, discretised with its kernel on the same step. The age is therefore rounded up to the next grid point, so an off-grid age is off by less than one step (the `time_step` accuracy knob); an on-grid age is exact. Each age point `k` with probability `w` gets the remaining life given survival past it (cell `i >= 1` holds `P(L in cell k+i) / P(L > age)`, cell 0 holds nothing), and the results are mixed by `w`. The age grid grows from the horizon by doubling until `1 - tail_tolerance` of the age is on it, up to 2^22 points, beyond which it raises `ValueError`; the age mass still off the grid (within tolerance) is spread over the other ages by renormalising. Age 0 is a new asset, so `first` equals `later`. An age with survival below `tail_tolerance` (older than essentially all the mass) fails at once: all its mass goes on the first grid point, never a division by zero. Lifetime mass beyond the horizon stays in each `Pmf` as its missing tail.
 2. **Replacement counts per asset (renewal).** The time of the n-th replacement is a sum of lifetimes, so its distribution is a convolution, done with FFT. P(at least n replacements by t) is the CDF of that sum. This needs no age state. Identical units share one computation.
 3. **Counts into dollars per asset.** Combine the count distribution with the cost distribution for each reporting period, per period and cumulatively.
 4. **Shared assumptions on the outside.** Shared assumptions (inflation's economy and category layers) are integrated at a handful of weighted quadrature points. Within each point, assets are independent.
@@ -344,9 +356,38 @@ presets:
     source: { title: "<cited source>", url: "<url>", retrieved: 2026-11-20 }
 ```
 
-- Every assumption has the same shape: `family`, `params` and an optional `fitted_from`. The adapter parses unit strings (`7.0y`, `25000 USD`), looks up `family` in the injected `FamilyRegistry` and calls `from_params(params)`, so no YAML reaches the domain. The adapter reads `presets.yaml` in each root it is given (a root is an `importlib.resources` folder, so packs work from an installed wheel). It checks everything when it is created and raises `PresetFileError`, which names the file, the preset id and the field, for a non-string `version`, a missing `source`, an unknown family, a malformed unit string or an unknown field. It also rejects a repeated YAML key, a duplicate pack name and a duplicate preset id within a pack. Rules about the values themselves live in the domain, not the adapter: `Preset` rejects a lifetime in money or a cost in time, and `PresetOrigin` rejects a `fitted_from` that is out of order or mixes currencies; the adapter turns those `ValueError`s into `PresetFileError`. `PresetCatalog.event_from()` raises `ValueError` if two packs offer the same preset id. `presets(pack)` raises `LookupError` for a pack it doesn't have.
+- Every assumption has the same shape: `family`, `params`, an optional `fitted_from` and an optional `estimate` note (below). The adapter parses unit strings (`7.0y`, `25000 USD`), looks up `family` in the injected `FamilyRegistry` and calls `from_params(params)`, so no YAML reaches the domain. The adapter reads `presets.yaml` in each root it is given (a root is an `importlib.resources` folder, so packs work from an installed wheel). It checks everything when it is created and raises `PresetFileError`, which names the file, the preset id and the field, for a non-string `version`, a missing `source`, an unknown family, a malformed unit string or an unknown field. It also rejects a repeated YAML key, a duplicate pack name and a duplicate preset id within a pack. Rules about the values themselves live in the domain, not the adapter: `Preset` rejects a lifetime in money or a cost in time, and `PresetOrigin` rejects a `fitted_from` that is out of order or mixes currencies; the adapter turns those `ValueError`s into `PresetFileError`. `PresetCatalog.event_from()` raises `ValueError` if two packs offer the same preset id. `presets(pack)` raises `LookupError` for a pack it doesn't have.
 - `PresetCatalog.event_from()` gives an `EventDraft` with those values and `origin` set. The caller can change any field, and anything still empty is filled from `Defaults` at forecast time.
 - Every number needs a `source`. CI fails if one is missing, like the tax-engine rule that datasets are copied as printed.
+
+### Published figures become lifetimes
+
+Sources publish lifetimes in different forms, and the preset records which form it started from. Reading the two ends of a published range as P10 and P90 is our assumption, not something a source says, so a figure that needs it is an estimate (below). A published delay is a fitted parameter of a stock model, such as EIA's or Berkeley Lab's, and is stored as printed; it is not a warranty or a measured minimum life.
+
+| Form of the published figure | How it becomes a preset lifetime | Label |
+| --- | --- | --- |
+| **(a) Weibull parameters** (scale, shape and, if printed, delay) | `family: weibull` and `params` exactly as printed, with the `source`; no `fitted_from`. The author compares the mean of the parameters with the average printed beside them and records a mismatch in a YAML comment (EIA's cooking fits do not reproduce their own averages) | sourced |
+| **(b) P10, P50 and P90** as printed | Stored as `fitted_from` and fitted with `fit_quantiles`; `params` are the fit. A fit with misfit above 0.05 (about 5% off) is not shipped as a fit: the preset uses a published Weibull for the item if there is one, else the item is left out | sourced |
+| **(c) Two published figures that fix a Weibull:** two stated percentiles (for example a median and a maximum the source says is the 95th percentile), or an average and one stated percentile (DOE's dishwasher: average 15.4 years and a maximum of 50 that DOE takes as the 99th percentile) | The two-parameter Weibull (delay 0) through the two figures is solved and stored as `params` with no `fitted_from`. Two percentiles have a closed form: with L = -ln(1-p), shape = ln(L2/L1) / ln(t2/t1) and scale = t1 / L1^(1/shape). An average and a percentile are solved numerically for the shape at which the mean and the percentile both hold. The figures used go in a YAML comment and the research note. A minimum or maximum whose percentile the source does not state is never read as a P-anything | sourced |
+| **(d) A single average** | Estimate. The shape is borrowed from a sourced Weibull of a similar product, named in the note, and the scale is set so the mean equals the average (scale = (average - delay) / Gamma(1 + 1/shape), where the delay is 0 unless the borrowed Weibull has one, and then that delay) | estimate |
+| **A loose range from an opinion chart** | Estimate. The low end is read as P10, the high end as P90 and the midpoint as P50; stored as `fitted_from` and fitted. A narrow range gives a very tight curve, which is a sign the range is not a spread | estimate |
+
+```yaml
+- id: rental.dishwasher
+  lifetime:
+    family: weibull
+    params: { shape: 1.8, scale: 15.9y, delay: 1y }   # (a): EIA prints (scale, shape, delay) = (15.9, 1.8, 1)
+- id: rental.carpet
+  lifetime:
+    family: weibull
+    params: { shape: 14.0, scale: 9.35y }              # the fit of the three quantiles below
+    fitted_from: { p10: 8y, p50: 9y, p90: 10y }
+    estimate: "Range of 8 to 10 years read as P10 and P90; P50 taken as the midpoint."
+```
+
+**Estimates.** An assumption is an estimate when its YAML has an `estimate` note, which `YamlPresetSource` loads into `PresetOrigin.estimates`; one without a note is sourced. The note says what was assumed and how the spread was chosen, so a reviewer sees it next to the number, and a caller can show an "estimate" badge. The CI source check requires a non-blank note on every estimate and, for every assumption with `fitted_from` (lifetime or cost), that fitting it again gives a curve whose P10, P50 and P90 are within 1% of the stored `params` curve's, with a misfit of at most 0.05. It cannot tell whether a figure ought to have been labelled an estimate, and it does not check the figures used for (c) or the average used for (d) against the YAML; review does that.
+
+**Delay.** The Weibull plugin takes an optional `delay`, so a published fit is stored as printed. Without it the options are worse. On the ten published fits with a delay (at 1 year: EIA's gas and electric storage water heaters, gas tankless, heat pump, dishwasher and chest freezer; at 3 to 9 years: EIA's refrigerator at 5.13 and Berkeley Lab's gas water heater at 3.2, refrigerator at 8.9 and freezer at 6.5), refitting a two-parameter Weibull to the P10, P50 and P90 of the published curve is close for a delay of 1 year (P10, P50 and P90 within 3%, but the first percentile 19% to 33% off) and poor for 3 to 9 years (misfit 0.03 to 0.08, P99 10% to 22% off). Dropping the delay moves the whole curve earlier: for a delay of 1 year P10 is 14% to 21% too early and P50 5% to 8%, and for 3 to 9 years P50 is 27% to 50% too early and P10 54% to 82%. The delay does not make the hazard jump: the published fits that have a delay have shapes of 1.27 to 2.0, above 1, so the hazard starts at 0 and rises. A warranty is a different thing (the item ages from day 0 and the owner pays for failures only after it ends, so the hazard steps up at expiry); it is not modelled here.
 
 ## Decisions
 
@@ -360,6 +401,9 @@ presets:
 | Defaults | Callers send drafts; `Defaults` (an application type, built in registrations) fills empty assumptions in `ForecastService`. No assumption has a default in the domain |
 | Plugin wiring | Only `registrations` imports plugins. Registries (families, kernels) are built fresh there; `PACKS` is an immutable module-level list. The factory injects them, as in tax-engine. No global registries |
 | Cost | A distribution; presets use Dirac until there is data for a range |
+| Published lifetimes | Weibull parameters as printed; P10/P50/P90 fitted (misfit at most 0.05); two stated percentiles solved exactly; an average or an opinion range is an estimate. A range's ends are never silently read as P10 and P90 (see Preset packs) |
+| Weibull delay | Optional `delay` on the Weibull plugin, default 0, so published fits are stored as printed. The fitter stays two-parameter and returns delay 0. A delay is not a warranty |
+| Estimates | `PresetOrigin.estimates` maps an assumption to a required note; a blank note raises `ValueError` at construction, and the CI source check also covers the YAML |
 | Output | Full per-period and cumulative distributions as quantile tables; the engine rolls up to the reporting period; risk levels are queries |
 | Explanation | No text trace. Drivers are structured data on the result; fit misfit is on the `Fit` a fitter returns |
 | Accuracy knobs | Public, with safe defaults |
