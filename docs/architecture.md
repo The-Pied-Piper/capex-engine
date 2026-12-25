@@ -198,6 +198,9 @@ class Kernel[T](Protocol):
     # grid, shared rates at the quadrature points
 Lifetimes(first: Pmf, later: Pmf)   # a lifetime on the time grid: first is the remaining life given
                  # the current age, later a new one. Made by discretise_lifetimes (step 1)
+ReplacementCounts(grid: Grid, at_least: NDArray)   # at_least[n - 1, i] = P(n or more replacements
+                 # by grid point i); read-only. Made by replacement_counts (step 2), which raises
+                 # ValueError if first and later sit on different grids
 KernelRegistry   # family name -> Kernel, built in registrations, injected by the factory
                  # register(family, kernel), get(family); ValueError on a duplicate or unknown
                  # family. Like FamilyRegistry, the caller states T on get()
