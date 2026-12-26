@@ -6,6 +6,51 @@
 pack: rental
 version: "2026.1"
 presets:
+  - id: rental.hvac-central-ac
+    name: Central air conditioner (3-ton split system)
+    category: residential-building
+    # Lifetime: Lutz et al. (LBNL, 2011) Table 2, a research fit to RECS and AHS age data (data to 2007), not DOE's regulatory distribution; median 18.04 and mean 19.03 as printed match the parameters. DOE's average is 21 years and EIA's range 11 to 25 (a span of typical values), neither read as percentiles.
+    # Cost: EIA 2022 typical column, North table (5,320). The South table (printed p. 28) prints 5,390 in the same column; the 2022 current-standard column is 5,250 (North) and 5,310 (South).
+    lifetime:
+      family: weibull
+      params: { shape: 2.094, scale: 21.49y }
+    cost:
+      family: dirac
+      params: { value: 5320 USD }
+    cost_as_of: 2022-01-01
+    renewal: like_new
+    source:
+      - { title: "Lutz, Hopkins, Letschert, Franco and Sturges, Using National Survey Data to Estimate Lifetimes of Residential Appliances, LBNL, Oct 2011, Table 2 (central air conditioners)", url: "https://www.osti.gov/servlets/purl/1182737", retrieved: 2026-12-15, covers: [lifetime] }
+      - { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 27", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-26, covers: [cost] }
+  - id: rental.hvac-heat-pump
+    name: Air-source heat pump (3-ton split system)
+    category: residential-building
+    # EIA footnote (scale, shape, delay) = (15.88, 2, 1), printed p. 39; the mean from the parameters is 15.07 against the 15.3 EIA prints (0.2 years under, unexplained). Cost: EIA 2022 typical column (6,880); the 2022 current-standard column is 6,730.
+    lifetime:
+      family: weibull
+      params: { shape: 2, scale: 15.88y, delay: 1y }
+    cost:
+      family: dirac
+      params: { value: 6880 USD }
+    cost_as_of: 2022-01-01
+    renewal: like_new
+    source: { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 39", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-26 }
+  - id: rental.hvac-gas-furnace
+    name: Gas furnace (80 kBtu/h)
+    category: residential-building
+    # Lifetime: Lutz et al. (LBNL, 2011) Table 4, a research fit (29 observations, data to 2007); its mean 23.63 is above DOE's 21.4 and EIA's 22.5 (North) and 21.5 (rest of country). EIA's furnace range comes from DOE's Weibull, whose parameters are not published in the sources read, so it is not used.
+    # Cost: EIA 2022 typical column, 90 percent AFUE (4,130), the same in the North (printed p. 10) and rest of country (p. 11) tables; the 2022 current-standard 80 percent AFUE unit is 3,690.
+    lifetime:
+      family: weibull
+      params: { shape: 2.218, scale: 26.68y }
+    cost:
+      family: dirac
+      params: { value: 4130 USD }
+    cost_as_of: 2022-01-01
+    renewal: like_new
+    source:
+      - { title: "Lutz, Hopkins, Letschert, Franco and Sturges, Using National Survey Data to Estimate Lifetimes of Residential Appliances, LBNL, Oct 2011, Table 4 (gas furnaces)", url: "https://www.osti.gov/servlets/purl/1182737", retrieved: 2026-12-15, covers: [lifetime] }
+      - { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 10", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-26, covers: [cost] }
   - id: rental.water-heater-gas-storage
     name: Gas storage water heater (40 gal)
     category: residential-building
@@ -44,7 +89,7 @@ presets:
     cost:
       family: dirac
       params: { value: 1550 USD }
-      estimate: "EIA prints a low (870) and a high (2230) installed cost for the 2022 current-standard unit, its span of typical values (printed p. 65). The midpoint 1550 is our choice; EIA does not say what the ends are."
+      estimate: "EIA prints a low (870) and a high (2230) installed cost for the 2022 typical unit, its span of typical values (printed p. 65). The midpoint 1550 is our choice; EIA does not say what the ends are."
     cost_as_of: 2022-01-01
     renewal: like_new
     source:
@@ -196,7 +241,7 @@ presets:
   - id: rental.range-electric
     name: Electric range (30 inch)
     category: residential-building
-    # EIA prints only (scale, shape) = (16.88, 6.99). The mean from those parameters is 15.79 against the 17 EIA prints, so they do not reproduce EIA's own average (see rental-appliances.md). Stored as printed. Cost: the 2020, 2022 current-standard and 2022 typical columns all print 770 (high efficiency is 1,050).
+    # EIA prints only (scale, shape) = (16.88, 6.99). The mean from those parameters is 15.79 against the 17 EIA prints, so they do not reproduce EIA's own average (see rental-appliances.md). Stored as printed. Cost: the 2015, 2020 and 2022 typical columns all print 770 (high efficiency is 1,050).
     lifetime:
       family: weibull
       params: { shape: 6.99, scale: 16.88y }

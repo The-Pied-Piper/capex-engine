@@ -112,6 +112,9 @@ def test_life_and_cost_sources_are_both_named_where_they_differ() -> None:
 # Every preset's printed numbers, written out again from the research notes, so a typing slip in
 # the YAML fails here. (Weibull shape, scale in years, delay in years) and cost in USD.
 PRINTED = {
+    "rental.hvac-central-ac": ((2.094, 21.49, 0), 5320),
+    "rental.hvac-heat-pump": ((2, 15.88, 1), 6880),
+    "rental.hvac-gas-furnace": ((2.218, 26.68, 0), 4130),
     "rental.water-heater-gas-storage": ((1.76, 15.1, 1), 1215),
     "rental.water-heater-electric-storage": ((1.57, 15.7, 1), 905),
     "rental.water-heater-heat-pump": ((1.57, 15.7, 1), 1550),
@@ -226,3 +229,29 @@ def test_every_cost_is_in_us_dollars_and_dated_to_its_source_year() -> None:
         assert preset.cost.params()["value"] == Money(Decimal(expected[preset_id]), Currency("USD"))
         year = COST_YEARS.get(preset_id, 2022)
         assert preset.cost_as_of == date(year, 1, 1), preset_id
+
+
+SEPARATE_COST_SOURCE = {
+    "rental.hvac-central-ac",
+    "rental.hvac-gas-furnace",
+    "rental.clothes-washer-front-load",
+    "rental.clothes-washer-top-load",
+    "rental.clothes-dryer-electric",
+    "rental.water-heater-heat-pump",
+    "rental.windows-vinyl-whole-house",
+    "rental.siding-vinyl",
+    "rental.carpet",
+    "rental.paint-exterior",
+    "rental.paint-interior",
+}
+"""Presets whose cost comes from a different page or document than the lifetime. The roofs list
+Verisk once for both, so they are not here."""
+
+
+def test_the_presets_with_a_cost_only_source_are_the_ones_listed() -> None:
+    cost_only = {
+        preset_id
+        for preset_id, preset in rental().items()
+        if any(source.covers == ("cost",) for source in preset.origin.sources)
+    }
+    assert cost_only == SEPARATE_COST_SOURCE
