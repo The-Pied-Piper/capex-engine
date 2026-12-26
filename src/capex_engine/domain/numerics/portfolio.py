@@ -56,7 +56,7 @@ def combine_spend(scenarios: Sequence[ScenarioSpend], quantities: Sequence[int])
     convolved that many times (by repeated squaring). Each convolution is an FFT and is cut back
     to the money grid at once, so a sum never wraps round onto small spends however many units
     there are; what passes the end of the grid is dropped (the grid is built so that only the
-    cost tail within `tail_tolerance` can). Event order cannot matter.
+    cost tail within `tail_tolerance` per replacement can). Event order cannot matter.
 
     `drivers` are each event's expected spend per period. `ValueError` is raised for no
     scenario or no event, weights that are negative or do not add up to 1, a `quantity` below 1,
@@ -85,7 +85,12 @@ def combine_spend(scenarios: Sequence[ScenarioSpend], quantities: Sequence[int])
         of `2 * size - 1` points without wrapping, and the part past the grid is dropped here,
         before the next convolution, so a long chain of units cannot wrap either."""
         joined = np.fft.irfft(np.fft.rfft(left, fft_size) * np.fft.rfft(right, fft_size), fft_size)
-        return np.maximum(joined[:size], 0.0)
+        cut = np.maximum(joined[:size], 0.0)
+        # FFT rounding adds a hair to the total, and a long chain of units adds up to more than
+        # `Pmf` allows; the total cannot exceed what the two spends had (nor 1), so scale it down
+        limit = min(1.0, float(left.sum()) * float(right.sum()))
+        total = float(cut.sum())
+        return cut * (limit / total) if total > limit else cut
 
     def units(one_unit: NDArray[np.float64], quantity: int) -> NDArray[np.float64]:
         """`quantity` units: the one-unit spend convolved that many times, by squaring."""

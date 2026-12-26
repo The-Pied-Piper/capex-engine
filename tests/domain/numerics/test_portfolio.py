@@ -183,3 +183,12 @@ def test_a_grid_that_is_not_money_is_refused() -> None:
     shifted = Grid(Unit.MONEY, 1.0, 20, start=5.0)
     with pytest.raises(ValueError, match="MONEY"):
         combine_spend([one(same(pmf({1: 1.0}, shifted)))], [1])
+
+
+def test_a_very_large_quantity_does_not_add_up_to_more_than_one() -> None:
+    grid = Grid(Unit.MONEY, 1.0, 4097)
+    spend = same(pmf({0: 1 - 1e-7, 7: 1e-7}, grid))
+    result = combine_spend([one(spend)], [10_000_000])
+    assert result.cumulative[0].total <= 1.0 + 1e-9
+    spent = float(np.dot(result.cumulative[0].probabilities, grid.points()))
+    assert spent == pytest.approx(7.0, rel=1e-3)  # 10 million units at 1e-7 each cost 7 in all
