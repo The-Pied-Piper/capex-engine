@@ -484,3 +484,15 @@ def test_inflation_makes_every_replacement_need_more_than_one_point() -> None:
     inflated = [SpendBound(1000.0, 1000.0, MAX_MONEY_POINTS // 2, 1.5)]
     with pytest.raises(ValueError, match="cannot fit"):
         money_grid(inflated, None, USD)
+
+
+def test_a_portfolio_that_is_coarse_anyway_is_not_refused_for_having_inflation() -> None:
+    def bounds(inflation: float) -> list[SpendBound]:
+        return [
+            SpendBound(10_000.0, 10_000.0, 1, inflation),
+            SpendBound(10_000_000.0, 10_000_000.0, 4_000_000 // 4, inflation),
+        ]
+
+    plain = money_grid(bounds(1.0), None, USD)
+    assert plain.step > 0.05 * 10_000.0  # already coarse without inflation
+    assert money_grid(bounds(1.02), None, USD).size <= MAX_MONEY_POINTS

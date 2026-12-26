@@ -28,8 +28,8 @@ MAX_MONEY_POINTS = 1 << 22
 """The most points the money grid may have. The automatic step widens to stay within it."""
 
 MAX_INFLATED_STEP = 0.05
-"""The widest the money step may be made, as a fraction of the smallest mean cost, to fit an
-inflated spend on the money grid. Wider raises `ValueError`."""
+"""A money step wider than this fraction of the smallest mean cost, and more than twice what the
+step would be without inflation, is refused: inflation alone has made it that coarse."""
 
 _PROBE_POINTS = 1 << 16
 _ROUNDING_SLACK = 1e-12
@@ -140,20 +140,35 @@ def money_grid(bounds: Sequence[SpendBound], money_step: Money | None, currency:
     A given `money_step` is used as it is, and `ValueError` is raised if it needs more than
     `MAX_MONEY_POINTS` points. With `None` the step is `RELATIVE_ERROR` (0.5%) of the smallest
     mean cost, rounded down to 1, 2 or 5 times a power of ten (at least one smallest unit), and
-    widens to fit `MAX_MONEY_POINTS`. Where the 0.5% bound holds, and what happens past it, is in
-    architecture.md, step 3.
+    widens to fit `MAX_MONEY_POINTS`, but `ValueError` is raised if inflation alone makes it
+    much coarser (`MAX_INFLATED_STEP`). Where the 0.5% bound holds, and what happens past it, is
+    in architecture.md, step 3.
     """
 
-    def points(step: float) -> int:
+    def points(step: float, inflated: bool = True) -> int:
         # each replacement is rounded up to a whole number of steps, so count steps, not money
         # (and scaling by inflation moves each of those steps up to `inflation` times further)
         return (
             sum(
-                math.ceil(math.ceil(b.max_cost / step) * b.inflation) * b.replacements
+                math.ceil(math.ceil(b.max_cost / step) * (b.inflation if inflated else 1.0))
+                * b.replacements
                 for b in bounds
             )
             + 1
         )
+
+    def widened(step: float, inflated: bool) -> float:
+        """The smallest step from `step` up that fits `MAX_MONEY_POINTS`."""
+        if points(step, inflated) <= MAX_MONEY_POINTS:
+            return step
+        low, high = step, max(b.max_cost for b in bounds)
+        for _ in range(100):
+            middle = (low + high) / 2
+            if points(middle, inflated) > MAX_MONEY_POINTS:
+                low = middle
+            else:
+                high = middle
+        return high
 
     if money_step is not None:
         if money_step.currency != currency:
@@ -182,25 +197,21 @@ def money_grid(bounds: Sequence[SpendBound], money_step: Money | None, currency:
                 f"{MAX_MONEY_POINTS} money grid points, even at the fewest points each "
                 f"(one, or more with inflation)"
             )
-        low, high = step, max(b.max_cost for b in bounds)
-        for _ in range(100):
-            middle = (low + high) / 2
-            if points(middle) > MAX_MONEY_POINTS:
-                low = middle
-            else:
-                high = middle
-        step = high
+        automatic = step
+        step = widened(automatic, True)
         size = points(step)
         largest = max(b.inflation for b in bounds)
         if means and largest > 1.0 and step > MAX_INFLATED_STEP * min(means):
-            # Inflation made the grid too big for a fine step. Without it the step would be
-            # widened too, but it is the scenario with the largest factor, often one of tiny
-            # probability, that does it here, and it would coarsen every asset's money.
-            raise ValueError(
-                f"inflation of up to {largest:.4g} times needs a money step of {step:.6g}, more "
-                f"than {MAX_INFLATED_STEP:.0%} of the smallest mean cost; use fewer "
-                "inflation_points, a larger tail_tolerance, or a narrower inflation assumption"
-            )
+            if step > 2 * widened(automatic, False):
+                # Inflation made the step much coarser. It is the scenario with the largest
+                # factor, often one of tiny probability, that does it, and it would coarsen
+                # every asset's money for a spend that scenario almost never reaches.
+                raise ValueError(
+                    f"inflation of up to {largest:.4g} times needs a money step of {step:.6g}, "
+                    f"more than {MAX_INFLATED_STEP:.0%} of the smallest mean cost and over twice "
+                    "the step without inflation; use fewer inflation_points, a larger "
+                    "tail_tolerance, a narrower inflation assumption, or give a money_step"
+                )
     return Grid(Unit.MONEY, step, size)
 
 
