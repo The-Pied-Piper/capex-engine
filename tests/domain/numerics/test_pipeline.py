@@ -562,11 +562,55 @@ def test_inflation_counts_from_the_date_of_the_cost() -> None:
     )
 
 
-def test_a_table_keeps_thinly_spread_spend_whatever_the_tail_tolerance() -> None:
+def test_a_large_tail_tolerance_keeps_thinly_spread_spend() -> None:
+    from capex_engine.domain.numerics import Pmf
+
+    class Spread:
+        """Half the time $1,000, otherwise anything up to $20,000."""
+
+        family = "spread"
+
+        def cdf(self, x: Money) -> float:
+            amount = float(x.amount)
+            return 0.5 * (amount >= 1000) + 0.5 * min(1.0, max(0.0, amount / 20_000))
+
+        def params(self) -> dict[str, Any]:
+            return {}
+
+    class SpreadKernel:
+        def discretise(self, dist: Any, grid: Any) -> Any:
+            amounts = grid.points() / 100
+            cdf = 0.5 * (amounts >= 1000) + 0.5 * np.clip(amounts / 20_000, 0.0, 1.0)
+            return Pmf(grid, np.diff(cdf, prepend=0.0))
+
+    registry = kernels()
+    registry.register("spread", SpreadKernel())
+    result = forecast(
+        portfolio(dataclasses.replace(event(), cost=Spread())),
+        settings(horizon=days(1830), money_step=Money(Decimal("0.02"), USD), tail_tolerance=1e-3),
+        registry,
+    )
+    assert float(result.per_period[4].quantile(0.95).amount) == pytest.approx(18_000, rel=1e-2)
+
+
+def test_a_table_keeps_a_long_thin_tail_to_its_last_level() -> None:
     from capex_engine.domain.numerics import Grid, Pmf, Unit
 
-    size = 2_000_000  # a spend spread so thin that a point holds 5e-7
-    pmf = Pmf(Grid(Unit.MONEY, 1.0, size), np.full(size, 1.0 / size))
+    size, scale = 2_000_000, 50_000.0  # an exponential spend: each tail point is under 1e-12
+    grid = Grid(Unit.MONEY, 1.0, size)
+    cdf = 1.0 - np.exp(-(grid.points() + 1.0) / scale)
+    pmf = Pmf(grid, np.diff(cdf, prepend=0.0))
     table = pipeline._distribution(START, pipeline._Period(START, START, 1.0), pmf, [], [], USD)
-    assert float(table.quantile(0.5).amount) == pytest.approx(10_000, rel=1e-3)
-    assert float(table.quantile(0.95).amount) == pytest.approx(19_000, rel=1e-3)
+    far = -scale * np.log(1e-9) / 100  # the 1 - 1e-9 level, in dollars
+    assert float(table.quantile(1 - 1e-9).amount) == pytest.approx(far, rel=1e-2)
+    assert float(table.quantile(0.0).amount) < 10
+
+
+def test_each_event_ages_from_its_own_current_age() -> None:
+    new = event("new")  # replaced on day 1825 and 3650
+    old = event("old", age=Dirac(days(1000)))  # replaced on day 825 and 2650
+    result = forecast(portfolio(new, old), settings(), kernels())
+    by_year = [{k: round(float(v.amount)) for k, v in d.drivers.items()} for d in result.per_period]
+    assert by_year[2] == {"new": 0, "old": 1000}  # day 825 is in 2032
+    assert by_year[4] == {"new": 1000, "old": 0}
+    assert by_year[7] == {"new": 0, "old": 1000}  # day 2650 is in 2037

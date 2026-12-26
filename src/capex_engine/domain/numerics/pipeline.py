@@ -50,9 +50,10 @@ from capex_engine.domain.numerics.renewal import ReplacementCounts, replacement_
 _STEP_DAYS: dict[Step, float] = {Step.DAY: 1.0, Step.WEEK: 7.0, Step.MONTH: 365.25 / 12}
 """The length of one time step in days (a month step is a twelfth of a Julian year)."""
 
-_NOISE = 1e-12
-"""A grid point with no more probability than this is FFT rounding noise (about 1e-16 a point),
-not spend, when the ends of a quantile table are chosen."""
+_NOISE = 1e-10
+"""The probability cut from each end of a spend when the ends of its quantile table are chosen:
+FFT rounding leaves up to about 1e-12 of noise in all (1e-16 a point), and this is a hundred
+times more, and a tenth of the smallest `tail_tolerance` level the table reads (1 - 1e-9)."""
 
 _MONTHS: dict[Period, int] = {Period.MONTH: 1, Period.QUARTER: 3, Period.YEAR: 12}
 
@@ -328,7 +329,11 @@ def _distribution(
     grid = pmf.grid
     probabilities = pmf.probabilities
     # the ends of the table are the smallest and largest spend that is more than FFT noise
-    support = np.flatnonzero(probabilities > _NOISE)
+    # the table ends are where the spend starts and stops mattering: cut `_NOISE` of probability
+    # from each end, not a floor per grid point, which would drop a long thin tail point by point
+    support = np.flatnonzero(
+        (np.cumsum(probabilities) > _NOISE) & (np.cumsum(probabilities[::-1])[::-1] > _NOISE)
+    )
     if support.size == 0:
         support = np.flatnonzero(probabilities)
     cumulative = np.cumsum(probabilities) / pmf.total  # the cost tail left off the grid is cut
