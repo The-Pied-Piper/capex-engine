@@ -1,6 +1,8 @@
 from datetime import date
 from decimal import Decimal
 
+import pytest
+
 from capex_engine.application.inputs import EventDraft, PortfolioDraft
 from capex_engine.distributions.dirac.model import Dirac
 from capex_engine.distributions.weibull.model import Weibull
@@ -27,5 +29,5 @@ def test_a_small_draft_forecasts_end_to_end() -> None:
     )
     result = build_forecaster().forecast(draft, settings)
     assert result.per_period
-    assert result.cumulative
+    assert float(result.cumulative[-1].expected.amount) == pytest.approx(2364.01, abs=0.01)
     assert build_forecaster() is not build_forecaster()

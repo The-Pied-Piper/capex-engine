@@ -1,13 +1,18 @@
 from decimal import Decimal
 
 from capex_engine import registrations
+from capex_engine.distributions.dirac.kernel import DiracKernel
+from capex_engine.distributions.lognormal.kernel import LognormalKernel
+from capex_engine.distributions.weibull.kernel import WeibullKernel
 from capex_engine.domain.model import Duration, Rate, Renewal
 
 
 def test_families_and_kernels_list_the_same_plugins() -> None:
     assert sorted(registrations.families()) == ["dirac", "lognormal", "weibull"]
-    for name in registrations.families():
-        registrations.kernels().get(name)
+    registry = registrations.kernels()
+    assert isinstance(registry.get("dirac"), DiracKernel)
+    assert isinstance(registry.get("lognormal"), LognormalKernel)
+    assert isinstance(registry.get("weibull"), WeibullKernel)
 
 
 def test_each_call_builds_a_new_registry() -> None:
