@@ -67,12 +67,12 @@ One row per item. "Verdict" is what this note recommends to #38 and is explained
 
 ## Costs
 
-Replacement costs found. Each is the price of a defined job, in the dollars of the year the source labels. None is for a single component in isolation unless the unit says so. The engine inflates from the stated cost date (`cost_as_of`, architecture.md), so presets must not pre-inflate these. The job definitions behind the Cost vs. Value rows come from its project-descriptions page, which appears to be dated October 2006, so the 2025 job may be defined differently (for example, whether it is "upscale"); the "upscale" label is not in the 2025 table and is dropped here.
+Replacement costs found. Each is the price of a defined job, in the dollars of the year the source labels. None is for a single component in isolation unless the unit says so. The engine inflates from the stated cost date (`cost_as_of`, architecture.md), so presets must not pre-inflate these. The job definitions behind the Cost vs. Value rows come from its project-descriptions page, which appears to be dated October 2006, so the 2025 job may be defined differently (for example, whether it is "upscale"); the 2025 window rows link to "upscale" project pages, so the two window costs are for the upscale job (low-E, simulated-divided-light windows) and may overstate a basic rental replacement; the page behind them could not be opened here, so their definitions below come from the 2006-dated description.
 
 | Item | Cost | Unit | Dollar year | Kind | Source |
 | --- | --- | --- | --- | --- | --- |
-| Windows, vinyl | 22,073 | 10 double-hung windows, 3 by 5 ft each, insulated vinyl, exterior trim wrapped as needed (2006-dated project description; see above) | 2025 | National average job cost | Cost vs. Value 2025 |
-| Windows, wood | 26,781 | the same 10 windows, wood (2006-dated project description; see above) | 2025 | National average job cost | Cost vs. Value 2025 |
+| Windows, vinyl, upscale | 22,073 | 10 double-hung windows, 3 by 5 ft each, insulated low-E, simulated-divided-light vinyl with a simulated woodgrain interior and custom-color exterior, exterior trim to match (2006-dated upscale description; see above) | 2025 | National average job cost | Cost vs. Value 2025 |
+| Windows, wood, upscale | 26,781 | the same 10 windows, insulated low-E, simulated-divided-light wood with stained hardwood interior and custom-color aluminum cladding (2006-dated upscale description; see above) | 2025 | National average job cost | Cost vs. Value 2025 |
 | Siding, vinyl | 17,950 | 1,250 sq ft replaced, including all trim | 2025 | National average job cost (the national table lists "Vinyl" without saying mid-range or upscale; verify) | Cost vs. Value 2025 |
 | Siding, fiber cement | 21,485 | 1,250 sq ft replaced, factory pre-primed and pre-painted, fiber-cement or cellular PVC trim | 2025 | National average job cost | Cost vs. Value 2025 |
 | Deck, wood | 18,263 | a new deck addition (the page does not give its size or say it covers replacing an old deck) | 2025 | National average job cost | Cost vs. Value 2025 |
@@ -85,7 +85,7 @@ Replacement costs found. Each is the price of a defined job, in the dollars of t
 
 
 Paint costs are only a range, so #38 must pick one value for the `Dirac` and say so in an `estimate` note. Carpet (1,780 for 330 sq ft) and the repipe (7,500) have a published average, which the `Dirac` can use; using the repipe average for copper or PEX is our assumption.
-Costs the sources do not give for a component: a per-window price (the Cost vs. Value job is ten windows; dividing by ten gives 2,207 for the vinyl and 2,678 for the wood, our division), a cost for aluminum windows, and the other items under "No usable source".
+Costs the sources do not give for a component: a per-window price (the Cost vs. Value job is ten windows; dividing by ten gives 2,207 for the vinyl and 2,678 for the wood, our division; both are for the upscale job and may overstate a basic window), a cost for aluminum windows, and the other items under "No usable source".
 
 ## No usable source
 
