@@ -158,11 +158,14 @@ def forecast(
         for e, c in zip(events, counts, strict=True)
     ]
     dated = settings.inflation_pricing is InflationPricing.BY_DATE
-    if dated:
-        # the time bins can place a replacement more than step 2 counted (`_blend_dated`)
+    if dated and View.CUMULATIVE in settings.views:
+        # the time bins can place a replacement more than step 2 counted (`_blend_dated`), so the
+        # money grid has room for two more of every event that is binned
         bounds = [
-            dataclasses.replace(b, replacements=b.replacements + 2 * e.quantity)
-            for b, e in zip(bounds, events, strict=True)
+            b
+            if is_narrow(one)
+            else dataclasses.replace(b, replacements=b.replacements + 2 * e.quantity)
+            for b, e, one in zip(bounds, events, lifetimes, strict=True)
         ]
     money = money_grid(bounds, settings.money_step, settings.currency)
     trim = min(tolerance * _TRIM, _MAX_TRIM)
@@ -331,7 +334,7 @@ def _blend_scenarios(
 class _DatedEvent:
     """What `_blend_dated` prepares once for an event: its binned lifetimes and its cost on the
     private money grid (`private` points, `ratio` fine steps to a private one), or, for a
-    narrow lifetime, its cumulative spend built by count (`by_count`, one window per period end).
+    certain lifetime, its cumulative spend built by count (`by_count`, one window per period end).
     """
 
     binned: BinnedLifetimes | None
@@ -370,7 +373,7 @@ def _blend_dated(
     for e, one, c, bound in zip(events, lifetimes, counts, bounds, strict=True):
         cost = kernels.get(e.cost.family).discretise(e.cost, money)
         if is_narrow(one):
-            # A lifetime that is certain, or as good as, has no gap to close: one factor is
+            # A lifetime that is certain has no gap to close: one factor is
             # exact there, and the bins would only blur it. Its cumulative spend is built by
             # count, as `AVERAGE` does.
             by_count = [

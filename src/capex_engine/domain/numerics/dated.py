@@ -94,19 +94,24 @@ def bin_width(lifetimes: Lifetimes, widest: int) -> int:
     and `MAX_BINS` bins, but at most `widest`. It makes one or two scalings for each time `h` and
     each bin a later lifetime can end in up to `h`, so about `size * support / width ** 2`: a
     lifetime spread over the horizon gets `widest`, a narrow one a finer bin, down to the
-    `MAX_BINS` the horizon allows."""
+    `MAX_BINS` the horizon allows, and one spread over less than four of those bins single
+    points (about a convolution of the cost for each point of the horizon, seconds for one asset
+    and scenario)."""
     size = lifetimes.later.grid.size
     support = int(np.count_nonzero(lifetimes.later.probabilities > _SKIP))
+    finest = math.ceil(size / MAX_BINS)
+    if support < 4 * finest:
+        return 1  # spread over less than a few bins, which would blur it: single points
     for_scalings = math.ceil(math.sqrt(size * support / SCALINGS))
-    return min(max(1, widest), max(1, for_scalings, math.ceil(size / MAX_BINS)))
+    return min(max(1, widest), max(1, for_scalings, finest))
 
 
 def is_narrow(lifetimes: Lifetimes) -> bool:
     """Whether both lifetimes are certain: all but 1e-6 of each on one point. The number of
     replacements by any date is then certain too, and the one factor of step 4 is exact, so
-    `forecast()` prices such an asset by count whatever the setting. A lifetime spread over even
-    a few points is not narrow: a period end inside its spread makes the count uncertain."""
-    return all(_spread(pmf.probabilities) <= 1 for pmf in (lifetimes.first, lifetimes.later))
+    `forecast()` prices such an asset by count whatever the setting. A lifetime on even two
+    neighbouring points is not certain: a period end between them makes the count uncertain."""
+    return all(_spread(pmf.probabilities) == 0 for pmf in (lifetimes.first, lifetimes.later))
 
 
 def _spread(pmf: NDArray[np.float64]) -> int:
@@ -130,7 +135,7 @@ def bin_lifetimes(lifetimes: Lifetimes, width: int) -> BinnedLifetimes:
     first = lifetimes.first.probabilities
     later = lifetimes.later.probabilities
     points = np.arange(first.size)
-    finest = max(1, math.ceil(first.size / MAX_BINS))
+    finest = 1 if width == 1 else max(1, math.ceil(first.size / MAX_BINS))
     while True:
         bin_of = np.rint(points / width).astype(np.intp)
         bins = int(bin_of[-1]) + 1

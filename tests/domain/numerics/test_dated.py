@@ -164,7 +164,10 @@ def test_a_certain_lifetime_gets_fine_bins_and_a_spread_one_the_widest() -> None
     certain = np.zeros(size)
     certain[3287] = 1.0
     spread = np.full(size, 1.0 / size)
-    assert bin_width(lifetimes(list(certain), list(certain)), 91) == -(-size // MAX_BINS)
+    assert bin_width(lifetimes(list(certain), list(certain)), 91) == 1
+    wide_enough = np.zeros(size)
+    wide_enough[3000:3100] = 0.01  # a hundred days: well over four of the finest bins
+    assert bin_width(lifetimes(list(wide_enough), list(wide_enough)), 91) >= -(-size // MAX_BINS)
     assert bin_width(lifetimes(list(spread), list(spread)), 91) == 91
     assert bin_width(lifetimes(list(spread), list(spread)), 1) == 1  # a coarse time step
 
@@ -201,6 +204,9 @@ def test_narrow_lifetimes_are_found() -> None:
     spread = np.full(size, 1.0 / size)
     few = np.zeros(size)
     few[300:303] = 1.0 / 3
+    neighbours = np.zeros(size)
+    neighbours[300:302] = 0.5
+    assert not is_narrow(lifetimes(list(neighbours), list(neighbours)))
     assert is_narrow(lifetimes(list(certain), list(certain)))
     assert not is_narrow(lifetimes(list(certain), list(spread)))
     assert not is_narrow(lifetimes(list(spread), list(certain)))
@@ -329,3 +335,34 @@ def test_a_certain_lifetime_with_an_uncertain_age_is_priced_by_date() -> None:
     by_date = forecast(q, settings(InflationPricing.BY_DATE), kernels()).cumulative[-1]
     average = forecast(q, settings(InflationPricing.AVERAGE), kernels()).cumulative[-1]
     assert float(by_date.expected.amount) == pytest.approx(float(average.expected.amount), rel=0.01)
+
+
+def test_a_lifetime_spread_over_a_few_days_is_binned_at_single_points() -> None:
+    size = 10958
+    few = np.zeros(size)
+    few[3651:3655] = 0.25
+    assert bin_width(lifetimes(list(few), list(few)), 91) == 1
+
+
+@pytest.mark.parametrize(
+    "lifetime", [UniformLifetime(days(3651), days(3654)), UniformLifetime(days(5478), days(5480))]
+)
+def test_a_lifetime_spread_over_a_few_days_keeps_the_mean_exact(lifetime: object) -> None:
+    """The replacement lands on one side of a period end or the other: the mean stays that of the
+    default, and the quantiles show the two outcomes, which the one factor cannot."""
+    p = portfolio(event(lifetime), rate=Dirac(Rate("0.05")))
+    average = forecast(p, settings(InflationPricing.AVERAGE), kernels())
+    by_date = forecast(p, settings(InflationPricing.BY_DATE), kernels())
+    for a, b in zip(average.cumulative, by_date.cumulative, strict=True):
+        assert float(b.expected.amount) == pytest.approx(float(a.expected.amount), rel=0.002, abs=2)
+    assert float(by_date.cumulative[-1].quantile(0.95).amount) > 1.1 * float(
+        average.cumulative[-1].quantile(0.95).amount
+    )
+
+
+def test_the_per_period_view_alone_does_not_depend_on_the_pricing() -> None:
+    p = portfolio(event(SPREAD))
+    only = frozenset({View.PER_PERIOD})
+    assert forecast(p, settings(InflationPricing.BY_DATE, views=only), kernels()) == forecast(
+        p, settings(InflationPricing.AVERAGE, views=only), kernels()
+    )
