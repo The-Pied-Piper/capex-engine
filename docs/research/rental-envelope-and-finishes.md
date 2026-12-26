@@ -1,0 +1,107 @@
+# Research: windows, siding, flooring, paint, plumbing, electrical, decks and paving (rental and homeowner pack)
+
+Ticket: #52. Feeds #38 (the rental pack presets) and follows the rules in [architecture.md, "Published figures become lifetimes"](../architecture.md#published-figures-become-lifetimes) (#53). Sister notes: [rental-hvac.md](rental-hvac.md), [rental-appliances.md](rental-appliances.md).
+Retrieved: 2026-12-26, through a web-fetch tool that returns a text summary of a stored copy of each page (the stored-copy date is given in the Sources list where the tool reported one, otherwise "unknown").
+
+This note records what the sources publish, and what kind of figure each one is. It does not build presets. Where it turns a published range into percentiles it says so and calls it an assumption.
+
+## How to read this note
+
+- **Sourced** means a number printed in the source. **Derived** means computed from sourced numbers (formula shown). **Estimate** means the item has only opinion figures, so any preset built from them must carry an `estimate` note (architecture.md, "Estimates").
+- **The NAHB 2007 study was not opened as a PDF.** The ticket's link (standards.nsf.org) is refused by the research environment's proxy, and the fetch tool refuses it too (robots). The study's table was read in a reproduction that a port authority included as its Appendix C-1 (the Port of Seattle's SEA-SIPP technical report), through the same fetch tool, which sometimes paraphrased instead of quoting. Treat every NAHB figure here as **verify**: check it against the original PDF before a preset uses it. InterNACHI's chart (nachi.org) was read directly and its rows are as printed.
+- The sources are mostly **not independent**. The InterNACHI chart names no studies, and several of its rows equal NAHB's. Agreement between them is not corroboration. Fannie Mae's and the DCA Office of Affordable Housing's tables are planning tables for multifamily property inspections; they are the only sources aimed at rentals.
+- The only **measured** figures in this group are the Swiss study's windows and facade (Kaplan-Meier survival from a household survey, self-reported ages). Everything else is opinion or a planning convention.
+- Every kept item is **estimate (opinion source)** unless it says "sourced" in the verdict column.
+
+## Kinds of figure used by the sources
+
+| Source | What its figure is |
+| --- | --- |
+| InterNACHI chart | A single number or a range of years "determined through research and testing", under maintenance and normal wear, "guidelines only, and not relied upon as guarantees or warranties". It does not say whether a range is min/max, typical spread or a percentile pair. Opinion. |
+| NAHB / Bank of America Home Equity, Feb 2007 | The table is a "synopsis of the survey results" of a summer 2006 telephone survey "of manufacturers, trade associations and researchers". Single figures and ranges, "based on first-owner use", "a general guideline only". "Lifetime" has no numeric value and is not defined. Opinion. |
+| Fannie Mae Form 4099.F, Aug 2019 | "Standardized average estimated useful life" (EUL) for multifamily, seniors and student housing. An average by convention, not a measured one. Planning table. |
+| DCA Office of Affordable Housing, 2011 Expected Useful Life Table | Years for family and elderly construction, with an action (replace, paint, refinish). "50+" means long-lived. Planning table. |
+| Swiss working paper (Volland et al., 2019) | 25th, 50th and 75th percentiles of survival time (Kaplan-Meier; never-replaced elements are censored), from about 2,300 owner-occupied homes in the Swiss Household Energy Demand Survey, waves of 2017 and 2018. Ages are self-reported, 10 to 15% are interval midpoints. Sourced (measured), but Swiss. |
+| Cost vs. Value 2025 (JLC) | National average job cost of a defined remodeling project, 2025. |
+| Angi cost guides | Contractor-marketplace averages and ranges of customer prices; the pages do not say how the range is defined (a range, not a percentile pair). Costs only. |
+
+## Summary table
+
+One row per item. "Verdict" is what this note recommends to #38 and is explained below the table. Lives are in years. A bare single figure is a published average or typical figure (form (d) in architecture.md); two figures are a published range.
+
+| Item | Published lives (source: figure) | Kind | Verdict |
+| --- | --- | --- | --- |
+| Windows, vinyl or fiberglass | Swiss: P25 26, P50 35, P75 48. NACHI vinyl/fiberglass 20 to 40; NAHB vinyl 20; Fannie 30 (vinyl or aluminum); DCA 20 (family) and 30 (elderly) | Swiss measured quartiles; others opinion | **Keep, sourced** from the Swiss quartiles (form (c)); opinion figures as cross-check only |
+| Windows, aluminum and aluminum-clad | NACHI 15 to 20; NAHB 15 to 20 | Opinion range (not independent) | Keep, estimate |
+| Windows, wood | NACHI 30+; NAHB 30+ ("some parts may have to be replaced") | Open-ended figure | Leave out (no upper figure) |
+| Siding, vinyl | NACHI 60; NAHB lifetime; Fannie 25; DCA 10 (family) and 15 (elderly) | Opinion, from 10 to "lifetime" | **Leave out** |
+| Siding, aluminum | NACHI 25 to 40+; Fannie 40 | Opinion | Keep, estimate (uncommon item; see below) |
+| Siding, fiber cement | NACHI 100+; NAHB lifetime; Fannie 45 | Opinion | Leave out (beyond any horizon, or 45 on one source) |
+| Carpet | NACHI 8 to 10; NAHB 8 to 10; Fannie 7 (multifamily), 10 (seniors), "3+" (students); DCA 7 and 10; Angi "five to 15" and "10 to 20" | Opinion range (NACHI and NAHB the same) | Keep, estimate |
+| Vinyl and resilient flooring | NACHI 25; NAHB 50; Fannie 10 / 15 / 7; DCA 10 and 15 | Opinion, 7 to 50 | Keep, estimate, on the rental-use planning tables (10 to 15) only |
+| Laminate | NACHI 15 to 25; NAHB 15 to 25 | Opinion range (same) | Keep, estimate |
+| Hardwood, tile, stone and other hard surfaces | NACHI wood 100+, tile 75 to 100; NAHB lifetime to 100+; Fannie wood 15 (multifamily), tile 20; DCA wood 15 and 20, tile 20 and 30 | Opinion; the planning tables count refinishing and relaying | Leave out (replacement is not a cap-ex event the sources agree on) |
+| Exterior paint | NACHI 7 to 10; NAHB 15+; Fannie 5 to 10; DCA wood siding paint at 5 years | Opinion range | Keep, estimate, on NACHI and Fannie's 5 to 10 |
+| Interior paint | NACHI 10 to 15; NAHB 15+ ("depends on whether it is washable paint"); DCA repaint at 5 to 8 | Opinion range | Keep, estimate, on NACHI's 10 to 15 |
+| Supply pipes, copper | NACHI 50 (another entry 70); Fannie 50 (hot and cold distribution), 30 (hot water supply and return); DCA 30 (hot water) and 40 (cold water and sewer) | Opinion, single figures | Keep, estimate (form (d)), at 50 with the spread flagged |
+| Supply pipes, PEX | NACHI 40 | Opinion, single figure | Keep, estimate (form (d)); one source |
+| Faucets and fixtures | NACHI faucets 15 to 20, hose bibs 20 to 30; NAHB kitchen faucet 15, lavatory and tub faucets 20+, toilet-supply faucets 10; Fannie bathroom fixtures and faucets 15 to 20 (20+ for seniors); DCA bath fixtures 15 and 20 | Opinion range | Keep, estimate, 15 to 20 |
+| Toilets, cast iron tubs, showerheads | NACHI 100+; NAHB lifetime | Open-ended | Leave out |
+| Electrical service panel | NACHI 60; Fannie 50+; DCA 50+; Angi: "panels older than 25 years likely need replacement" | Opinion; "50+" is open-ended | Keep, estimate (form (d)), at NACHI's 60; spread flagged |
+| Electrical wiring | NACHI copper 100+; NAHB lifetime; Fannie and DCA "unit wiring" 30 | Conflict between 30 and "lifetime" | **Leave out** |
+| Wood deck | NACHI structural 10 to 30, planks 15; NAHB 20 (dry areas 20 to 25, South 10 to 15, North 20 to 30), planks 25; Fannie and DCA 20 | Opinion range | Keep, estimate, 10 to 30 |
+| Composite deck | NACHI 8 to 25 | Opinion range | Leave out (one source, and it spans 3x) |
+| Asphalt driveway | NACHI 15 to 20; NAHB 15 to 20; Fannie and DCA 25 | Opinion range | Keep, estimate, 15 to 20 |
+| Concrete walks and patios | NACHI walks 40 to 50, patios 15 to 25; Fannie concrete pavement 50; DCA 30 | Opinion | Leave out (replacement rare and no cost found) |
+
+### Why these verdicts
+
+- **Windows are the one item with data.** The Swiss quartiles (26, 35, 48) are measured, so they become a sourced preset under form (c): the 25th and 75th percentiles fix a two-parameter Weibull. Derived with the closed form in architecture.md (L = -ln(1-p)): shape = ln(1.3863 / 0.2877) / ln(48 / 26) = 2.565, scale = 26 / 0.2877^(1/2.565) = 42.3 years. Check: its median is 36.6 years against the published 35 (the paper's 95% interval for the median is 33 to 35), about 5% high, and its P10 is 17.6 and P90 58.5 years. The author of the preset should record that mismatch in the YAML comment. Caveats: Swiss homes, self-reported ages, and "replaced" includes renovation of working windows, so the figure is a replacement age, not a failure age. The opinion figures for vinyl (20 to 40 and below) sit near the lower half of the measured spread, so the opinion charts look conservative against the measurement.
+- **Siding, vinyl: left out.** The four sources run from 10 (DCA family) to "lifetime", and none says why. Reading 25 to 60 as P10 and P90 would mean choosing which sources to believe; the data does not say. The Swiss facade quartiles (29, 42, 74) cover rendered and clad facades of Swiss houses, not US siding, so they are not a substitute. A caller who knows their siding can enter their own.
+- **Wiring: left out.** Fannie Mae and the DCA say 30 for unit wiring; NACHI and NAHB say a lifetime for copper. These are different things (whole-house rewiring as an event versus never). No cost for either was found, and no source says when a rental owner rewires.
+- **Hard flooring: left out.** The long-life sources (100+) mean it is never replaced; the planning tables (15 to 30) assume refinishing or relaying within turnover. A preset would only copy one side of that disagreement.
+- **Aluminum siding is kept only because two sources have figures for it** (NACHI 25 to 40+, Fannie 40). Its range is open-ended ("40+"), so a preset must say it reads the low end only. #38 may drop it for being uncommon.
+- **Single-figure items** (PEX, copper pipe, electrical panel) are form (d): the shape is borrowed from a published Weibull of a similar product and the scale set so the mean equals the figure. For these this note names the figure only; the borrowed shape is #38's choice, and it must name it.
+- **Ranges read as P10 and P90 are an assumption.** For every item whose verdict says "estimate" and whose figure is a range (aluminum windows, carpet, laminate, vinyl and resilient flooring, paints, faucets, wood deck, asphalt driveway, aluminum siding), no source says what the ends of its range mean. Reading the low end as P10 and the high end as P90 is our assumption (see #53). A narrow range (carpet's 8 to 10) gives a very tight curve and is a sign the range is not a spread.
+- **Fannie Mae's three columns** (multifamily, seniors, students) are three conventions for different tenants. Only the multifamily column is quoted as the rental figure except where a row says otherwise.
+
+## Costs
+
+Replacement costs found. Each is the price of a defined job, in the dollars of the year the source labels. None is for a single component in isolation unless the unit says so. The engine inflates from the stated cost date (architecture.md, "Inflation"), so presets must not pre-inflate these.
+
+| Item | Cost | Unit | Dollar year | Kind | Source |
+| --- | --- | --- | --- | --- | --- |
+| Windows, vinyl, upscale | 22,073 | 10 double-hung windows, 3 by 5 ft each, insulated low-E, simulated divided light, exterior trim wrapped as needed | 2025 | National average job cost | Cost vs. Value 2025 |
+| Windows, wood, upscale | 26,781 | the same 10 windows, wood with stained hardwood interior and custom aluminum cladding | 2025 | National average job cost | Cost vs. Value 2025 |
+| Siding, vinyl | 17,950 | 1,250 sq ft replaced, including all trim | 2025 | National average job cost (the national table lists "Vinyl" without saying mid-range or upscale; verify) | Cost vs. Value 2025 |
+| Siding, fiber cement | 21,485 | 1,250 sq ft replaced, factory pre-primed and pre-painted, fiber-cement or cellular PVC trim | 2025 | National average job cost | Cost vs. Value 2025 |
+| Deck, wood | 18,263 | a new deck addition (the page does not give its size or say it covers replacing an old deck) | 2025 | National average job cost | Cost vs. Value 2025 |
+| Carpet, installed | 3 to 11 per sq ft (a 330 sq ft living room averages 1,780, about 5.40 per sq ft, our division) | per square foot | the page is headed 2026 and says 2025 data | Range of customer prices; the page gives no average per sq ft | Angi |
+| Interior paint | 2 to 6 per sq ft (4,000 to 12,000 for 2,000 sq ft) | professional, whole interior | 2025 | Range | Angi |
+| Exterior paint | 1.50 to 4 per sq ft (3,000 to 8,000 for 2,000 sq ft) | professional, whole exterior | 2025 | Range | Angi |
+| Supply pipes, whole-house repipe | average 7,500; range 1,500 to 15,000 (a mobile home 1,500 to 4,000). Materials per linear foot: PEX 0.40 to 2, CPVC 0.50 to 1, copper 2 to 8 | whole house; the page gives no house size | page headed 2026 | Average and range of customer prices | Angi |
+| Electrical service panel | average 1,344; range 518 to 2,190, up to 4,500 with moving the panel or raising the amperage | one panel replacement | the page gives no year | Average and range | Angi |
+
+Costs the sources do not give for a component: a per-window price (the Cost vs. Value job is ten windows; dividing by ten gives 2,207 for the vinyl and 2,678 for the wood, our division), a cost for aluminum windows, and the other items under "No usable source".
+
+## No usable source
+
+These have no figure a preset could use, so none is to be invented.
+
+- **Costs:** vinyl, laminate, hardwood and tile flooring per square foot (the carpet page was the only flooring cost page read); wood deck and composite deck replacement (only a new-deck-addition price); asphalt driveway and concrete paving; faucets and fixtures; aluminum siding; aluminum and wood windows; the electrical panel by year of data; wiring (whole-house rewiring).
+- **Lives:** wood windows (30+ only); vinyl siding (sources contradict); wiring (sources contradict); plumbing drain, waste and vent (NAHB: cast iron and concrete waste pipe 100, nothing for PVC or ABS); water supply pipes in galvanized steel or CPVC (not in any source read); plumbing fixtures other than faucets.
+- **Spreads:** no source in the opinion group gives a distribution, a percentile or a standard deviation. The Swiss quartiles are the only spread.
+- **Warranty effects:** none of these items was checked for warranty terms; warranties are a separate ticket (#66).
+- **Verification:** the NAHB figures are not checked against the original PDF; the Swiss figures were read from the working paper's Table 2 (version December 2019), not the later journal version; Cost vs. Value's project definitions were read from its project-descriptions page (window and siding projects only; the deck description was not on it).
+
+## Sources
+
+All retrieved 2026-12-26 through a fetch tool unless stated. "Stored copy: unknown" means the tool did not report the stored copy's date.
+
+- InterNACHI, [Standard Estimated Life Expectancy Chart for Homes](https://nachi.org/life-expectancy). Stored copy: unknown. Read directly from the chart; rows as printed.
+- NAHB / Bank of America Home Equity, Study of Life Expectancy of Home Components, February 2007, original at [standards.nsf.org](https://standards.nsf.org/higherlogic/ws/public/download/348/NAHB%202007%20StudyUseful%20Life%20of%20Home%20Components.pdf) (could not be opened here). Read in its reproduction as Appendix C-1 of the [Port of Seattle SEA-SIPP technical report, 2025-02](https://www.portseattle.org/sites/default/files/2025-02/SEA-SIPP%20Technical%20Report%20Appendix%20C%20Life%20Expectancy%20of%20Building%20Materials.pdf). Stored copy: unknown. Verify.
+- Fannie Mae, [Form 4099.F, Appendix F, Estimated Useful Life Tables](https://multifamily.fanniemae.com/media/document/pdf/appendix-f-estimated-useful-life-tables), August 2019. Stored copy: 2026-12-25. Also reproduced as C-3 in the Port of Seattle report.
+- DCA Office of Affordable Housing (the report does not say which state), 2011 Expected Useful Life Table (2011 Architectural Manual), read as Appendix C-2 of the Port of Seattle report. Verify.
+- Volland, Farsi, Lasvaux and Padey, [Service life of building elements: An empirical investigation](https://arodes.hes-so.ch/record/6431/files/published%20version.pdf?version=1), IRENE Working Paper 20-02, University of Neuchatel, December 2019, Table 2 (owner-occupied homes). Stored copy: unknown. The ticket's ResearchGate link was refused by the proxy.
+- JLC, [Cost vs. Value 2025, national](https://www.jlconline.com/cost-vs-value/2025/national/), stored copy 2026-12-25 and [project descriptions](https://www.jlconline.com/cost-vs-value/project-descriptions?o=3). The page does not say whether the dollars are nominal.
+- Angi: [repipe](https://www.angi.com/articles/cost-to-repipe-a-house.htm), [electrical panel](https://www.angi.com/articles/cost-replace-circuit-breaker-box.htm), [carpet](https://www.angi.com/articles/carpet-installation-cost-and-advantages.htm), [painting](https://www.angi.com/articles/cost-paint-interior-and-exterior.htm). Stored copies: unknown. Contractor-marketplace guides; costs only, not lives (Angi's carpet page also says "five to 15" and "10 to 20" years, quoted above as opinion).
