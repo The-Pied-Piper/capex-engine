@@ -68,13 +68,13 @@ Published AHS tables do report roofing separately, so AHS does code roofing jobs
 
 - [Chicago building permits since 2006](https://chicago.gov/city/en/depts/bldgs/dataset/building_permits.html): issued permits from 1 January 2006, updated daily, each with a permit type, free-text "work description", up to ten parcel numbers (PINs) since mid-2008, contractor information. The page lists no roofing permit type; roofing would have to be found in the work description (re-roofing may fall under "Easy Permit", which the page describes as "minor repairs that require no plans", but the page does not say so).
 - What it could give: a re-roofing event with a date per parcel. Joined to the county assessor's year built (not in this dataset), a first re-roof is an event with a known age, and parcels with no permit yet are censored at today's age. With only about 20 years of permits (2006 to 2026), most asphalt roofs on pre-2006 homes have an unknown age at the start, so the data is left-truncated (ages before 2006 are unobserved) and the curve needs the proper handling of that. Unpermitted jobs and partial re-roofs are missed and Chicago has mostly older flat-roofed and masonry buildings; its roofs are not a US shingle sample.
-- Verdict: **could give a survival curve with percentiles up to about the age the permits cover (roughly 20 years), not P90 of a 25 to 30 year roof**, from one city. Work: several days (find the roofing records, join the assessor file, handle left truncation, fit). **Not done here, and the host data.cityofchicago.org was not reachable**, so this is an estimate of the work, not a result.
+- Verdict: **could give a survival curve with percentiles up to about the age the permits cover (roughly 20 years), P10 of a 25 to 30 year roof (about 8 to 12 years with a Weibull shape of 1.85 to 2.22, derived) probably within reach, but not P50 (about 24 to 28 years) or P90**, from one city. Work: several days (find the roofing records, join the assessor file, handle left truncation, fit). **Not done here, and the host data.cityofchicago.org was not reachable**, so this is an estimate of the work, not a result.
 
 ### Recommendation
 
 1. Ship the asphalt-shingle presets as estimates from the Verisk averages (table below), so the pack is not held up.
 2. Look up the roofing value of JOBTYPE in the full codebook (published tables show AHS separates roofing), then open a follow-up ticket for the AHS cost distribution (JOBCOST). It needs the AHS microdata file, which was not downloaded here. The engine's cost accepts only a `Dirac` `Money` today, so a cost distribution also needs a new or extended cost family.
-3. Do not start the permit survival analysis until someone has the assessor join in hand; it is the larger job with the weaker national relevance. With about 20 years of permits, P10 and P50 of a 25 to 30 year roof are also out of reach, not only P90. If it is done, its output is a curve with its own censoring, which is form (c) (two stated percentiles), or (b) only if it reaches P90.
+3. Do not start the permit survival analysis until someone has the assessor join in hand; it is the larger job with the weaker national relevance. With about 20 years of permits, P10 of a 25 to 30 year roof is probably within reach, but P50 and P90 are not. If it is done, its output is a curve with its own censoring, which is form (c) (two stated percentiles), or (b) only if it reaches P90.
 
 ## What the preset ticket (#38) has to work with
 
@@ -83,7 +83,7 @@ Published AHS tables do report roofing separately, so AHS does code roofing jobs
 | Asphalt-shingle roof, hail-prone states | average 15 | (d) single average | estimate |
 | Asphalt-shingle roof, NV/AZ/UT | average 22 | (d) single average | estimate |
 | Roof (Swiss, all types) | P25 37, P50 55, P75 80 | (c) two stated percentiles | sourced but not US shingle |
-| InterNACHI 20 (3-tab), 30 (architectural) | opinion guideline | (d), if used | estimate |
+| InterNACHI 20 (3-tab), 30 (architectural) | opinion guideline | (d), if used (assumes the guideline figure is an average) | estimate |
 | Replacement cost | AHS median $10,000 (owners, 2021 to 2023) beside Verisk $17,631 (2025 claim estimates; about 76% higher) | a point value (`Dirac`) | estimate: neither is a price list for a stated roof; the AHS may include partial and DIY jobs |
 
 For (d) the shape is borrowed from a sourced Weibull of a similar product, named in the preset note. The only roof shape here is the Swiss one (derived: 1.85 to 2.22, 2.04 from P25 and P75), which is for a different roof; a preset that borrows it must say so. **A single average is all the US asphalt-shingle data gives.** Verisk's two averages (15 and 22) are also not comparable with InterNACHI's 20 and 30 because the definitions differ (unknown for Verisk).
@@ -116,4 +116,6 @@ Verisk gives hail-prone states 15 and NV/AZ/UT 22; no figure covers other region
 | AHS 2021 PUF mini codebook | https://www.census.gov/data-tools/demo/data/uccb/ahsdict/minicodebooks/ahs_mini_2021National.pdf | 2026-12-26, stored copy 2026-12-04 10:11 UTC |
 | Census FAQ on remodeling | https://www.census.gov/help/topics/faq.does-the-ahs-collect-data-on-remodeling.html | 2026-12-26, unknown |
 | Chicago building permits | https://chicago.gov/city/en/depts/bldgs/dataset/building_permits.html | 2026-12-26, unknown |
+| Census, 2023 Home Improvements infographic | https://www.census.gov/content/dam/Census/library/visualizations/2024/demo/2023%20Home%20Improvements%20Infographic.pdf | 2026-12-26, stored copy 2026-12-25 21:08 UTC |
+| Harvard JCHS, Improving America's Housing 2021 | https://jchs.harvard.edu/sites/default/files/reports/files/harvard_jchs_improving_americas_housing_2021.pdf | 2026-12-26, stored copy 2026-11-11 01:34 UTC |
 | InterNACHI life chart | https://nachi.org/life-expectancy | 2026-12-26, unknown |
