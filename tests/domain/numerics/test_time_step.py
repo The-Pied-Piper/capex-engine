@@ -39,6 +39,7 @@ a boundary, which makes any share of it 100%: those cases are left out of the bo
 the last test.
 """
 
+import dataclasses
 from dataclasses import dataclass
 from functools import cache
 
@@ -97,6 +98,8 @@ MANY_REPLACEMENTS: dict[str, tuple[Portfolio, int]] = {
 }
 
 CASES = {**TYPICAL, **MANY_REPLACEMENTS}
+YOUNG = "aged 1 day"
+"""The typical case whose mean drifts most (age rounding), with bounds of its own on the mean."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -122,7 +125,7 @@ class Bound:
 # from the daily step's (no sampling noise, so no seed); the quantiles are the drift from the
 # simulation of `test_monte_carlo.py`'s seed and paths, in percentage points for P50, P90, P95,
 # P99, always the engine below the simulation unless said (they depend on that seed: another seed
-# can move a figure by up to about 0.1 pp where it is under 1 pp, a few tenths where several pp).
+# can move a figure by up to about 0.25 pp where it is under 1 pp, a few tenths where several pp).
 #   typical, WEEK:   mean 4.9%, per period 4.9% (a Weibull with a delay, aged inside it);
 #                    quantiles 0; engine above: P50 0.03 pp
 #   typical, MONTH:  mean 10.2%, per period 21.2% (both from the age of 1 day); cumulative
@@ -138,7 +141,7 @@ _NONE = (0.001, 0.001, 0.001, 0.001)
 _FLAT = (0.002, 0.002, 0.002, 0.002)
 BOUNDS: dict[tuple[str, Step], Bound] = {
     ("typical", Step.WEEK): Bound(0.07, 0.07, _FLAT, (0.001, 0.001, 0.001, 0.001), _FLAT, _FLAT),
-    ("typical", Step.MONTH): Bound(0.15, 0.30, (0.004, 0.005, 0.004, 0.002), _NONE, _FLAT, _FLAT),
+    ("typical", Step.MONTH): Bound(0.07, 0.12, (0.005, 0.005, 0.004, 0.002), _NONE, _FLAT, _FLAT),
     ("many", Step.WEEK): Bound(
         0.015, 0.02, (0.06, 0.03, 0.015, 0.002), _NONE, (0.005, 0.002, 0.002, 0.002), _FLAT
     ),
@@ -150,6 +153,14 @@ BOUNDS: dict[tuple[str, Step], Bound] = {
         (0.035, 0.01, 0.003, 0.003),
         _FLAT,
     ),
+}
+
+
+# The age of 1 day: measured mean 1.9% (WEEK) and 10.2% (MONTH) cumulative, 3.4% and 21.2% per
+# period
+YOUNG_MEAN: dict[Step, tuple[float, float]] = {
+    Step.WEEK: (0.03, 0.05),
+    Step.MONTH: (0.15, 0.30),
 }
 
 
@@ -224,6 +235,9 @@ def test_the_daily_step_is_within_the_oracle_tolerance(name: str) -> None:
 @pytest.mark.parametrize("name", list(CASES))
 def test_a_coarser_step_stays_within_its_bound(name: str, step: Step) -> None:
     bound = BOUNDS[("many" if name in MANY_REPLACEMENTS else "typical", step)]
+    if name == YOUNG:
+        mean, period_mean = YOUNG_MEAN[step]
+        bound = dataclasses.replace(bound, mean=mean, period_mean=period_mean)
     problems: list[str] = []
     for (view, measure, direction), (size, period) in worst(name, step).items():
         per_period = view == "per period"
