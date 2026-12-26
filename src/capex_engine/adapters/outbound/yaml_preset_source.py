@@ -187,7 +187,7 @@ def _one_source(raw: object, where: _Where, field: str, listed: bool) -> Source:
 
 
 def _sources(raw: object, where: _Where) -> tuple[Source, ...]:
-    """One mapping backs the lifetime and the cost; a list has one entry per publisher."""
+    """One mapping backs the lifetime and the cost; a list has one entry per source document."""
     if isinstance(raw, list):
         if not raw:
             raise where.error("source", "expected at least one source")

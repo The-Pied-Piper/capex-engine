@@ -183,7 +183,7 @@ presets:
   - id: rental.range-gas
     name: Gas range (30 inch)
     category: residential-building
-    # EIA prints only (scale, shape) = (14.56, 5.73), so delay 0 is as printed. The mean from those parameters is 13.47 against the 15 EIA prints, so they do not reproduce EIA's own average; the shape looks like a minimum/maximum assumption rather than a fit (see rental-appliances.md). Stored as printed. Cost: 2020 installed-base and 2022 typical columns.
+    # EIA prints only (scale, shape) = (14.56, 5.73), so delay 0 is as printed. The mean from those parameters is 13.47 against the 15 EIA prints, so they do not reproduce EIA's own average; the shape looks like a minimum/maximum assumption rather than a fit (see rental-appliances.md). Stored as printed. Cost: 920 in the 2020 installed-base and 2022 typical columns.
     lifetime:
       family: weibull
       params: { shape: 5.73, scale: 14.56y }
@@ -196,7 +196,7 @@ presets:
   - id: rental.range-electric
     name: Electric range (30 inch)
     category: residential-building
-    # EIA prints only (scale, shape) = (16.88, 6.99). The mean from those parameters is 15.79 against the 17 EIA prints, so they do not reproduce EIA's own average (see rental-appliances.md). Stored as printed. Cost: 2020, 2022 current-standard and 2022 typical columns are all 770.
+    # EIA prints only (scale, shape) = (16.88, 6.99). The mean from those parameters is 15.79 against the 17 EIA prints, so they do not reproduce EIA's own average (see rental-appliances.md). Stored as printed. Cost: 770 in every column of the table.
     lifetime:
       family: weibull
       params: { shape: 6.99, scale: 16.88y }
@@ -213,7 +213,7 @@ presets:
     lifetime:
       family: weibull
       params: { shape: 2.04, scale: 16.93y }
-      estimate: "Verisk prints only an average roof life of 15 years for hail-prone states (AR, CO, IL, IN, IA, KS, LA, MN, MO, MT, NE, NM, ND, OK, SD, WI) (p. 13), so this is an average-only figure (architecture.md form (d)). The shape 2.04 is borrowed from the Swiss roof quartiles (a Weibull through P25 37 and P75 80), a different roof population; the scale 16.93 makes the mean equal 15 (scale = 15 / Gamma(1 + 1/2.04))."
+      estimate: "Verisk prints only an average roof life of 15 years for hail-prone states (AR, CO, IL, IN, IA, KS, LA, MN, MO, MT, NE, NM, ND, OK, SD, WI) (p. 13; the state list is from the methodology pages), so this is an average-only figure (architecture.md form (d)). The shape 2.04 is borrowed from the Swiss roof quartiles (a Weibull through P25 37 and P75 80), a different roof population; the scale 16.93 makes the mean equal 15 (scale = 15 / Gamma(1 + 1/2.04))."
     cost:
       family: dirac
       params: { value: 17631 USD }
@@ -230,7 +230,7 @@ presets:
     lifetime:
       family: weibull
       params: { shape: 2.04, scale: 24.83y }
-      estimate: "Verisk prints only an average roof life of 22 years for Nevada, Arizona and Utah (p. 13), so this is an average-only figure (architecture.md form (d)). The shape 2.04 is borrowed from the Swiss roof quartiles (a Weibull through P25 37 and P75 80), a different roof population; the scale 24.83 makes the mean equal 22 (scale = 22 / Gamma(1 + 1/2.04))."
+      estimate: "Verisk prints only an average roof life of 22 years for Nevada, Arizona and Utah (p. 13; the state list is from the methodology pages), so this is an average-only figure (architecture.md form (d)). The shape 2.04 is borrowed from the Swiss roof quartiles (a Weibull through P25 37 and P75 80), a different roof population; the scale 24.83 makes the mean equal 22 (scale = 22 / Gamma(1 + 1/2.04))."
     cost:
       family: dirac
       params: { value: 17631 USD }
@@ -263,7 +263,7 @@ presets:
     lifetime:
       family: weibull
       params: { shape: 1.68, scale: 27.99y }
-      estimate: "Fannie Mae's estimated useful life for vinyl siding is 25 years, a planning average (Form 4099.F), read here as an average (form (d)). Other published figures range from 10 (DCA) to 60 (InterNACHI) and lifetime (NAHB), so the true spread is far wider than this curve. The shape 1.68 is borrowed from the Swiss facade quartiles (a Weibull through P25 29 and P75 74), a different product; scale 27.99 makes the mean 25 (scale = 25 / Gamma(1 + 1/1.68))."
+      estimate: "Fannie Mae's estimated useful life for vinyl siding is 25 years, a planning average (Form 4099.F), read here as an average (form (d)). Other published figures range from 10 (DCA) to 60 (InterNACHI) and lifetime (NAHB), so the true spread is far wider than this curve. The shape 1.68 is borrowed from the Swiss facade quartiles (a Weibull through P25 29 and P75 74), a facade, the nearest measured fit of exterior cladding, but not siding itself; scale 27.99 makes the mean 25 (scale = 25 / Gamma(1 + 1/1.68))."
     cost:
       family: dirac
       params: { value: 17950 USD }

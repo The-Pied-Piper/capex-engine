@@ -78,15 +78,19 @@ Replacement costs found. Each is the price of a defined job, in the dollars of t
 | Siding, fiber cement | 21,485 | 1,250 sq ft replaced, factory pre-primed and pre-painted, fiber-cement or cellular PVC trim | 2025 | National average job cost | Cost vs. Value 2025 |
 | Deck, wood | 18,263 | a new deck addition (the page does not give its size or say it covers replacing an old deck) | 2025 | National average job cost | Cost vs. Value 2025 |
 | Deck, composite | 25,096 | a new deck addition, as above | 2025 | National average job cost | Cost vs. Value 2025 |
-| Carpet, installed | 3 to 11 per sq ft; the page also gives an average job cost of 1,776 with no area stated (a later read, 2026-12-26, showed 1,780 for 330 sq ft, the size of a living room, and headed the page 2025; the two reads differ, and the rental pack's carpet preset uses 1,780 with `cost_as_of` 2025) | per square foot, or per job | 2026 | Range of customer prices and an average job; no average per sq ft | Angi |
+| Carpet, installed | 3 to 11 per sq ft; the page also gives an average job cost of 1,776 with no area stated (a later read, 2026-12-26, showed 1,780 for 330 sq ft, the size of a living room, and headed the page 2025; the two reads differ, and the rental pack's carpet preset uses 1,780 with `cost_as_of` 2025) | per square foot, or per job | 2025 | Range of customer prices and an average job; no average per sq ft | Angi |
 | Interior paint | 2 to 6 per sq ft (4,000 to 12,000 for a 2,000 sq ft home; Angi does not define the area its rate applies to) | professional, whole interior | 2025 | Range | Angi |
 | Exterior paint | 1.50 to 4 per sq ft (3,000 to 8,000 for a 2,000 sq ft home; area basis undefined) | professional, whole exterior | 2025 | Range | Angi |
 | Supply pipes, whole-house repipe | average 7,500; range 1,500 to 15,000 (a mobile home 1,500 to 4,000). Materials per linear foot: PEX 0.40 to 2, CPVC 0.50 to 1, copper 2 to 8 | whole house; the page gives no house size | page headed 2026 | Average and range of customer prices; names no pipe material, so serving both copper and PEX is our assumption | Angi |
 | Electrical service panel | range 518 to 2,194, up to 4,500 with moving the panel or raising the amperage; no single average (an earlier read showed an average of 1,344 and a range to 2,190, which the current page does not show) | one panel replacement | 2026 | Range of customer prices | Angi |
 
 
-Paint, carpet and electrical panel costs are only ranges (carpet also has an average job of 1,776 with no area), so #38 must pick one value for each `Dirac` and say so in an `estimate` note. The repipe has a published average (7,500), which the `Dirac` can use; using it for copper or PEX is our assumption, so that cost needs its own `estimate` note.
+Paint, carpet and electrical panel costs are only ranges (carpet also has an average job of 1,776 or 1,780, depending on the read; see the table), so #38 must pick one value for each `Dirac` and say so in an `estimate` note. The repipe has a published average (7,500), which the `Dirac` can use; using it for copper or PEX is our assumption, so that cost needs its own `estimate` note.
 Costs the sources do not give for a component: a per-window price (the Cost vs. Value job is ten windows; dividing by ten gives 2,207 for the vinyl and 2,678 for the wood, our division; both are for the upscale job and may overstate a basic window), a cost for aluminum windows, and the other items under "No usable source".
+
+## Left out of the rental pack (#38)
+
+- **Copper and PEX supply pipes, and the electrical service panel.** Their only life figures are single InterNACHI averages, and form (d) needs a sourced Weibull of a similar product to borrow a shape from. No pipe, wiring or panel fit exists; the Swiss heating-system quartiles (P25 20, P75 40) are a different product, so no preset was made. Their costs (Angi repipe average 7,500; panel range 518 to 2,190) stand if a later decision widens the borrowing rule.
 
 ## No usable source
 

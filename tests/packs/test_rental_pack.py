@@ -9,13 +9,14 @@ from __future__ import annotations
 
 import math
 import tomllib
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
 
 from capex_engine import registrations
-from capex_engine.domain.model import Duration, Preset, Renewal
+from capex_engine.domain.model import Currency, Duration, Money, Preset, Renewal
 from capex_engine.factory import build_preset_catalog
 
 ROOT = Path(__file__).parents[2]
@@ -156,3 +157,72 @@ def test_every_cost_matches_the_research_notes(preset_id: str) -> None:
 def test_the_pack_has_exactly_the_presets_listed_here() -> None:
     listed = set(PRINTED) | set(COSTS)
     assert set(rental()) == listed
+
+
+# Form (d) and (c) presets: the shape (and delay) that was borrowed or solved. The mean test above
+# cannot see a wrong shape, because Gamma(1 + 1/shape) is nearly flat from about 1.7 to 3.
+SHAPES = {
+    "rental.clothes-washer-front-load": (1.8, 1),
+    "rental.clothes-washer-top-load": (1.8, 1),
+    "rental.clothes-dryer-electric": (1.8, 1),
+    "rental.roof-asphalt-shingle-hail-states": (2.04, 0),
+    "rental.roof-asphalt-shingle-nv-az-ut": (2.04, 0),
+    "rental.siding-vinyl": (1.68, 0),
+    "rental.windows-vinyl-whole-house": (2.565, 0),
+}
+LIFETIME_ESTIMATES = {
+    "rental.clothes-washer-front-load",
+    "rental.clothes-washer-top-load",
+    "rental.clothes-dryer-electric",
+    "rental.roof-asphalt-shingle-hail-states",
+    "rental.roof-asphalt-shingle-nv-az-ut",
+    "rental.siding-vinyl",
+    "rental.carpet",
+    "rental.paint-exterior",
+    "rental.paint-interior",
+}
+COST_ESTIMATES = {
+    "rental.water-heater-gas-storage",
+    "rental.water-heater-electric-storage",
+    "rental.water-heater-heat-pump",
+    "rental.water-heater-gas-tankless",
+    "rental.roof-asphalt-shingle-hail-states",
+    "rental.roof-asphalt-shingle-nv-az-ut",
+    "rental.windows-vinyl-whole-house",
+    "rental.siding-vinyl",
+    "rental.carpet",
+    "rental.paint-exterior",
+    "rental.paint-interior",
+}
+COST_YEARS = {
+    "rental.roof-asphalt-shingle-hail-states": 2025,
+    "rental.roof-asphalt-shingle-nv-az-ut": 2025,
+    "rental.windows-vinyl-whole-house": 2025,
+    "rental.siding-vinyl": 2025,
+    "rental.carpet": 2025,
+    "rental.paint-exterior": 2025,
+    "rental.paint-interior": 2025,
+}  # every other preset's cost is in 2022 dollars (EIA)
+
+
+@pytest.mark.parametrize("preset_id", sorted(SHAPES))
+def test_a_borrowed_or_solved_shape_is_the_one_named_in_the_note(preset_id: str) -> None:
+    shape, delay = SHAPES[preset_id]
+    params = rental()[preset_id].lifetime.params()
+    assert params["shape"] == shape
+    assert params["delay"] == Duration.from_years(Decimal(delay))
+
+
+def test_estimates_are_labelled_on_exactly_the_assumptions_that_need_one() -> None:
+    for preset_id, preset in rental().items():
+        estimates = set(preset.origin.estimates)
+        assert ("lifetime" in estimates) == (preset_id in LIFETIME_ESTIMATES), preset_id
+        assert ("cost" in estimates) == (preset_id in COST_ESTIMATES), preset_id
+
+
+def test_every_cost_is_in_us_dollars_and_dated_to_its_source_year() -> None:
+    expected = {**{k: v[1] for k, v in PRINTED.items()}, **COSTS}
+    for preset_id, preset in rental().items():
+        assert preset.cost.params()["value"] == Money(Decimal(expected[preset_id]), Currency("USD"))
+        year = COST_YEARS.get(preset_id, 2022)
+        assert preset.cost_as_of == date(year, 1, 1), preset_id

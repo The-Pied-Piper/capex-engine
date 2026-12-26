@@ -32,8 +32,8 @@ class Source:
     """Where some of a preset's numbers come from. Every preset number needs one.
 
     `covers` names the assumptions ("lifetime", "cost") this source backs. It is both by
-    default, so a preset whose life and cost come from one publisher needs one source; a
-    preset whose life and cost come from different publishers has one source for each.
+    default, so a preset whose life and cost come from one document needs one source; a
+    preset whose life and cost come from different documents has one source for each.
     """
 
     title: str
