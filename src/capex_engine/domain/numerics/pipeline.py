@@ -50,6 +50,10 @@ from capex_engine.domain.numerics.renewal import ReplacementCounts, replacement_
 _STEP_DAYS: dict[Step, float] = {Step.DAY: 1.0, Step.WEEK: 7.0, Step.MONTH: 365.25 / 12}
 """The length of one time step in days (a month step is a twelfth of a Julian year)."""
 
+_NOISE = 1e-12
+"""A grid point with no more probability than this is FFT rounding noise (about 1e-16 a point),
+not spend, when the ends of a quantile table are chosen."""
+
 _MONTHS: dict[Period, int] = {Period.MONTH: 1, Period.QUARTER: 3, Period.YEAR: 12}
 
 _TAIL_LEVELS = [m * 10.0**-k for k in range(3, 10) for m in (1, 2, 5)]
@@ -139,7 +143,7 @@ def forecast(
     if View.PER_PERIOD in settings.views:
         nothing = Pmf(money, np.eye(1, money.size)[0])  # a period with no grid point of its own
         per_period = tuple(
-            _distribution(period.first, period, pmf, row, ids, currency, tolerance)
+            _distribution(period.first, period, pmf, row, ids, currency)
             for period, pmf, row in (
                 (
                     period,
@@ -158,7 +162,6 @@ def forecast(
                 portfolio_spend.cumulative_drivers[k],
                 ids,
                 currency,
-                tolerance,
             )
             for period, k in zip(periods, owner, strict=True)
         )
@@ -320,13 +323,12 @@ def _distribution(
     drivers: Sequence[float],
     ids: Sequence[str],
     currency: Currency,
-    tolerance: float,
 ) -> PeriodDistribution:
     """A spend `Pmf` as a plain quantile table, with its expectation and each event's share."""
     grid = pmf.grid
     probabilities = pmf.probabilities
     # the ends of the table are the smallest and largest spend that is more than FFT noise
-    support = np.flatnonzero(probabilities > max(tolerance * 1e-3, 1e-12))
+    support = np.flatnonzero(probabilities > _NOISE)
     if support.size == 0:
         support = np.flatnonzero(probabilities)
     cumulative = np.cumsum(probabilities) / pmf.total  # the cost tail left off the grid is cut

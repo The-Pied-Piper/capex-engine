@@ -551,3 +551,22 @@ def test_the_last_period_ends_on_the_last_grid_point() -> None:
         kernels(),
     )
     assert float(result.per_period[-1].expected.amount) == pytest.approx(1000)
+
+
+def test_inflation_counts_from_the_date_of_the_cost() -> None:
+    old = dataclasses.replace(event(), cost_as_of=date(2025, 1, 1))
+    result = forecast(portfolio(old, rate=0.03), settings(), kernels())
+    years = (1825 + (START - date(2025, 1, 1)).days) / 365.25
+    assert float(result.per_period[4].expected.amount) == pytest.approx(
+        1000 * 1.03**years, rel=1e-6
+    )
+
+
+def test_a_table_keeps_thinly_spread_spend_whatever_the_tail_tolerance() -> None:
+    from capex_engine.domain.numerics import Grid, Pmf, Unit
+
+    size = 2_000_000  # a spend spread so thin that a point holds 5e-7
+    pmf = Pmf(Grid(Unit.MONEY, 1.0, size), np.full(size, 1.0 / size))
+    table = pipeline._distribution(START, pipeline._Period(START, START, 1.0), pmf, [], [], USD)
+    assert float(table.quantile(0.5).amount) == pytest.approx(10_000, rel=1e-3)
+    assert float(table.quantile(0.95).amount) == pytest.approx(19_000, rel=1e-3)
