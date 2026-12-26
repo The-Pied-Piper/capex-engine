@@ -464,3 +464,23 @@ def test_an_asset_is_not_rejected_for_the_replacements_of_its_later_lifetimes_al
     spend = asset_spend(lifetimes, counts, cost, [1199], TOL)
     assert mean_of(spend.cumulative[0]) == pytest.approx(600.0)
     assert mean_of(spend.per_period[0]) == pytest.approx(600.0)
+
+
+def test_inflation_that_makes_the_step_very_coarse_is_refused_but_a_plain_widening_is_not() -> None:
+    def bounds(inflation: float) -> list[SpendBound]:
+        return [
+            SpendBound(300_000.0, 300_000.0, 3000, inflation),
+            SpendBound(2_500_000.0, 2_500_000.0, 3000, inflation),
+        ]
+
+    assert money_grid(bounds(1.0), None, USD).size <= MAX_MONEY_POINTS
+    with pytest.raises(ValueError, match="inflation of up to 10"):
+        money_grid(bounds(10.0), None, USD)
+
+
+def test_inflation_makes_every_replacement_need_more_than_one_point() -> None:
+    half = [SpendBound(1000.0, 1000.0, MAX_MONEY_POINTS // 2)]
+    assert money_grid(half, None, USD).size <= MAX_MONEY_POINTS
+    inflated = [SpendBound(1000.0, 1000.0, MAX_MONEY_POINTS // 2, 1.5)]
+    with pytest.raises(ValueError, match="cannot fit"):
+        money_grid(inflated, None, USD)

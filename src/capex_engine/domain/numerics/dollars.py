@@ -27,6 +27,10 @@ RELATIVE_ERROR = 0.005
 MAX_MONEY_POINTS = 1 << 22
 """The most points the money grid may have. The automatic step widens to stay within it."""
 
+MAX_INFLATED_STEP = 0.05
+"""The widest the money step may be made, as a fraction of the smallest mean cost, to fit an
+inflated spend on the money grid. Wider raises `ValueError`."""
+
 _PROBE_POINTS = 1 << 16
 _ROUNDING_SLACK = 1e-12
 """`sum()` and `cumsum()` round differently, so a probe that holds all but the tolerance can
@@ -187,6 +191,16 @@ def money_grid(bounds: Sequence[SpendBound], money_step: Money | None, currency:
                 high = middle
         step = high
         size = points(step)
+        largest = max(b.inflation for b in bounds)
+        if means and largest > 1.0 and step > MAX_INFLATED_STEP * min(means):
+            # Inflation made the grid too big for a fine step. Without it the step would be
+            # widened too, but it is the scenario with the largest factor, often one of tiny
+            # probability, that does it here, and it would coarsen every asset's money.
+            raise ValueError(
+                f"inflation of up to {largest:.4g} times needs a money step of {step:.6g}, more "
+                f"than {MAX_INFLATED_STEP:.0%} of the smallest mean cost; use fewer "
+                "inflation_points, a larger tail_tolerance, or a narrower inflation assumption"
+            )
     return Grid(Unit.MONEY, step, size)
 
 
