@@ -254,3 +254,19 @@ def test_misfit_just_under_and_just_over_the_limit(
     )
     assert len(over) == 1
     assert "misfit" in over[0]
+
+
+@pytest.mark.parametrize(
+    ("params", "named"),
+    [
+        ("{ shape: 3.778, scale: 6.997y }", "P10"),
+        ("{ shape: 3.7925, scale: 7.05y }", "P90"),
+    ],
+)
+def test_each_of_p10_and_p90_is_checked_on_its_own(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, params: str, named: str
+) -> None:
+    problems = _check_fit(tmp_path, monkeypatch, ("4y", "6y", "9y"), params)
+    assert len(problems) == 1
+    assert named in problems[0]
+    assert "temp.widget: lifetime" in problems[0]
