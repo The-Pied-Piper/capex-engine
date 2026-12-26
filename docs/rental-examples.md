@@ -57,29 +57,26 @@ Unit A (built 2004) has a 19-year-old roof, a gas water heater, a dishwasher, a 
 carpet and paint, each with its own age. Unit B (a 2016 duplex) has a 10-year-old roof, carpet and a dishwasher, and, for
 the two sides, two electric water heaters and two washers (`quantity=2`). The landlord also edits
 a draft: unit B's dishwasher cost 1,150, not the preset's, so `cost=1150 USD` and
-`cost_as_of=2024-03-01` replace the preset's. One item, the wooden fence both units share, is not
-in the pack. It stands in for a `general` preset (that pack has no presets yet), so the test builds
-the draft by hand with a Weibull lifetime that is an assumption, not a sourced figure (some preset figures, such as
-the roof's life and cost, are estimates too: each preset's `estimate` notes say which).
+`cost_as_of=2024-03-01` replace the preset's. The last item is the landlord's van, a preset from the `general` pack (`general.light-truck-suv`, 4 years old), because a preset from any pack goes through the same catalog.
 
 Reserve to hold (cumulative spend over the years, in dollars):
 
 | By end of | P50 | P90 | P95 | Mean |
 | --- | ---: | ---: | ---: | ---: |
-| 2027 | 836 | 18,528 | 19,788 | 4,908 |
-| 2028 | 3,664 | 24,952 | 28,958 | 10,110 |
-| 2029 | 17,544 | 31,662 | 40,314 | 15,902 |
-| 2030 | 22,406 | 42,010 | 48,762 | 22,082 |
-| 2031 | 26,252 | 49,966 | 52,526 | 27,551 |
-| 2032 | 32,724 | 53,532 | 58,598 | 33,060 |
-| 2033 | 37,174 | 59,574 | 63,836 | 39,084 |
-| 2034 | 44,446 | 64,930 | 73,694 | 45,412 |
-| 2035 | 50,796 | 71,094 | 79,324 | 50,877 |
-| 2036 | 58,034 | 78,806 | 86,034 | 56,244 |
+| 2027 | 836 | 19,364 | 27,352 | 6,624 |
+| 2028 | 4,510 | 38,262 | 52,632 | 13,795 |
+| 2029 | 19,908 | 54,136 | 72,102 | 21,776 |
+| 2030 | 23,500 | 73,446 | 82,524 | 30,349 |
+| 2031 | 31,730 | 82,776 | 94,312 | 38,399 |
+| 2032 | 35,938 | 88,760 | 105,062 | 46,669 |
+| 2033 | 48,524 | 102,770 | 110,342 | 55,604 |
+| 2034 | 56,920 | 111,768 | 121,876 | 64,990 |
+| 2035 | 61,960 | 116,396 | 134,794 | 73,650 |
+| 2036 | 77,630 | 131,354 | 150,400 | 82,351 |
 
-Read it as: to be 95% sure of covering everything through 2031, hold about 52,500; the average spend
-is 27,600, and the middle outcome (P50) is lower because a roof is a big lump that may or may not
-fall in the window.
+Read it as: to be 95% sure of covering everything through 2031, hold about 94,300; the average spend
+is 38,400, and the middle outcome (P50, 31,700) is lower because a roof or the van is a big lump
+that may or may not fall in the window.
 
 ## Example 2: an owner-occupied house
 

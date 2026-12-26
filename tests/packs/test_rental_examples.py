@@ -62,7 +62,7 @@ def preset(preset_id: str, event_id: str, age: int, **edits: Any) -> EventDraft:
 
 
 def landlord() -> PortfolioDraft:
-    """Two rental units: a 2004 unit with worn parts and a 2016 duplex, plus a shared fence."""
+    """Two rental units (a 2004 unit, a 2016 duplex) and the landlord's van from the general pack."""
     unit_a = [
         preset("rental.roof-asphalt-shingle-hail-states", "unit-a.roof", age=19),
         preset("rental.water-heater-gas-storage", "unit-a.water-heater", age=11),
@@ -86,20 +86,9 @@ def landlord() -> PortfolioDraft:
         preset("rental.clothes-washer-front-load", "unit-b.washer", age=3, quantity=2),
         preset("rental.carpet", "unit-b.carpet", age=2),
     ]
-    # The `general` pack has no presets yet, so the shared wooden fence is entered by hand with
-    # the same shape of data a preset has: a Weibull lifetime (an assumption, not a source).
-    weibull: DistributionFamily[Duration] = build_families().get("weibull")
-    fence = EventDraft(
-        id="shared.fence",
-        name="Wooden fence around both units",
-        lifetime=weibull.from_params(
-            {"shape": 3.0, "scale": Duration.from_years(20), "delay": Duration.from_years(0)}
-        ),
-        cost=dollars(6000),
-        cost_as_of=date(2026, 1, 1),
-        current_age=years(8),
-    )
-    return PortfolioDraft((*unit_a, *unit_b, fence))
+    # One preset from the `general` pack: the van the landlord drives between the two units.
+    van = preset("general.light-truck-suv", "shared.van", age=4)
+    return PortfolioDraft((*unit_a, *unit_b, van))
 
 
 def owner_occupied() -> PortfolioDraft:
