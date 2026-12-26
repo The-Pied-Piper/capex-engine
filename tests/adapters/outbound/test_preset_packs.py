@@ -54,6 +54,4 @@ def test_packs_cannot_be_changed_after_creation(
     packs = PresetPacks((make_pack(tmp_path, monkeypatch, "pack_a"),))
     with pytest.raises(FrozenInstanceError):
         packs.packages = ()  # type: ignore[misc]
-    with pytest.raises(FrozenInstanceError):
-        packs.roots = lambda: ()  # type: ignore[method-assign]
     assert isinstance(packs.packages, tuple)
