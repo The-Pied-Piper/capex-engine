@@ -8,7 +8,7 @@ import pytest
 
 from capex_engine.distributions.dirac.kernel import DiracKernel
 from capex_engine.distributions.dirac.model import Dirac
-from capex_engine.domain.model import Currency, Distribution, Money, Param
+from capex_engine.domain.model import Currency, Distribution, Money, Param, View
 from capex_engine.domain.numerics import (
     Grid,
     KernelRegistry,
@@ -527,3 +527,17 @@ def test_inflating_a_bound_keeps_its_mean_so_the_step_follows_the_cost_on_the_gr
         money_grid([a, b], None, USD).step
         == money_grid([bound, SpendBound(2_500_000.0, 2_500_000.0, 10)], None, USD).step
     )
+
+
+@pytest.mark.parametrize("view", list(View))
+def test_only_the_asked_for_view_is_built(view: View) -> None:
+    grid = time_grid(1001)
+    life = spike(grid, 100)
+    lifetimes, counts = counts_of(life, life)
+    cost = DiracKernel().discretise(Dirac(usd("50")), Grid(Unit.MONEY, 100.0, 1001))
+    ends = [199, 499, 1000]
+    both = asset_spend(lifetimes, counts, cost, ends, TOL)
+    only = asset_spend(lifetimes, counts, cost, ends, TOL, frozenset({view}))
+    assert getattr(only, view.value) == getattr(both, view.value)
+    other = View.CUMULATIVE if view is View.PER_PERIOD else View.PER_PERIOD
+    assert getattr(only, other.value) == ()

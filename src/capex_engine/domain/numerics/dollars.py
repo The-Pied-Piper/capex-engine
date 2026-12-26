@@ -14,7 +14,7 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
-from capex_engine.domain.model import Currency, Distribution, Money
+from capex_engine.domain.model import Currency, Distribution, Money, View
 from capex_engine.domain.numerics.discretiser import Lifetimes
 from capex_engine.domain.numerics.grid import Grid, Unit
 from capex_engine.domain.numerics.kernel import Kernel, KernelRegistry
@@ -82,7 +82,8 @@ class AssetSpend:
     `per_period[j]` is the spend from replacements inside period `j`; `cumulative[j]` is the
     spend from the start up to the end of period `j`. Each sums to at most 1: the rest is the
     cost tail left out of the money grid (within the tail tolerance). A replacement beyond the
-    lifetime grid is not counted and costs nothing.
+    lifetime grid is not counted and costs nothing. A view that `asset_spend` was not asked for
+    is an empty tuple.
     """
 
     per_period: tuple[Pmf, ...]
@@ -225,6 +226,7 @@ def asset_spend(
     cost: Pmf,
     ends: Sequence[int],
     tail_tolerance: float,
+    views: frozenset[View] = frozenset(View),
 ) -> AssetSpend:
     """One asset's spend per reporting period and cumulatively, on `cost`'s money grid.
 
@@ -233,7 +235,9 @@ def asset_spend(
     after `ends[j - 1]` up to and including `ends[j]`, the first from point 0. `ValueError` is
     raised for bad `ends`, or if more than `tail_tolerance` of the cost does not fit the grid
     for the most replacements counted. How the per-period counts are found, and why cumulative
-    spend is not the convolution of per-period spend, is in architecture.md, step 3.
+    spend is not the convolution of per-period spend, is in architecture.md, step 3. Only the
+    `views` asked for are built (the others are empty tuples), and the per-period view is the
+    costly one.
     """
     time_grid = counts.grid
     if cost.grid.unit is not Unit.MONEY or cost.grid.start != 0.0:
@@ -275,7 +279,13 @@ def asset_spend(
 
     if not ends:
         return AssetSpend(per_period=(), cumulative=())
-    cumulative = tuple(spend(_exactly(counts.at_least[:, end])) for end in ends)
+    cumulative = (
+        tuple(spend(_exactly(counts.at_least[:, end])) for end in ends)
+        if View.CUMULATIVE in views
+        else ()
+    )
+    if View.PER_PERIOD not in views:
+        return AssetSpend(per_period=(), cumulative=cumulative)
     # fits[m, x] = P(m later lifetimes fit within x points), for m = 0, 1, ...; shared by periods
     # (only `most - 1` rows are used, so counting stops there: the later lifetimes alone can
     # make more than MAX_REPLACEMENTS rows although the asset's own counts are fine)
