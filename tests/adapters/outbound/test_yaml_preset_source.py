@@ -63,8 +63,8 @@ def test_reads_a_pack(tmp_path: Path, families: FamilyRegistry) -> None:
     assert preset.lifetime == Weibull(3.87, Duration.from_years(Decimal("7.0")))
     assert preset.cost.params() == {"value": Money(Decimal(25000), Currency("USD"))}
     assert preset.origin.preset_id == preset.id
-    assert preset.origin.source.title == "ATRI 2025"
-    assert preset.origin.source.retrieved == date(2026, 11, 20)
+    assert preset.origin.sources[0].title == "ATRI 2025"
+    assert preset.origin.sources[0].retrieved == date(2026, 11, 20)
     assert preset.origin.fitted_from == {
         "lifetime": Quantiles(
             Duration.from_years(Decimal(4)),
@@ -318,3 +318,52 @@ def test_a_blank_or_malformed_estimate_names_the_preset(
             "field 'cost.estimate'",
             "'trucking.engine-overhaul'",
         )
+
+
+SPLIT = """\
+    source:
+      - { title: "DOE", url: "https://example.com/doe", retrieved: 2026-11-20, covers: [lifetime] }
+      - { title: "EIA", url: "https://example.com/eia", retrieved: 2026-11-21, covers: [cost] }
+"""
+ONE_LINE = (
+    '    source: { title: "ATRI 2025", url: "https://example.com/atri", retrieved: 2026-11-20 }\n'
+)
+
+
+def test_a_source_list_gives_each_publisher_its_assumption(
+    tmp_path: Path, families: FamilyRegistry
+) -> None:
+    text = GOOD.replace(ONE_LINE, SPLIT)
+    (preset,) = YamlPresetSource([write(tmp_path, text)], families).presets("trucking")
+    assert [(s.title, s.covers) for s in preset.origin.sources] == [
+        ("DOE", ("lifetime",)),
+        ("EIA", ("cost",)),
+    ]
+
+
+def test_a_single_source_covers_both(tmp_path: Path, families: FamilyRegistry) -> None:
+    (preset,) = YamlPresetSource([write(tmp_path, GOOD)], families).presets("trucking")
+    assert preset.origin.sources[0].covers == ("lifetime", "cost")
+
+
+@pytest.mark.parametrize(
+    "replacement, message",
+    [
+        (
+            SPLIT.replace('      - { title: "EIA"', '      # - { title: "EIA"').replace(
+                "covers: [cost] }", "covers: [cost] }"
+            ),
+            "cost",
+        ),
+        (SPLIT.replace(", covers: [lifetime]", ""), "covers"),
+        (SPLIT.replace("[cost]", "[price]"), "covers"),
+        (SPLIT.replace("[cost]", "cost"), "covers"),
+        ("    source: []\n", "at least one"),
+    ],
+)
+def test_a_bad_source_list_is_rejected(
+    tmp_path: Path, families: FamilyRegistry, replacement: str, message: str
+) -> None:
+    text = GOOD.replace(ONE_LINE, replacement)
+    with pytest.raises(PresetFileError, match=message):
+        YamlPresetSource([write(tmp_path, text)], families)

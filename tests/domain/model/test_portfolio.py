@@ -119,6 +119,8 @@ def test_the_category_mapping_is_a_read_only_copy() -> None:
 
 
 def test_an_event_may_carry_the_origin_of_its_preset() -> None:
-    origin = PresetOrigin("engine", {}, Source("ATRI", "https://example.com", date(2026, 11, 20)))
+    origin = PresetOrigin(
+        "engine", {}, (Source("ATRI", "https://example.com", date(2026, 11, 20)),)
+    )
     assert make_event(origin=origin).origin == origin
     assert make_event().origin is None

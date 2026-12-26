@@ -159,6 +159,7 @@ name = "Packs never import each other"
 type = "independence"
 modules = [
     "capex_engine.packs.general",
+    "capex_engine.packs.rental",
     "capex_engine.packs.trucking",
 ]
 

@@ -1,0 +1,333 @@
+# Rental and homeowner preset pack. Every number is copied from the source named in its preset.
+# - cost_as_of is 1 January of the year the source's dollars are labelled with, and costs are not
+#   inflated (the engine does that from cost_as_of).
+# - A lifetime or cost with an `estimate` note is an assumption the note explains; the rest is as
+#   the source prints it. The research behind each figure is in docs/research/rental-*.md.
+pack: rental
+version: "2026.1"
+presets:
+  - id: rental.water-heater-gas-storage
+    name: Gas storage water heater (40 gal)
+    category: residential-building
+    # EIA footnote (scale, shape, delay) = (15.1, 1.76, 1); mean from the parameters 14.44 against the 14.5 EIA prints.
+    lifetime:
+      family: weibull
+      params: { shape: 1.76, scale: 15.1y, delay: 1y }
+    cost:
+      family: dirac
+      params: { value: 1215 USD }
+      estimate: "EIA prints a low (740) and a high (1690) installed cost for the 2022 current-standard unit, its span of typical values (printed p. 56). The midpoint 1215 is our choice; EIA does not say what the ends are."
+    cost_as_of: 2022-01-01
+    renewal: like_new
+    source: { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 56", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-15 }
+  - id: rental.water-heater-electric-storage
+    name: Electric storage water heater (36 gal)
+    category: residential-building
+    # EIA footnote (15.7, 1.57, 1); mean from the parameters 15.10 against the 15.1 EIA prints.
+    lifetime:
+      family: weibull
+      params: { shape: 1.57, scale: 15.7y, delay: 1y }
+    cost:
+      family: dirac
+      params: { value: 905 USD }
+      estimate: "EIA prints a low (500) and a high (1310) installed cost for the 2022 current-standard unit, its span of typical values (printed p. 62). The midpoint 905 is our choice; EIA does not say what the ends are."
+    cost_as_of: 2022-01-01
+    renewal: like_new
+    source: { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 62", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-15 }
+  - id: rental.water-heater-heat-pump
+    name: Heat pump water heater (36 gal)
+    category: residential-building
+    # EIA prints no separate parameters for the heat pump heater (p. 65): it says the lifetime is the same as the electric resistance heater's, so those parameters (15.7, 1.57, 1), printed on p. 62, are used.
+    lifetime:
+      family: weibull
+      params: { shape: 1.57, scale: 15.7y, delay: 1y }
+    cost:
+      family: dirac
+      params: { value: 1550 USD }
+      estimate: "EIA prints a low (870) and a high (2230) installed cost for the 2022 current-standard unit, its span of typical values (printed p. 65). The midpoint 1550 is our choice; EIA does not say what the ends are."
+    cost_as_of: 2022-01-01
+    renewal: like_new
+    source:
+      - { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 62", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-15, covers: [lifetime] }
+      - { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 65", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-15, covers: [cost] }
+  - id: rental.water-heater-gas-tankless
+    name: Gas tankless water heater (199 kBtu/h)
+    category: residential-building
+    # EIA footnote (21.3, 1.76, 1); mean from the parameters 19.96 against the 20 EIA prints.
+    lifetime:
+      family: weibull
+      params: { shape: 1.76, scale: 21.3y, delay: 1y }
+    cost:
+      family: dirac
+      params: { value: 1890 USD }
+      estimate: "EIA prints a low (920) and a high (2860) installed cost for the 2022 current-standard unit, its span of typical values (printed p. 71). The midpoint 1890 is our choice; EIA does not say what the ends are."
+    cost_as_of: 2022-01-01
+    renewal: like_new
+    source: { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 71", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-15 }
+  - id: rental.dishwasher
+    name: Dishwasher (standard size)
+    category: residential-building
+    # EIA footnote (scale, shape, delay) = (15.9, 1.8, 1); mean from the parameters 15.14 against the 15 EIA prints. Cost: 2022 typical column; 2022 current standard is 490.
+    lifetime:
+      family: weibull
+      params: { shape: 1.8, scale: 15.9y, delay: 1y }
+    cost:
+      family: dirac
+      params: { value: 520 USD }
+    cost_as_of: 2022-01-01
+    renewal: like_new
+    source: { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 105", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-15 }
+  - id: rental.clothes-washer-front-load
+    name: Front-load clothes washer
+    category: residential-building
+    # Cost: EIA printed p. 101, 2022 typical column; 2022 current standard is 880.
+    lifetime:
+      family: weibull
+      params: { shape: 1.8, scale: 13.94y, delay: 1y }
+      estimate: "DOE publishes only an average life of 13.4 years, and no distribution, so this is an average-only figure (architecture.md form (d)). The shape 1.8 and delay 1 year are borrowed from EIA's published dishwasher Weibull (printed p. 105), a similar wet appliance; the scale 13.94 makes the mean equal 13.4: (13.4 - 1) / Gamma(1 + 1/1.8). EIA's own range for it is 6 to 17 years (span of typical values), which is not read as percentiles."
+    cost:
+      family: dirac
+      params: { value: 1130 USD }
+    cost_as_of: 2022-01-01
+    renewal: like_new
+    source:
+      - { title: "DOE, clothes washer energy conservation standards final rule, Mar 2024, section I.A (average 13.4 years)", url: "https://www.energy.gov/sites/default/files/2024-02/clothes-washer-ecs-dfr.pdf", retrieved: 2026-12-15, covers: [lifetime] }
+      - { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 105, dishwasher Weibull used for the shape", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-15, covers: [lifetime] }
+      - { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 101", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-15, covers: [cost] }
+  - id: rental.clothes-washer-top-load
+    name: Top-load clothes washer
+    category: residential-building
+    # Cost: EIA printed p. 102, 2022 typical and current-standard columns are both 715.
+    lifetime:
+      family: weibull
+      params: { shape: 1.8, scale: 13.94y, delay: 1y }
+      estimate: "DOE publishes only an average life of 13.4 years, and no distribution, so this is an average-only figure (architecture.md form (d)). The shape 1.8 and delay 1 year are borrowed from EIA's published dishwasher Weibull (printed p. 105), a similar wet appliance; the scale 13.94 makes the mean equal 13.4: (13.4 - 1) / Gamma(1 + 1/1.8). EIA's own range for it is 6 to 17 years (span of typical values), which is not read as percentiles."
+    cost:
+      family: dirac
+      params: { value: 715 USD }
+    cost_as_of: 2022-01-01
+    renewal: like_new
+    source:
+      - { title: "DOE, clothes washer energy conservation standards final rule, Mar 2024, section I.A (average 13.4 years)", url: "https://www.energy.gov/sites/default/files/2024-02/clothes-washer-ecs-dfr.pdf", retrieved: 2026-12-15, covers: [lifetime] }
+      - { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 105, dishwasher Weibull used for the shape", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-15, covers: [lifetime] }
+      - { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 102", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-15, covers: [cost] }
+  - id: rental.clothes-dryer-electric
+    name: Electric clothes dryer (7.4 ft3)
+    category: residential-building
+    # Cost: EIA printed p. 97, installed cost 710 in the installed-base, current-standard and typical columns.
+    lifetime:
+      family: weibull
+      params: { shape: 1.8, scale: 14.62y, delay: 1y }
+      estimate: "DOE publishes only an average life of 14 years, and no distribution, so this is an average-only figure (architecture.md form (d)). The shape 1.8 and delay 1 year are borrowed from EIA's published dishwasher Weibull (printed p. 105), a similar wet appliance; the scale 14.62 makes the mean equal 14: (14 - 1) / Gamma(1 + 1/1.8). EIA's own range for it is 8 to 18 years (span of typical values), which is not read as percentiles."
+    cost:
+      family: dirac
+      params: { value: 710 USD }
+    cost_as_of: 2022-01-01
+    renewal: like_new
+    source:
+      - { title: "DOE, clothes dryer energy conservation standards final rule, Federal Register 2024-03-12 (2024-04765), section I.A (average 14 years)", url: "https://regulations.justia.com/regulations/fedreg/2024/03/12/2024-04765.html", retrieved: 2026-12-15, covers: [lifetime] }
+      - { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 105, dishwasher Weibull used for the shape", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-15, covers: [lifetime] }
+      - { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 97", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-15, covers: [cost] }
+  - id: rental.refrigerator-top-freezer
+    name: Refrigerator, top-freezer (19 ft3)
+    category: residential-building
+    # EIA footnote (scale, shape, delay) = (10.26, 1.28, 5.13), the same on all three refrigerator pages; mean from the parameters 14.64 against the 15 EIA prints (0.4 years under, unexplained). Cost: 2022 typical column.
+    lifetime:
+      family: weibull
+      params: { shape: 1.28, scale: 10.26y, delay: 5.13y }
+    cost:
+      family: dirac
+      params: { value: 750 USD }
+    cost_as_of: 2022-01-01
+    renewal: like_new
+    source: { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 77", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-15 }
+  - id: rental.refrigerator-side-by-side
+    name: Refrigerator, side-by-side (25 to 26 ft3)
+    category: residential-building
+    # EIA footnote (scale, shape, delay) = (10.26, 1.28, 5.13), the same on all three refrigerator pages; mean from the parameters 14.64 against the 15 EIA prints (0.4 years under, unexplained). Cost: 2022 typical column.
+    lifetime:
+      family: weibull
+      params: { shape: 1.28, scale: 10.26y, delay: 5.13y }
+    cost:
+      family: dirac
+      params: { value: 1130 USD }
+    cost_as_of: 2022-01-01
+    renewal: like_new
+    source: { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 78", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-15 }
+  - id: rental.refrigerator-bottom-freezer
+    name: Refrigerator, bottom-freezer (19 ft3)
+    category: residential-building
+    # EIA footnote (scale, shape, delay) = (10.26, 1.28, 5.13), the same on all three refrigerator pages; mean from the parameters 14.64 against the 15 EIA prints (0.4 years under, unexplained). Cost: 2022 typical column.
+    lifetime:
+      family: weibull
+      params: { shape: 1.28, scale: 10.26y, delay: 5.13y }
+    cost:
+      family: dirac
+      params: { value: 920 USD }
+    cost_as_of: 2022-01-01
+    renewal: like_new
+    source: { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 79", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-15 }
+  - id: rental.freezer-chest
+    name: Chest freezer
+    category: residential-building
+    # EIA footnote (21.96, 1.83, 1); mean from the parameters 20.51 against the 21 EIA prints (0.5 years under, unexplained). Cost: 2022 current standard column (installed equals retail).
+    lifetime:
+      family: weibull
+      params: { shape: 1.83, scale: 21.96y, delay: 1y }
+    cost:
+      family: dirac
+      params: { value: 680 USD }
+    cost_as_of: 2022-01-01
+    renewal: like_new
+    source: { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 83", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-15 }
+  - id: rental.range-gas
+    name: Gas range (30 inch)
+    category: residential-building
+    # EIA prints only (scale, shape) = (14.56, 5.73), so delay 0 is as printed. The mean from those parameters is 13.47 against the 15 EIA prints, so they do not reproduce EIA's own average; the shape looks like a minimum/maximum assumption rather than a fit (see rental-appliances.md). Stored as printed. Cost: 920 in the 2020 installed-base and 2022 typical columns.
+    lifetime:
+      family: weibull
+      params: { shape: 5.73, scale: 14.56y }
+    cost:
+      family: dirac
+      params: { value: 920 USD }
+    cost_as_of: 2022-01-01
+    renewal: like_new
+    source: { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 89", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-15 }
+  - id: rental.range-electric
+    name: Electric range (30 inch)
+    category: residential-building
+    # EIA prints only (scale, shape) = (16.88, 6.99). The mean from those parameters is 15.79 against the 17 EIA prints, so they do not reproduce EIA's own average (see rental-appliances.md). Stored as printed. Cost: the 2020, 2022 current-standard and 2022 typical columns all print 770 (high efficiency is 1,050).
+    lifetime:
+      family: weibull
+      params: { shape: 6.99, scale: 16.88y }
+    cost:
+      family: dirac
+      params: { value: 770 USD }
+    cost_as_of: 2022-01-01
+    renewal: like_new
+    source: { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 94", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-15 }
+  - id: rental.roof-asphalt-shingle-hail-states
+    name: Asphalt-shingle roof (hail-prone states)
+    category: residential-building
+    # Verisk's average life is for the states named; 'lifespan' is not defined in the report and the two averages name no roof material.
+    lifetime:
+      family: weibull
+      params: { shape: 2.04, scale: 16.93y }
+      estimate: "Verisk prints only an average roof life of 15 years for hail-prone states (AR, CO, IL, IN, IA, KS, LA, MN, MO, MT, NE, NM, ND, OK, SD, WI) (p. 13; the state list is from the methodology pages), so this is an average-only figure (architecture.md form (d)); the report does not name a material for it, and reading it as asphalt shingle is our assumption (the same page discusses asphalt-shingle roofs). The shape 2.04 is borrowed from the Swiss roof quartiles (a Weibull through P25 37 and P75 80), a different roof population; the scale 16.93 makes the mean equal 15 (scale = 15 / Gamma(1 + 1/2.04))."
+    cost:
+      family: dirac
+      params: { value: 17631 USD }
+      estimate: "Verisk's $17,631 is the average of Xactimate replacement-claim estimates in 2025 (p. 3), not a price paid, and the report does not state roof size or type. It is used as the cost of a full replacement; the Census AHS median for owner roofing work is lower (10,000 for 2021 to 2023, which may include partial and do-it-yourself jobs)."
+    cost_as_of: 2025-01-01
+    renewal: like_new
+    source:
+      - { title: "Verisk, State of America's Roofs 2025, pp. 3 and 13", url: "https://www.verisk.com/49be6d/siteassets/media/campaigns/gated/underwriting/the-state-of-americas-roofs.pdf", retrieved: 2026-12-26, covers: [lifetime, cost] }
+      - { title: "Volland, Farsi, Lasvaux and Padey, Service life of building elements, IRENE Working Paper 20-02, Table 2 (roofs: P25 37, P50 55, P75 80 years; shape only)", url: "https://arodes.hes-so.ch/record/6431/files/published%20version.pdf?version=1", retrieved: 2026-12-26, covers: [lifetime] }
+  - id: rental.roof-asphalt-shingle-nv-az-ut
+    name: Asphalt-shingle roof (Nevada, Arizona, Utah)
+    category: residential-building
+    # Verisk's average life is for the states named; 'lifespan' is not defined in the report and the two averages name no roof material.
+    lifetime:
+      family: weibull
+      params: { shape: 2.04, scale: 24.83y }
+      estimate: "Verisk prints only an average roof life of 22 years for Nevada, Arizona and Utah (p. 13; the state list is from the methodology pages), so this is an average-only figure (architecture.md form (d)); the report does not name a material for it, and reading it as asphalt shingle is our assumption (the same page discusses asphalt-shingle roofs). The shape 2.04 is borrowed from the Swiss roof quartiles (a Weibull through P25 37 and P75 80), a different roof population; the scale 24.83 makes the mean equal 22 (scale = 22 / Gamma(1 + 1/2.04))."
+    cost:
+      family: dirac
+      params: { value: 17631 USD }
+      estimate: "Verisk's $17,631 is the average of Xactimate replacement-claim estimates in 2025 (p. 3), not a price paid, and the report does not state roof size or type. It is used as the cost of a full replacement; the Census AHS median for owner roofing work is lower (10,000 for 2021 to 2023, which may include partial and do-it-yourself jobs)."
+    cost_as_of: 2025-01-01
+    renewal: like_new
+    source:
+      - { title: "Verisk, State of America's Roofs 2025, pp. 3 and 13", url: "https://www.verisk.com/49be6d/siteassets/media/campaigns/gated/underwriting/the-state-of-americas-roofs.pdf", retrieved: 2026-12-26, covers: [lifetime, cost] }
+      - { title: "Volland, Farsi, Lasvaux and Padey, Service life of building elements, IRENE Working Paper 20-02, Table 2 (roofs: P25 37, P50 55, P75 80 years; shape only)", url: "https://arodes.hes-so.ch/record/6431/files/published%20version.pdf?version=1", retrieved: 2026-12-26, covers: [lifetime] }
+  - id: rental.windows-vinyl-whole-house
+    name: Window replacement, vinyl (10 windows)
+    category: residential-building
+    # Lifetime: form (c). The Swiss P25 26 and P75 48 years fix a Weibull: shape = ln(1.3863/0.2877)/ln(48/26) = 2.565, scale = 26 / 0.2877^(1/2.565) = 42.26. Its median is 36.6 against the published 35 (about 5% high); P10 17.6 and P90 58.5. Swiss homes, all frame materials, self-reported ages, end of life is a replacement or major renovation.
+    lifetime:
+      family: weibull
+      params: { shape: 2.565, scale: 42.26y }
+    cost:
+      family: dirac
+      params: { value: 22073 USD }
+      estimate: "Cost vs. Value 2025 national average job cost for 10 double-hung vinyl windows (3 by 5 ft, insulated low-E, simulated divided light), 2025. The page links to an upscale project, so this may overstate a basic replacement."
+    cost_as_of: 2025-01-01
+    renewal: like_new
+    source:
+      - { title: "Volland, Farsi, Lasvaux and Padey, Service life of building elements, IRENE Working Paper 20-02, Table 2 (windows: P25 26, P50 35, P75 48 years)", url: "https://arodes.hes-so.ch/record/6431/files/published%20version.pdf?version=1", retrieved: 2026-12-26, covers: [lifetime] }
+      - { title: "JLC, Cost vs. Value 2025, national: vinyl window replacement", url: "https://www.jlconline.com/cost-vs-value/2025/national/", retrieved: 2026-12-26, covers: [cost] }
+  - id: rental.siding-vinyl
+    name: Vinyl siding replacement (1,250 sq ft)
+    category: residential-building
+    # The sources span 10 years (DCA, family housing) to lifetime (NAHB); the real spread is far wider than the borrowed shape gives.
+    lifetime:
+      family: weibull
+      params: { shape: 1.68, scale: 27.99y }
+      estimate: "Fannie Mae's estimated useful life for vinyl siding is 25 years, a planning average (Form 4099.F), read here as an average (form (d)). Other published figures range from 10 (DCA) to 60 (InterNACHI) and lifetime (NAHB), so the true spread is far wider than this curve. The shape 1.68 is borrowed from the Swiss facade quartiles (a Weibull through P25 29 and P75 74), a facade, the nearest measured fit of exterior cladding, but not siding itself; scale 27.99 makes the mean 25 (scale = 25 / Gamma(1 + 1/1.68))."
+    cost:
+      family: dirac
+      params: { value: 17950 USD }
+      estimate: "Cost vs. Value 2025 national average for replacing vinyl siding, 1,250 sq ft including trim (size from the project descriptions page). The national table does not say if the job is mid-range or upscale."
+    cost_as_of: 2025-01-01
+    renewal: like_new
+    source:
+      - { title: "Fannie Mae, Form 4099.F Appendix F, Estimated Useful Life Tables, Aug 2019 (siding, vinyl: 25 years)", url: "https://multifamily.fanniemae.com/media/document/pdf/appendix-f-estimated-useful-life-tables", retrieved: 2026-12-26, covers: [lifetime] }
+      - { title: "Volland, Farsi, Lasvaux and Padey, Service life of building elements, IRENE Working Paper 20-02, Table 2 (facades: P25 29, P50 42, P75 74 years; shape only)", url: "https://arodes.hes-so.ch/record/6431/files/published%20version.pdf?version=1", retrieved: 2026-12-26, covers: [lifetime] }
+      - { title: "JLC, Cost vs. Value 2025, national: vinyl siding replacement", url: "https://www.jlconline.com/cost-vs-value/2025/national/", retrieved: 2026-12-26, covers: [cost] }
+  - id: rental.carpet
+    name: Carpet replacement (one living room, about 330 sq ft)
+    category: residential-building
+    # Lifetime: the design's own carpet example (architecture.md).
+    lifetime:
+      family: weibull
+      params: { shape: 13.99, scale: 9.3517y }
+      fitted_from: { p10: 8y, p50: 9y, p90: 10y }
+      estimate: "InterNACHI and NAHB both print 8 to 10 years. Reading the ends as P10 and P90 and the midpoint 9 as P50 is our assumption; a narrow range gives a very tight curve, which is a sign it is not a spread. Fannie Mae's 7 (multifamily) and 10 (seniors) and DCA's 7 and 10 sit around it."
+    cost:
+      family: dirac
+      params: { value: 1780 USD }
+      estimate: "Angi prices installed carpet at 3 to 11 dollars per sq ft, and gives an average job of 1,780 for 330 sq ft, a living room (an earlier read of the same page showed 1,776 and no area). That job average is used; the page is headed 2025 and is a contractor-marketplace guide."
+    cost_as_of: 2025-01-01
+    renewal: like_new
+    source:
+      - { title: "InterNACHI, Standard Estimated Life Expectancy Chart for Homes", url: "https://nachi.org/life-expectancy", retrieved: 2026-12-26, covers: [lifetime] }
+      - { title: "Angi, Carpet installation cost", url: "https://www.angi.com/articles/carpet-installation-cost-and-advantages.htm", retrieved: 2026-12-26, covers: [cost] }
+  - id: rental.paint-exterior
+    name: Exterior repaint (2,000 sq ft home)
+    category: residential-building
+    # Lifetime: an assumed wide range (architecture.md), fitted as a lognormal (misfit 0.037); a Weibull through the same figures misfits by 0.094.
+    lifetime:
+      family: lognormal
+      params: { median: 8.4343y, sigma: 0.42863 }
+      fitted_from: { p10: 5y, p50: 8y, p90: 15y }
+      estimate: "Fannie Mae prints 5 to 10 years and InterNACHI 7 to 10, while NAHB prints 15+ and DCA 10 (family) and 15 (elderly), so those ranges are narrower than the real spread. P10 5 is Fannie Mae's low end read as P10; P90 15 is NAHB's 15+ read as P90; P50 8 is our choice, about the midpoint of InterNACHI's 7 to 10. NAHB and DCA were read through the Port of Seattle reproduction, not the original."
+    cost:
+      family: dirac
+      params: { value: 5500 USD }
+      estimate: "Angi prices exterior painting at 3,000 to 8,000 for a 2,000 sq ft home (1.50 to 4 per sq ft; the area basis is not defined; page headed 2026, an earlier copy 2025). The midpoint 5,500 is our choice."
+    cost_as_of: 2026-01-01
+    renewal: like_new
+    source:
+      - { title: "Fannie Mae, Form 4099.F Appendix F, Estimated Useful Life Tables, Aug 2019 (exterior paint 5 to 10 years)", url: "https://multifamily.fanniemae.com/media/document/pdf/appendix-f-estimated-useful-life-tables", retrieved: 2026-12-26, covers: [lifetime] }
+      - { title: "InterNACHI, Standard Estimated Life Expectancy Chart for Homes", url: "https://nachi.org/life-expectancy", retrieved: 2026-12-26, covers: [lifetime] }
+      - { title: "NAHB / Bank of America Home Equity, Study of Life Expectancy of Home Components, Feb 2007, and the DCA 2011 Expected Useful Life Table, as reproduced in the Port of Seattle SEA-SIPP report, Appendix C (not read in the originals)", url: "https://www.portseattle.org/sites/default/files/2025-02/SEA-SIPP%20Technical%20Report%20Appendix%20C%20Life%20Expectancy%20of%20Building%20Materials.pdf", retrieved: 2026-12-26, covers: [lifetime] }
+      - { title: "Angi, Cost to paint interior and exterior", url: "https://www.angi.com/articles/cost-paint-interior-and-exterior.htm", retrieved: 2026-12-26, covers: [cost] }
+  - id: rental.paint-interior
+    name: Interior repaint (2,000 sq ft home)
+    category: residential-building
+    # Lifetime: an assumed wide range (architecture.md), fitted as a Weibull (misfit 0.010); a lognormal misfits by 0.068.
+    lifetime:
+      family: weibull
+      params: { shape: 2.7993, scale: 11.2344y }
+      fitted_from: { p10: 5y, p50: 10y, p90: 15y }
+      estimate: "InterNACHI prints 10 to 15 years, while DCA repaints at 5 to 8 and NAHB says 15+, so InterNACHI's range is narrower than the real spread. P10 5 is DCA's low end read as P10; P50 10 is InterNACHI's low end read as P50; P90 15 is InterNACHI's high end read as P90. DCA and NAHB were read through the Port of Seattle reproduction, not the originals."
+    cost:
+      family: dirac
+      params: { value: 8000 USD }
+      estimate: "Angi prices interior painting at 4,000 to 12,000 for a 2,000 sq ft home (2 to 6 per sq ft; the area basis is not defined). The midpoint 8,000 is our choice."
+    cost_as_of: 2026-01-01
+    renewal: like_new
+    source:
+      - { title: "InterNACHI, Standard Estimated Life Expectancy Chart for Homes", url: "https://nachi.org/life-expectancy", retrieved: 2026-12-26, covers: [lifetime] }
+      - { title: "DCA Office of Affordable Housing 2011 Expected Useful Life Table and NAHB / Bank of America Home Equity, Feb 2007, as reproduced in the Port of Seattle SEA-SIPP report, Appendix C (not read in the originals)", url: "https://www.portseattle.org/sites/default/files/2025-02/SEA-SIPP%20Technical%20Report%20Appendix%20C%20Life%20Expectancy%20of%20Building%20Materials.pdf", retrieved: 2026-12-26, covers: [lifetime] }
+      - { title: "Angi, Cost to paint interior and exterior", url: "https://www.angi.com/articles/cost-paint-interior-and-exterior.htm", retrieved: 2026-12-26, covers: [cost] }

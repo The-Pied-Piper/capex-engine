@@ -104,6 +104,10 @@ EIA pp. 87 to 94 (read from the PDF), 2022 dollars. Costs are in the columns 201
 
 EIA states these footnotes as **two** parameters, "scale (α) and shape (β)", with no delay, unlike the water heater, dishwasher and refrigerator footnotes, which say "scale, shape, and delay". So delay 0 is what EIA printed, not our assumption. The high shape values (5.73 and 6.99, against 1.3 to 1.8 for water heaters) mean lifetimes clustered tightly around the average, which looks like a minimum/maximum life assumption rather than a fit to data. The parameters do not reproduce EIA's own printed averages (see the derived table).
 
+## Left out of the rental pack (#38)
+
+The pack takes one preset per item with a sourced life and cost. Not made: the electric tankless water heater (life assumed equal to the gas tankless, cost 520 in every column), the gas clothes dryer (installed 860 to 870, column not mapped), separate ovens and cooktops (the pack ships ranges), and the upright freezer (installed cost not read). Each can be added by a later ticket from this note.
+
 ## Opinion sources and the ranges they disagree with
 
 - **AEO2022 minimum and maximum life expectancies** ([EIA AEO2022 Residential Demand Module assumptions, Table 5, p. 7](https://www.eia.gov/outlooks/AEO/assumptions/pdf/residential.pdf), dated March 2022): clothes washers 6 to 17 years; dishwashers 10 to 19; clothes dryers 8 to 18; refrigerators 12 to 22; water heaters (gas, electric, oil, propane) 6 to 20 each; gas ranges, cooktops and ovens 9 to 15; electric 10 to 20. The document says that, because of the Weibull shape, some equipment retires before its listed minimum and some survives past its maximum. So these are **inputs to EIA's stock model, not percentiles**, and they are not tied to a stated quantile. The washer and dryer ranges are the same as the ranges printed on EIA's own cost pages (6 to 17 and 8 to 18); the dishwasher's AEO range (10 to 19) is different from the cost pages, which give 15 years with a Weibull. Source for the table per EIA's note is its own TSD ("Updated Buildings Sector Appliance and Equipment Costs and Efficiency"); we could not see its full note.

@@ -100,10 +100,13 @@ def check_packs(packs: PresetPacks, families: FamilyRegistry) -> list[str]:
     for info in source.packs():
         for preset in source.presets(info.name):
             origin = preset.origin
-            src = origin.source
-            for field in ("title", "url"):
-                if not getattr(src, field).strip():
-                    problems.append(f"{preset.id}: source.{field} is blank")
+            for src in origin.sources:
+                for field in ("title", "url"):
+                    if not getattr(src, field).strip():
+                        problems.append(f"{preset.id}: source.{field} is blank")
+            for name in ("lifetime", "cost"):
+                if not any(name in src.covers for src in origin.sources):
+                    problems.append(f"{preset.id}: no source covers the {name}")
             for name, note in origin.estimates.items():
                 if not note.strip():
                     problems.append(f"{preset.id}: estimate note for {name} is blank")
