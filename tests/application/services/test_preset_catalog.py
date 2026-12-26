@@ -42,7 +42,7 @@ def make_preset(preset_id: str, **changes: object) -> Preset:
         "cost": _Fixed(Money(Decimal(25000), Currency("USD"))),
         "cost_as_of": date(2026, 1, 1),
         "renewal": Renewal.LIKE_NEW,
-        "origin": PresetOrigin(preset_id, {}, SOURCE),
+        "origin": PresetOrigin(preset_id, {}, (SOURCE,)),
     }
     return Preset(**(fields | changes))  # type: ignore[arg-type]
 
@@ -93,7 +93,7 @@ def test_event_from_fills_the_preset_fields() -> None:
 
 def test_event_from_carries_the_estimates_to_the_draft() -> None:
     note = {"lifetime": "range read as P10 and P90"}
-    origin = PresetOrigin("trucking.engine", {}, SOURCE, note)
+    origin = PresetOrigin("trucking.engine", {}, (SOURCE,), note)
     engine = make_preset("trucking.engine", origin=origin)
     catalog = PresetCatalog(FakeSource({TRUCKING: (engine,)}))
     draft = catalog.event_from("trucking.engine")

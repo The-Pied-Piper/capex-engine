@@ -95,7 +95,7 @@ def test_other_fields_pass_through(seen: list[Portfolio]) -> None:
 
 
 def test_origin_passes_through(seen: list[Portfolio]) -> None:
-    origin = PresetOrigin("roof", {}, Source("Example", "https://example.com", date(2026, 1, 1)))
+    origin = PresetOrigin("roof", {}, (Source("Example", "https://example.com", date(2026, 1, 1)),))
     assert resolve(seen, PortfolioDraft((draft_event(origin=origin),))).events[0].origin == origin
 
 
