@@ -22,12 +22,12 @@ Retrieved: all pages below were read on 2026-12-26 through a web-fetch tool that
 | Aftertreatment warranties | "500,000 miles or more" (Stockton) | warranty | 1 |
 | Average miles before an aftertreatment breakdown | about 213,967, with one fleet at about 1.4 million (Jim Buell, FleetNet America) | fleet-service-data average of any emission repair (code VRMS 043, average cost about $513), not a replacement | 2 |
 | Regulatory full useful life, heavy heavy-duty diesel | 435,000 miles or 10 years or 22,000 hours (current); 1,000,000 miles or 15 years proposed in 2020. EPA's December 2026 final rule keeps durability certification at 435,000 miles and delays the longer useful life (650,000) to model year 2031 (source 10, 2026-12-18) | regulation (current) and proposal; a minimum the maker must demonstrate, not a typical life | 3 |
-| Engines "currently operate upwards of 800,000 miles to over a million" (NREL p. 2; engine life, not aftertreatment) | statement, not data | 3 |
+| Engine life (not aftertreatment) | NREL p. 2: engines "currently operate upwards of 800,000 miles to over a million" | statement, not data | 3 |
 | Warranty repair cost, 2017 dollars, average per claim | DPF $2,600; DOC $3,800; SCR $5,371 | claims average (MY2012 five-year warranty claims, 10,292 claims across all components) | 4 |
 
 **Gaps.** No replacement (as opposed to cleaning) interval for a DPF, DOC or SCR catalyst; no failure-by-mileage curve (CARB's table 4.A.1 gives claim shares and costs, not mileage; the later tables were not read); no cost to replace a DPF or SCR as a new part (NREL p. 5 only says it assumed an aftertreatment package replacement once mileage passes the maximum useful life, which it calls conservative, and its tables give upfront costs). The EPA final rule was read through a trade-press article, not the rule (**verify**).
 
-**Estimate for #34 (labelled).** This is the "no published life, assumed wide range" row of architecture.md. Anchor: 435,000 miles, the durability a maker must certify to today and under the December 2026 final rule, taken as P10 (few units are expected to fail before it; this is our reading, a minimum is not a stated percentile). The upper end, 1,000,000 miles, is **our width assumption**, informed by NREL's statement that engines run 800,000 to over a million miles; the 2020 proposal that matched it was not adopted. P50 is the midpoint, 717,500. The `estimate` note must say the P10 is a reading of a minimum and the P90 an assumption.
+**Estimate for #34 (labelled).** This is the "no published life, assumed wide range" row of architecture.md. Anchor: 435,000 miles, the durability a maker must certify to today and under the December 2026 final rule, taken as P10 (few units are expected to fail before it; this is our reading, a minimum is not a stated percentile). The upper end, 1,000,000 miles, is **our width assumption**, informed by NREL's statement that engines run 800,000 to over a million miles; the 2020 proposal that matched it was not adopted in the federal rule. P50 is the midpoint, 717,500. The `estimate` note must say the P10 is a reading of a minimum and the P90 an assumption.
 
 ## Transmission
 
@@ -39,7 +39,7 @@ Retrieved: all pages below were read on 2026-12-26 through a web-fetch tool that
 
 **Gaps.** No published transmission life, overhaul interval or percentile from Eaton, Meritor, Allison or an independent study. No sourced rebuild or replacement cost: the only cost chatter found was forum posts, which are not used. (Engine rebuild costs appear in [Overdrive, 2008-12-12](https://www.overdriveonline.com/business/article/14872855/haul-then-haul) but are engine figures, not transmission, and are not used.)
 
-**Estimate for #34 (labelled).** Same architecture.md row. Anchor: 750,000 miles, Eaton's standard on-road linehaul transmission warranty distance (5 years is also a limit, so the figure applies to a truck that reaches 750,000 miles within 5 years; other Eaton on-road transmissions carry only 3 years / 300,000 miles as standard, per the brochure), taken as P10. There is no source for the upper end: P90 is **our assumption** of twice that, 1,500,000 miles, and P50 the midpoint, 1,125,000. The `estimate` note must say all three.
+**Estimate for #34 (labelled).** Same architecture.md row. Anchor: 750,000 miles, Eaton's standard on-road linehaul transmission warranty distance (5 years is also a limit, so the figure applies to a truck that reaches 750,000 miles within 5 years; other Eaton on-road linehaul transmissions range from 3 years / 300,000 miles (RT-13/18, UltraShift PLUS VXP) to 5 years / 750,000 miles, per the brochure; 750,000 miles within 5 years is 150,000 miles a year, so at 100,000 miles a year the warranty covers only 500,000 miles), taken as P10. There is no source for the spread: P90 is **our assumption** of twice that, 1,500,000 miles (reason: with no data on spread, a factor of 2 between P10 and P90 is the least that still gives a visibly wide curve rather than false precision), and P50 the midpoint, 1,125,000. The `estimate` note must say all three.
 
 ## Trailer
 
@@ -51,7 +51,7 @@ Retrieved: all pages below were read on 2026-12-26 through a web-fetch tool that
 
 **Gaps.** No published retirement-age distribution. No trailer replacement cost was gathered (a trailer is a purchase, not a repair; #34 should source the price). All US only.
 
-**Estimate for #34 (labelled).** Reading the 10 to 15 years as P10 and P90 gives P50 12.5 and a very tight curve (shape about 8), which architecture.md calls a sign the range is not a spread. The survey above shows fleets differ much more, so use the "assumed wide range" row: **P10 8 years, P50 13, P90 20.** The 10 to 15 range is the anchor; 8, 13 and 20 are our width assumption (P50 is our judgment near the anchor's midpoint) and the `estimate` note must say so.
+**Estimate for #34 (labelled).** Reading the 10 to 15 years as P10 and P90 gives P50 12.5 and a very tight curve (shape about 8), which architecture.md calls a sign the range is not a spread. The survey above shows fleets differ much more, so use the "assumed wide range" row: **P10 8 years, P50 13, P90 20.** The 10 to 15 range is the anchor; 8, 13 and 20 are all chosen by us as a width around the anchor (P50 near its midpoint), the reason being the survey's spread; the narrow-range case is covered by the architecture.md row, which takes precedence over the loose-range row here and the `estimate` note must say so.
 
 ## Converting miles to years (for the pack)
 
