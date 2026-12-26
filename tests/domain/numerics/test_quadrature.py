@@ -387,7 +387,7 @@ def test_inflated_bounds_scale_the_mean_down_and_the_largest_cost_up() -> None:
     assert bigger.max_cost == bound.max_cost  # the cost is put on the grid before it is scaled
     assert bigger.inflation == 4.0
     assert bound.inflated(0.5, 0.9).inflation == 1.0
-    assert bigger.mean_cost == bound.mean_cost * 0.5
+    assert bigger.mean_cost == bound.mean_cost
     assert bigger.replacements == bound.replacements
     with pytest.raises(ValueError, match="smallest <= largest"):
         bound.inflated(2.0, 1.0)

@@ -28,8 +28,10 @@ MAX_MONEY_POINTS = 1 << 22
 """The most points the money grid may have. The automatic step widens to stay within it."""
 
 MAX_INFLATED_STEP = 0.05
-"""A money step wider than this fraction of the smallest mean cost, and more than twice what the
-step would be without inflation, is refused: inflation alone has made it that coarse."""
+"""A money step wider than this fraction of the smallest mean cost is refused if it is also more
+than twice what it would be without inflation: inflation more than doubled it, and a step that
+coarse is not the 0.5% the engine aims for. A portfolio already that coarse without inflation
+is accepted, as long as inflation does not double its step."""
 
 _PROBE_POINTS = 1 << 16
 _ROUNDING_SLACK = 1e-12
@@ -57,15 +59,16 @@ class SpendBound:
 
     def inflated(self, smallest: float, largest: float) -> SpendBound:
         """The same bound for spend that inflation scales by a factor between `smallest` and
-        `largest` (see `factor_bounds`): the mean is no lower than the smallest factor allows,
-        and `money_grid` leaves room for the largest (at least 1, since the spend is built
-        uninflated and has to fit the grid before it is scaled)."""
+        `largest` (see `factor_bounds`). The mean stays the cost before inflation, since the
+        cost is put on the money grid first and scaled after. `money_grid` leaves room for the
+        largest factor (at least 1, since the spend is built uninflated and has to fit the grid
+        before it is scaled)."""
         if not 0 < smallest <= largest:
             raise ValueError(
                 f"factors must satisfy 0 < smallest <= largest, got {smallest}, {largest}"
             )
         return SpendBound(
-            mean_cost=self.mean_cost * smallest,
+            mean_cost=self.mean_cost,
             max_cost=self.max_cost,
             replacements=self.replacements,
             inflation=self.inflation * max(largest, 1.0),
@@ -207,9 +210,10 @@ def money_grid(bounds: Sequence[SpendBound], money_step: Money | None, currency:
                 # factor, often one of tiny probability, that does it, and it would coarsen
                 # every asset's money for a spend that scenario almost never reaches.
                 raise ValueError(
-                    f"inflation of up to {largest:.4g} times needs a money step of {step:.6g}, "
-                    f"more than {MAX_INFLATED_STEP:.0%} of the smallest mean cost and over twice "
-                    "the step without inflation; use fewer inflation_points, a larger "
+                    f"inflation of up to {largest:.4g} times needs a money step of "
+                    f"{step / 10**currency.decimals:.6g} {currency} (a `money_step` is in "
+                    f"{currency}), more than {MAX_INFLATED_STEP:.0%} of the smallest mean cost "
+                    "and over twice the step without inflation; use fewer inflation_points, a larger "
                     "tail_tolerance, a narrower inflation assumption, or give a money_step"
                 )
     return Grid(Unit.MONEY, step, size)

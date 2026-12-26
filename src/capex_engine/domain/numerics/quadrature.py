@@ -19,8 +19,13 @@ from types import MappingProxyType
 import numpy as np
 from numpy.typing import NDArray
 
-from capex_engine.domain.model import CategoryId, Distribution, InflationModel, Rate
-from capex_engine.domain.model.values import DAYS_PER_YEAR
+from capex_engine.domain.model import (
+    DAYS_PER_YEAR,
+    CategoryId,
+    Distribution,
+    InflationModel,
+    Rate,
+)
 from capex_engine.domain.numerics.dollars import AssetSpend
 from capex_engine.domain.numerics.grid import Grid, Unit
 from capex_engine.domain.numerics.kernel import Kernel, KernelRegistry

@@ -496,3 +496,34 @@ def test_a_portfolio_that_is_coarse_anyway_is_not_refused_for_having_inflation()
     plain = money_grid(bounds(1.0), None, USD)
     assert plain.step > 0.05 * 10_000.0  # already coarse without inflation
     assert money_grid(bounds(1.02), None, USD).size <= MAX_MONEY_POINTS
+
+
+def test_inflation_that_widens_the_step_a_little_is_not_refused() -> None:
+    # 5,000 replacements of one asset: a 0.5% step needs 1,000,000 points, and a factor of 10
+    # needs 10,000,000, so the step widens to about 1.2% of the mean: under the 5% limit.
+    bounds = [SpendBound(10_000_000.0, 10_000_000.0, 5000, 10.0)]
+    plain = money_grid([SpendBound(10_000_000.0, 10_000_000.0, 5000)], None, USD)
+    grid = money_grid(bounds, None, USD)
+    assert grid.step > 2 * plain.step
+    assert grid.step < 0.05 * 10_000_000.0
+
+
+def test_the_refusal_names_the_step_in_the_currency_not_in_cents() -> None:
+    bounds = [
+        SpendBound(300_000.0, 300_000.0, 3000, 10.0),
+        SpendBound(2_500_000.0, 2_500_000.0, 3000, 10.0),
+    ]
+    with pytest.raises(ValueError, match=r"money step of [\d.]+ USD") as raised:
+        money_grid(bounds, None, USD)
+    assert float(str(raised.value).split("money step of ")[1].split(" USD")[0]) < 1000.0
+
+
+def test_inflating_a_bound_keeps_its_mean_so_the_step_follows_the_cost_on_the_grid() -> None:
+    bound = SpendBound(300_000.0, 300_000.0, 10)
+    assert bound.inflated(0.5, 3.0).mean_cost == bound.mean_cost
+    a = bound.inflated(0.7, 3.0)
+    b = SpendBound(2_500_000.0, 2_500_000.0, 10).inflated(0.7, 3.0)
+    assert (
+        money_grid([a, b], None, USD).step
+        == money_grid([bound, SpendBound(2_500_000.0, 2_500_000.0, 10)], None, USD).step
+    )
