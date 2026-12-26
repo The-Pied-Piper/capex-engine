@@ -89,3 +89,16 @@ def test_denormal_scale_gives_one_without_warning() -> None:
             Weibull(2.0, Duration(Decimal("1e-320"))), Grid(Unit.TIME, step=1.0, size=5)
         )
     assert pmf.probabilities.sum() == pytest.approx(1.0)
+
+
+def test_kernel_matches_scalar_cdf_below_at_and_above_the_delay() -> None:
+    w = Weibull(1.8, YEARS(Decimal("15.9")), YEARS(1))
+    grid = Grid(Unit.TIME, step=73.0, size=300)  # 73 days: the delay (365.25) falls between points
+    for delay_days in (0, 146, 365, 3000):  # a point exactly at the delay for 146 and 365
+        dw = Weibull(w.shape, w.scale, Duration(Decimal(delay_days)))
+        pmf = WeibullKernel().discretise(dw, grid)
+        scalar = [dw.cdf(Duration(Decimal(float(p)))) for p in grid.points()]
+        np.testing.assert_allclose(np.cumsum(pmf.probabilities), scalar, rtol=0, atol=1e-12)
+        assert (pmf.probabilities[grid.points() <= delay_days] == 0).all()
+    pmf = WeibullKernel().discretise(w, grid)
+    assert (pmf.probabilities[grid.points() <= 365.25] == 0).all()

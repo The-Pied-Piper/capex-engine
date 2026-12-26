@@ -23,6 +23,7 @@ class WeibullKernel:
             raise ValueError(f"a Weibull lifetime goes on a TIME grid, not a {grid.unit.name} one")
         scale_days = float(dist.scale.days)
         with np.errstate(over="ignore"):  # a huge ratio or power is inf: a CDF of 1.0
-            t = np.maximum(grid.points(), 0.0) / scale_days
+            # Points at or below the delay have an age of 0 and so a CDF of 0.
+            t = np.maximum(grid.points() - float(dist.delay.days), 0.0) / scale_days
             cdf = -np.expm1(-(t**dist.shape))
         return Pmf(grid, np.diff(cdf, prepend=0.0))
