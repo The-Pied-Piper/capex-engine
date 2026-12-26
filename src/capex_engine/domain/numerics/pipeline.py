@@ -12,6 +12,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 import numpy as np
+from numpy.typing import NDArray
 
 from capex_engine.domain.model import (
     CapexEvent,
@@ -36,7 +37,7 @@ from capex_engine.domain.numerics.dollars import (
 from capex_engine.domain.numerics.grid import Grid, Unit
 from capex_engine.domain.numerics.kernel import Kernel, KernelRegistry
 from capex_engine.domain.numerics.pmf import Pmf
-from capex_engine.domain.numerics.portfolio import ScenarioSpend, combine_spend
+from capex_engine.domain.numerics.portfolio import PortfolioSpend, ScenarioSpend, combine_spend
 from capex_engine.domain.numerics.quadrature import (
     Scenario,
     factor_bounds,
@@ -130,8 +131,7 @@ def forecast(
         cost_kernel: Kernel[Money] = kernels.get(e.cost.family)
         cost = cost_kernel.discretise(e.cost, money)
         spends.append(asset_spend(one, c, cost, ends, tolerance, settings.views))
-    inflated = _inflate(events, spends, counts, scenarios, time_grid, ends, settings)
-    portfolio_spend = combine_spend(inflated, [e.quantity for e in events])
+    portfolio_spend = _blend_scenarios(events, spends, counts, scenarios, time_grid, ends, settings)
 
     currency = settings.currency
     per_period: tuple[PeriodDistribution, ...] = ()
@@ -179,7 +179,7 @@ def _inflated_bound(
     return bound.inflated(smallest, largest)
 
 
-def _inflate(
+def _blend_scenarios(
     events: Sequence[CapexEvent],
     spends: Sequence[AssetSpend],
     counts: Sequence[ReplacementCounts],
@@ -187,27 +187,75 @@ def _inflate(
     time_grid: Grid,
     ends: Sequence[int],
     settings: ForecastSettings,
-) -> list[ScenarioSpend]:
-    """Step 4, scaling: each event's spend in each scenario. Pricing a replacement at its own
-    date (issue #80) would change this function and `_inflated_bound` only."""
-    return [
-        ScenarioSpend(
-            scenario.weight,
-            tuple(
-                inflate_spend(
-                    spend,
-                    event_counts,
-                    inflation_factors(
-                        scenario.rate(event.category), time_grid, event.cost_as_of, settings.start
-                    ),
-                    ends,
-                    settings.tail_tolerance,
-                )
-                for event, spend, event_counts in zip(events, spends, counts, strict=True)
-            ),
+) -> PortfolioSpend:
+    """Steps 4 to 6, one scenario at a time: each scenario's inflated spends are combined on
+    their own (`combine_spend` with that one scenario) and added into the blend by weight, then
+    let go, so the memory holds one scenario's inflated spends, not all of them. The result is
+    what `combine_spend` gives for all the scenarios at once (it blends by the same weights)."""
+    quantities = [e.quantity for e in events]
+    blended: PortfolioSpend | None = None
+    per_period: list[NDArray[np.float64]] = []
+    cumulative: list[NDArray[np.float64]] = []
+    drivers: list[NDArray[np.float64]] = []
+    cumulative_drivers: list[NDArray[np.float64]] = []
+    for scenario in scenarios:
+        one = combine_spend(
+            [_inflate(events, spends, counts, scenario, time_grid, ends, settings)], quantities
         )
-        for scenario in scenarios
-    ]
+        weight = scenario.weight
+        for total, built in ((per_period, one.per_period), (cumulative, one.cumulative)):
+            for j, pmf in enumerate(built):
+                if j == len(total):
+                    total.append(np.zeros(pmf.grid.size))
+                total[j] += weight * pmf.probabilities
+        for total, rows in ((drivers, one.drivers), (cumulative_drivers, one.cumulative_drivers)):
+            for j, row in enumerate(rows):
+                if j == len(total):
+                    total.append(np.zeros(len(row)))
+                total[j] += weight * np.array(row)
+        blended = one
+    assert blended is not None  # `inflation_scenarios` gives at least one scenario
+    grid = (blended.per_period or blended.cumulative)[0].grid
+
+    def pmfs(totals: list[NDArray[np.float64]]) -> tuple[Pmf, ...]:
+        # the weights add up to 1 to rounding, so a total can pass 1 by a hair
+        return tuple(Pmf(grid, np.clip(t / max(1.0, float(t.sum())), 0.0, 1.0)) for t in totals)
+
+    return PortfolioSpend(
+        per_period=pmfs(per_period),
+        cumulative=pmfs(cumulative),
+        drivers=tuple(tuple(float(x) for x in row) for row in drivers),
+        cumulative_drivers=tuple(tuple(float(x) for x in row) for row in cumulative_drivers),
+    )
+
+
+def _inflate(
+    events: Sequence[CapexEvent],
+    spends: Sequence[AssetSpend],
+    counts: Sequence[ReplacementCounts],
+    scenario: Scenario,
+    time_grid: Grid,
+    ends: Sequence[int],
+    settings: ForecastSettings,
+) -> ScenarioSpend:
+    """Step 4, scaling: each event's spend in one scenario, with weight 1 (the caller applies the
+    scenario's weight). Pricing a replacement at its own date (issue #80) would change this
+    function and `_inflated_bound`, and what `forecast()` passes them."""
+    return ScenarioSpend(
+        1.0,
+        tuple(
+            inflate_spend(
+                spend,
+                event_counts,
+                inflation_factors(
+                    scenario.rate(event.category), time_grid, event.cost_as_of, settings.start
+                ),
+                ends,
+                settings.tail_tolerance,
+            )
+            for event, spend, event_counts in zip(events, spends, counts, strict=True)
+        ),
+    )
 
 
 def _period_ends(
@@ -243,7 +291,10 @@ def _periods(start: date, whole: int, period: Period) -> tuple[_Period, ...]:
     found: list[_Period] = []
     try:
         while (first := _add_months(start, len(found) * months)) < start + timedelta(days=whole):
-            following = _add_months(start, (len(found) + 1) * months)
+            try:
+                following = _add_months(start, (len(found) + 1) * months)
+            except ValueError:  # past the last date: the horizon ends before it
+                following = start + timedelta(days=whole)
             offset = (following - start).days
             if offset >= whole:
                 found.append(_Period(first, start + timedelta(days=whole - 1), float(whole)))
@@ -273,7 +324,7 @@ def _distribution(
     grid = pmf.grid
     probabilities = pmf.probabilities
     # the ends of the table are the smallest and largest spend that is more than FFT noise
-    support = np.flatnonzero(probabilities > tolerance * 1e-3)
+    support = np.flatnonzero(probabilities > max(tolerance * 1e-3, 1e-12))
     if support.size == 0:
         support = np.flatnonzero(probabilities)
     cumulative = np.cumsum(probabilities) / pmf.total  # the cost tail left off the grid is cut

@@ -7,6 +7,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 
+import numpy as np
 import pytest
 
 from capex_engine.distributions.dirac.kernel import DiracKernel
@@ -431,3 +432,67 @@ def test_a_cost_in_another_currency_is_refused() -> None:
     bad = dataclasses.replace(event(), cost=Dirac(yen))
     with pytest.raises(ValueError, match="JPY"):
         forecast(portfolio(bad), settings(), kernels())
+
+
+def test_a_last_period_with_no_grid_point_of_its_own_adds_nothing() -> None:
+    # 5 years is 1,827 days rounded up, 1,826 by the calendar: a one-day last year that ends on
+    # the weekly grid's last point, which the year before has already taken
+    lifetime = Weibull(2.0, Duration.from_years(2))
+    result = forecast(
+        portfolio(event(lifetime=lifetime)),
+        settings(horizon=Duration.from_years(5), time_step=Step.WEEK),
+        kernels(),
+    )
+    last, before = result.per_period[-1], result.per_period[-2]
+    assert float(last.expected.amount) == 0.0
+    assert all(d.amount == 0 for d in last.drivers.values())
+    assert last.table[-1][1].amount == 0
+    assert result.cumulative[-1] == dataclasses.replace(
+        result.cumulative[-2], end=result.cumulative[-1].end
+    )
+    assert before.expected.amount > 0
+    assert float(sum(d.expected.amount for d in result.per_period)) == pytest.approx(
+        float(result.cumulative[-1].expected.amount)
+    )
+
+
+def test_a_tiny_tail_tolerance_does_not_put_noise_in_the_table_ends() -> None:
+    result = forecast(portfolio(event(quantity=50)), settings(tail_tolerance=1e-13), kernels())
+    spent = usd(50_000)
+    assert result.per_period[4].quantile(0.0) == result.per_period[4].quantile(1.0) == spent
+
+
+def test_money_is_in_the_currencys_own_units() -> None:
+    yen = Currency("JPY")
+    jpy_event = dataclasses.replace(event(), cost=Dirac(Money(Decimal(120_000), yen)))
+    result = forecast(portfolio(jpy_event), settings(currency=yen), kernels())
+    assert float(result.per_period[4].expected.amount) == pytest.approx(120_000)
+    assert result.per_period[4].expected.currency == yen
+
+
+def test_scenarios_are_blended_by_weight() -> None:
+    # an uncertain rate: the expected spend is the average over the scenarios, exact in the mean
+    class Uniform:
+        family = "uniform-rate"
+
+        def cdf(self, x: Rate) -> float:
+            return float(min(Decimal(1), max(Decimal(0), (x - Decimal("0.01")) / Decimal("0.04"))))
+
+        def params(self) -> dict[str, Any]:
+            return {}
+
+    class UniformKernel:
+        def discretise(self, dist: Any, grid: Any) -> Any:
+            from capex_engine.domain.numerics import Pmf
+
+            cdf = np.clip((grid.points() - 0.01) / 0.04, 0.0, 1.0)
+            return Pmf(grid, np.diff(cdf, prepend=0.0))
+
+    registry = kernels()
+    registry.register("uniform-rate", UniformKernel())
+    uncertain = Portfolio((event(),), InflationModel(economy=Uniform(), categories={}))
+    result = forecast(uncertain, settings(inflation_points=4), registry)
+    mean = sum(1.03 ** (1825 / 365.25) for _ in range(1)) * 1000  # 3% is the mean rate
+    # the mean of (1 + r) ** t over the rate is a little above the factor at the mean rate
+    assert float(result.per_period[4].expected.amount) == pytest.approx(mean, rel=0.01)
+    assert float(result.per_period[4].expected.amount) >= mean
