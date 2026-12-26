@@ -53,11 +53,12 @@ _STEP_DAYS: dict[Step, float] = {Step.DAY: 1.0, Step.WEEK: 7.0, Step.MONTH: 365.
 _NOISE = 1e-10
 """The probability cut from each end of a spend when the ends of its quantile table are chosen,
 for a small portfolio. FFT rounding leaves noise in the far ends of a spend that grows with the
-number of replacements convolved, units included (2.4e-10 for 3,000 units of one replacement,
-4.8e-9 for 50,000), so the cut is `max(_NOISE, _NOISE_PER_REPLACEMENT * replacements)`, with
-`replacements` the most replacements counted, times the quantity, summed over the events."""
+number of replacements convolved, units included: measured up to about 1.3e-13 for each
+replacement (3,000 units replaced three times each, beside a dearer event, leave 1.2e-9). The cut
+is `max(_NOISE, _NOISE_PER_REPLACEMENT * replacements)`, with `replacements` the most
+replacements counted, times the quantity, summed over the events."""
 
-_NOISE_PER_REPLACEMENT = 5e-14
+_NOISE_PER_REPLACEMENT = 2e-13
 
 _MONTHS: dict[Period, int] = {Period.MONTH: 1, Period.QUARTER: 3, Period.YEAR: 12}
 

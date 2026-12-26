@@ -641,3 +641,21 @@ def test_the_table_end_cut_grows_with_the_replacements(monkeypatch: pytest.Monke
     cut = forecast(p, settings(), kernels()).cumulative[-1]
     assert cut.quantile(1.0) < plain.quantile(1.0)
     assert cut.quantile(0.5) == plain.quantile(0.5)
+
+
+def test_the_table_end_cut_is_two_e_minus_13_a_replacement(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[float] = []
+    real = pipeline._distribution
+
+    def spy(*args: Any) -> Any:
+        seen.append(args[-1])
+        return real(*args)
+
+    monkeypatch.setattr(pipeline, "_distribution", spy)
+    # 3,000 units, a replacement on days 300, 600 and 900: 9,000 replacements in all
+    forecast(
+        portfolio(event(lifetime=Dirac(days(300)), cost=1, quantity=3000)),
+        settings(horizon=days(1000), money_step=Money(Decimal(1), USD)),
+        kernels(),
+    )
+    assert seen and seen == pytest.approx([9000 * 2e-13] * len(seen))
