@@ -7,6 +7,11 @@ repository root, one case per process, so the peak memory it prints belongs to t
         --money-step 600
     uv run python -m tests.domain.numerics.pipeline_benchmark portfolio --assets 100 \\
         --money-step 3000 --uncertain-inflation --inflation-points 4
+    uv run python -m tests.domain.numerics.pipeline_benchmark portfolio --assets 100 \\
+        --money-step 3000
+    uv run python -m tests.domain.numerics.pipeline_benchmark portfolio --assets 100 \\
+        --money-step 10000 --uncertain-inflation
+    uv run python -m tests.domain.numerics.pipeline_benchmark portfolio --assets 10
     uv run python -m tests.domain.numerics.pipeline_benchmark convolution --points 18
 
 `portfolio` times each step and prints the money grid and the peak memory. `convolution` times
@@ -15,7 +20,7 @@ were taken on, are in docs/architecture.md ("Measured").
 
 The portfolio is made of the asset number, so a run is the same every time: Weibull lifetimes
 (shape 1.5 to 4, scale 8 to 24 years), current ages of 0 to 9 years, certain replacement costs of
-$5,000 to $20,000, one replacement per event, and annual reporting periods. The "uncertain
+$5,000 to $20,000, one unit per event, and annual reporting periods. The "uncertain
 inflation" economy is a rate spread evenly over 0% to 6% a year; otherwise it is a certain 3%.
 """
 
