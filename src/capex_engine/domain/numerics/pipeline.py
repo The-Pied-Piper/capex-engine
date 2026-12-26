@@ -52,11 +52,12 @@ _STEP_DAYS: dict[Step, float] = {Step.DAY: 1.0, Step.WEEK: 7.0, Step.MONTH: 365.
 
 _NOISE = 1e-10
 """The probability cut from each end of a spend when the ends of its quantile table are chosen,
-for a portfolio of one unit. FFT rounding leaves noise in the far ends of a spend that grows
-with the number of units convolved (about 1e-13 for one unit, 2.4e-10 for 3,000 and 4.8e-9 for
-50,000), so the cut is `max(_NOISE, _NOISE_PER_UNIT * units)`."""
+for a small portfolio. FFT rounding leaves noise in the far ends of a spend that grows with the
+number of replacements convolved, units included (2.4e-10 for 3,000 units of one replacement,
+4.8e-9 for 50,000), so the cut is `max(_NOISE, _NOISE_PER_REPLACEMENT * replacements)`, with
+`replacements` the most replacements counted, times the quantity, summed over the events."""
 
-_NOISE_PER_UNIT = 2e-13
+_NOISE_PER_REPLACEMENT = 5e-14
 
 _MONTHS: dict[Period, int] = {Period.MONTH: 1, Period.QUARTER: 3, Period.YEAR: 12}
 
@@ -142,7 +143,8 @@ def forecast(
     portfolio_spend = _blend_scenarios(events, spends, counts, scenarios, time_grid, ends, settings)
 
     currency = settings.currency
-    noise = max(_NOISE, _NOISE_PER_UNIT * sum(e.quantity for e in events))
+    replacements = sum(b.replacements for b in bounds)  # counted for every unit
+    noise = max(_NOISE, _NOISE_PER_REPLACEMENT * replacements)
     per_period: tuple[PeriodDistribution, ...] = ()
     cumulative: tuple[PeriodDistribution, ...] = ()
     if View.PER_PERIOD in settings.views:

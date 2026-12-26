@@ -630,3 +630,14 @@ def test_table_ends_ignore_the_noise_of_many_units() -> None:
     assert noisy.quantile(1.0) != noisy.quantile(0.0)  # the default cut keeps this noise
     cut = pipeline._distribution(START, period, pmf, [], [], USD, 1e-9)
     assert cut.quantile(0.0) == cut.quantile(1.0) == Money(Decimal("10"), USD)
+
+
+def test_the_table_end_cut_grows_with_the_replacements(monkeypatch: pytest.MonkeyPatch) -> None:
+    p = portfolio(event(lifetime=Weibull(3.0, Duration.from_years(7)), quantity=4))
+    plain = forecast(p, settings(), kernels()).cumulative[-1]
+    monkeypatch.setattr(
+        pipeline, "_NOISE_PER_REPLACEMENT", 1e-3
+    )  # the cut is now 1e-3 a replacement
+    cut = forecast(p, settings(), kernels()).cumulative[-1]
+    assert cut.quantile(1.0) < plain.quantile(1.0)
+    assert cut.quantile(0.5) == plain.quantile(0.5)
