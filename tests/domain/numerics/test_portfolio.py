@@ -1,0 +1,149 @@
+"""Portfolio convolution and blending: steps 5 and 6."""
+
+import math
+
+import numpy as np
+import pytest
+
+from capex_engine.domain.numerics import (
+    AssetSpend,
+    Grid,
+    Pmf,
+    ScenarioSpend,
+    Unit,
+    combine_spend,
+)
+
+GRID = Grid(Unit.MONEY, 1.0, 200)
+POINTS = GRID.points()
+
+
+def pmf(values: dict[int, float], grid: Grid = GRID) -> Pmf:
+    probabilities = np.zeros(grid.size)
+    for index, probability in values.items():
+        probabilities[index] = probability
+    return Pmf(grid, probabilities)
+
+
+def same(spend: Pmf, periods: int = 2) -> AssetSpend:
+    return AssetSpend(per_period=(spend,) * periods, cumulative=(spend,) * periods)
+
+
+def one(*spends: AssetSpend, weight: float = 1.0) -> ScenarioSpend:
+    return ScenarioSpend(weight, spends)
+
+
+def mean(p: Pmf) -> float:
+    return float(np.dot(p.probabilities, POINTS))
+
+
+def test_identical_assets_follow_the_binomial_sum() -> None:
+    p, cost, n = 0.3, 7, 12
+    result = combine_spend([one(same(pmf({0: 1 - p, cost: p})))], [n])
+    expected = np.zeros(GRID.size)
+    for k in range(n + 1):
+        expected[k * cost] = math.comb(n, k) * p**k * (1 - p) ** (n - k)
+    for distribution in (*result.per_period, *result.cumulative):
+        assert np.allclose(distribution.probabilities, expected, atol=1e-12)
+
+
+def test_separate_events_equal_the_quantity_of_one() -> None:
+    spend = same(pmf({0: 0.6, 5: 0.4}))
+    apart = combine_spend([one(spend, spend, spend)], [1, 1, 1])
+    together = combine_spend([one(spend)], [3])
+    assert np.allclose(
+        apart.cumulative[1].probabilities, together.cumulative[1].probabilities, atol=1e-12
+    )
+
+
+def test_poisson_units_add_their_rates() -> None:
+    rate, n = 0.8, 5
+    poisson = pmf({k: math.exp(-rate) * rate**k / math.factorial(k) for k in range(60)})
+    result = combine_spend([one(same(poisson))], [n])
+    expected = pmf(
+        {k: math.exp(-n * rate) * (n * rate) ** k / math.factorial(k) for k in range(60)}
+    )
+    assert np.allclose(result.per_period[0].probabilities, expected.probabilities, atol=1e-10)
+
+
+def test_drivers_add_up_to_the_expected_spend() -> None:
+    a = AssetSpend(
+        per_period=(pmf({0: 0.5, 10: 0.5}), pmf({3: 1.0})), cumulative=(pmf({0: 1.0}),) * 2
+    )
+    b = AssetSpend(
+        per_period=(pmf({2: 0.25, 4: 0.75}), pmf({0: 0.9, 20: 0.1})),
+        cumulative=(pmf({0: 1.0}),) * 2,
+    )
+    other_a = AssetSpend(per_period=(pmf({1: 1.0}), pmf({0: 1.0})), cumulative=(pmf({0: 1.0}),) * 2)
+    scenarios = [one(a, b, weight=0.25), one(other_a, b, weight=0.75)]
+    result = combine_spend(scenarios, [3, 2])
+    for j, period in enumerate(result.per_period):
+        assert sum(result.drivers[j]) == pytest.approx(mean(period), rel=1e-12)
+    assert result.drivers[0][0] == pytest.approx(3 * (0.25 * 5.0 + 0.75 * 1.0))
+
+
+def test_asset_order_does_not_change_the_result() -> None:
+    a = same(pmf({0: 0.4, 3: 0.35, 9: 0.25}))
+    b = same(pmf({1: 0.5, 6: 0.5}))
+    c = same(pmf({0: 0.9, 40: 0.1}))
+    forward = combine_spend([one(a, b, c)], [2, 1, 4])
+    backward = combine_spend([one(c, b, a)], [4, 1, 2])
+    for x, y in zip(forward.cumulative, backward.cumulative, strict=True):
+        assert np.allclose(x.probabilities, y.probabilities, atol=1e-13)
+    assert forward.drivers[0] == pytest.approx(backward.drivers[0][::-1])
+
+
+def test_one_event_matches_that_event_alone() -> None:
+    spend = same(pmf({0: 0.2, 4: 0.5, 11: 0.2}))  # 0.1 of it is the missing tail
+    result = combine_spend([one(spend)], [1])
+    assert np.allclose(result.per_period[0].probabilities, spend.per_period[0].probabilities)
+    assert np.allclose(result.cumulative[1].probabilities, spend.cumulative[1].probabilities)
+    assert result.drivers[0][0] == pytest.approx(mean(spend.per_period[0]))
+    assert len(result.drivers[0]) == 1
+
+
+def test_scenarios_are_blended_by_weight() -> None:
+    low = same(pmf({2: 1.0}))
+    high = same(pmf({8: 1.0}))
+    result = combine_spend([one(low, weight=0.3), one(high, weight=0.7)], [2])
+    expected = pmf({4: 0.3, 16: 0.7})
+    assert np.allclose(result.cumulative[0].probabilities, expected.probabilities, atol=1e-12)
+
+
+def test_spend_past_the_grid_is_dropped_not_wrapped() -> None:
+    small = Grid(Unit.MONEY, 1.0, 10)
+    spend = same(pmf({6: 1.0}, small))
+    result = combine_spend([one(spend)], [2])  # 12 is off the grid
+    assert result.per_period[0].total == pytest.approx(0.0, abs=1e-12)
+
+
+@pytest.mark.parametrize(
+    ("weights", "quantities"),
+    [
+        ((0.5, 0.4), (1,)),  # weights short of 1
+        ((1.5, -0.5), (1,)),  # a negative weight
+        ((1.0,), (0,)),  # quantity below 1
+        ((1.0,), ()),  # no events
+    ],
+)
+def test_bad_input_is_refused(weights: tuple[float, ...], quantities: tuple[int, ...]) -> None:
+    spend = same(pmf({1: 1.0}))
+    scenarios = [ScenarioSpend(w, (spend,) * max(len(quantities), 1)) for w in weights]
+    with pytest.raises(ValueError):
+        combine_spend(scenarios, quantities)
+
+
+def test_no_scenario_is_refused() -> None:
+    with pytest.raises(ValueError, match="scenario"):
+        combine_spend([], [1])
+
+
+def test_spends_that_do_not_fit_together_are_refused() -> None:
+    spend = same(pmf({1: 1.0}))
+    other_grid = same(pmf({1: 1.0}, Grid(Unit.MONEY, 2.0, 200)))
+    with pytest.raises(ValueError, match="same money grid"):
+        combine_spend([one(spend, other_grid)], [1, 1])
+    with pytest.raises(ValueError, match="periods"):
+        combine_spend([one(spend, same(pmf({1: 1.0}), periods=3))], [1, 1])
+    with pytest.raises(ValueError, match="events"):
+        combine_spend([one(spend, weight=0.5), one(spend, spend, weight=0.5)], [1])
