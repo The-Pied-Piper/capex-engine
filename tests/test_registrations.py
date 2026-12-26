@@ -1,0 +1,24 @@
+from decimal import Decimal
+
+from capex_engine import registrations
+from capex_engine.domain.model import Duration, Rate, Renewal
+
+
+def test_families_and_kernels_list_the_same_plugins() -> None:
+    assert sorted(registrations.families()) == ["dirac", "lognormal", "weibull"]
+    for name in registrations.families():
+        registrations.kernels().get(name)
+
+
+def test_each_call_builds_a_new_registry() -> None:
+    assert registrations.families() is not registrations.families()
+    assert registrations.kernels() is not registrations.kernels()
+
+
+def test_defaults() -> None:
+    d = registrations.defaults()
+    assert d.economy_inflation.params() == {"value": Rate(Decimal("0.02"))}
+    assert d.category_offset.params() == {"value": Rate(Decimal(0))}
+    assert d.current_age.params() == {"value": Duration(Decimal(0))}
+    assert d.quantity == 1
+    assert d.renewal is Renewal.LIKE_NEW
