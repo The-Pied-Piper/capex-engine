@@ -4,6 +4,7 @@ with each event's expected share (the drivers).
 
 from __future__ import annotations
 
+import heapq
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -14,6 +15,7 @@ from numpy.typing import NDArray
 from capex_engine.domain.numerics.dollars import AssetSpend
 from capex_engine.domain.numerics.grid import Grid, Unit
 from capex_engine.domain.numerics.pmf import Pmf
+from capex_engine.domain.numerics.window import SpendWindow, fft_length
 
 WEIGHT_TOLERANCE = 1e-9
 """How far the scenario weights may be from adding up to 1."""
@@ -57,15 +59,16 @@ def combine_spend(scenarios: Sequence[ScenarioSpend], quantities: Sequence[int])
     """Convolve the events' spend in each scenario, then blend the scenarios by weight.
 
     Within a scenario the events are independent, so the spend of the portfolio is the
-    convolution of theirs, and an event's `quantity` identical units are its one-unit spend
-    convolved that many times (by repeated squaring). Each convolution is an FFT and is cut back
-    to the money grid at once, so a sum never wraps round onto small spends however many units
-    there are; what passes the end of the grid is dropped (the grid is built so that only the
-    cost tail within `tail_tolerance` per replacement can). Event order cannot matter.
+    convolution of theirs (`convolve_windows`), and an event's `quantity` identical units are
+    its one-unit spend convolved that many times. What passes the end of the money grid is
+    dropped (the grid is built so that only the cost tail within `tail_tolerance` per
+    replacement can). Event order cannot matter.
 
     `drivers` are each event's expected spend per period. `ValueError` is raised for no
     scenario or no event, weights that are negative or do not add up to 1, a `quantity` below 1,
-    or spends that do not match in event count, period count and money grid.
+    or spends that do not match in event count, period count and money grid. This takes every
+    scenario's spends at once; `forecast()` combines one period and scenario at a time, as
+    windows, to keep the memory small.
     """
     if not scenarios:
         raise ValueError("at least one scenario is needed")
@@ -81,55 +84,20 @@ def combine_spend(scenarios: Sequence[ScenarioSpend], quantities: Sequence[int])
         raise ValueError(f"scenario weights add up to {float(weights.sum())}, not 1")
     grid, periods, has_per_period, has_cumulative = _common_grid(scenarios, events)
     size = grid.size
-    fft_size = 1 << (2 * size - 2).bit_length() if size > 1 else 1
     points = grid.points()
 
-    def convolve(left: NDArray[np.float64], right: NDArray[np.float64]) -> NDArray[np.float64]:
-        """The sum of two independent spends, cut back to the grid. Two spends fit in an FFT
-        of `2 * size - 1` points without wrapping, and the part past the grid is dropped here,
-        before the next convolution, so a long chain of units cannot wrap either."""
-        joined = np.fft.irfft(np.fft.rfft(left, fft_size) * np.fft.rfft(right, fft_size), fft_size)
-        cut = np.maximum(joined[:size], 0.0)
-        # FFT rounding adds a hair to the total, and a long chain of units adds up to more than
-        # `Pmf` allows; the total cannot exceed what the two spends had (nor 1), so scale it down
-        limit = min(1.0, float(left.sum()) * float(right.sum()))
-        total = float(cut.sum())
-        return cut * (limit / total) if total > limit else cut
-
-    def units(one_unit: NDArray[np.float64], quantity: int) -> NDArray[np.float64]:
-        """`quantity` units: the one-unit spend convolved that many times, by squaring."""
-        result: NDArray[np.float64] | None = None
-        square = one_unit
-        while True:
-            if quantity & 1:
-                result = square if result is None else convolve(result, square)
-            quantity >>= 1
-            if not quantity:
-                break
-            square = convolve(square, square)
-        assert result is not None
-        return result
-
-    def blend(views: list[list[Pmf]]) -> tuple[Pmf, ...]:
-        """`views[j][s * events + i]`: scenario `s`, event `i`, period `j`."""
+    def blend(pick: str) -> tuple[Pmf, ...]:
         results = []
-        for pmfs in views:
+        for j in range(periods):
             total = np.zeros(size)
-            for s, weight in enumerate(weights):
-                product: NDArray[np.float64] | None = None
-                for i, quantity in enumerate(quantities):
-                    spend = units(pmfs[s * events + i].probabilities, quantity)
-                    product = spend if product is None else convolve(product, spend)
-                assert product is not None
-                total += weight * product
+            for weight, scenario in zip(weights, scenarios, strict=True):
+                windows = [SpendWindow.of(getattr(spend, pick)[j]) for spend in scenario.spends]
+                joined = convolve_windows(windows, quantities, size)
+                total[joined.start : joined.start + joined.probabilities.size] += (
+                    weight * joined.probabilities
+                )
             results.append(Pmf(grid, np.clip(total, 0.0, 1.0)))
         return tuple(results)
-
-    def view(pick: str) -> list[list[Pmf]]:
-        return [
-            [getattr(spend, pick)[j] for scenario in scenarios for spend in scenario.spends]
-            for j in range(periods)
-        ]
 
     def expected(pick: str) -> tuple[tuple[float, ...], ...]:
         return tuple(
@@ -145,11 +113,79 @@ def combine_spend(scenarios: Sequence[ScenarioSpend], quantities: Sequence[int])
         )
 
     return PortfolioSpend(
-        per_period=blend(view("per_period")) if has_per_period else (),
-        cumulative=blend(view("cumulative")) if has_cumulative else (),
+        per_period=blend("per_period") if has_per_period else (),
+        cumulative=blend("cumulative") if has_cumulative else (),
         drivers=expected("per_period") if has_per_period else (),
         cumulative_drivers=expected("cumulative") if has_cumulative else (),
     )
+
+
+def convolve_windows(
+    windows: Sequence[SpendWindow], quantities: Sequence[int], size: int, trim: float = 0.0
+) -> SpendWindow:
+    """The spend of independent events with spends `windows` (`quantities[i]` identical units
+    of event `i`), as a window of a money grid of `size` points; what is past the grid is dropped.
+
+    An event's units are its spend convolved that many times, by repeated squaring, and the
+    events are then convolved two at a time, the two shortest first, each convolution an FFT just
+    long enough for the two windows (so it cannot wrap round), and each result is cut at the end
+    of the grid. The cost is that of the windows' lengths, not the grid's. `trim` cuts
+    that much probability from each end of every event's window before it is convolved, and
+    from each square and product of an event's units (0 cuts only what is exactly 0). What an
+    event's units lose is carried into every unit, so the probability lost is at most
+    `4 * trim * sum(quantities)`, in the tails (measured, `test_window.py`).
+    """
+    pieces = [
+        _units(window.trimmed(trim), quantity, size, trim)
+        for window, quantity in zip(windows, quantities, strict=True)
+    ]
+    heap = [(piece.probabilities.size, k, piece) for k, piece in enumerate(pieces)]
+    heapq.heapify(heap)
+    counter = len(heap)
+    while len(heap) > 1:
+        _, _, left = heapq.heappop(heap)
+        _, _, right = heapq.heappop(heap)
+        joined = _convolve(left, right, size)
+        heapq.heappush(heap, (joined.probabilities.size, counter, joined))
+        counter += 1
+    _, _, result = heap[0]
+    room = size - result.start
+    return SpendWindow(result.start, result.probabilities[: max(room, 0)])
+
+
+def _units(window: SpendWindow, quantity: int, size: int, trim: float) -> SpendWindow:
+    """`quantity` units: the one-unit spend convolved that many times, by squaring."""
+    result: SpendWindow | None = None
+    square = window
+    while True:
+        if quantity & 1:
+            result = square if result is None else _convolve(result, square, size).trimmed(trim)
+        quantity >>= 1
+        if not quantity:
+            break
+        square = _convolve(square, square, size).trimmed(trim)
+    assert result is not None
+    return result
+
+
+def _convolve(left: SpendWindow, right: SpendWindow, size: int) -> SpendWindow:
+    """The sum of two independent spends: a window `len(left) + len(right) - 1` long, cut at the
+    end of the money grid of `size` points (so a long chain of units cannot grow without end)."""
+    a, b = left.probabilities, right.probabilities
+    if a.size == 0 or b.size == 0:
+        return SpendWindow(left.start + right.start, a[:0])
+    start = left.start + right.start
+    length = min(a.size + b.size - 1, max(size - start, 0))
+    if length == 0:
+        return SpendWindow(start, a[:0])
+    fft_size = fft_length(a.size + b.size - 1)  # long enough that nothing wraps round
+    joined = np.fft.irfft(np.fft.rfft(a, fft_size) * np.fft.rfft(b, fft_size), fft_size)
+    cut = np.maximum(joined[:length], 0.0)
+    # FFT rounding adds a hair to the total, and a long chain of units adds up to more than
+    # `Pmf` allows; the total cannot exceed what the two spends had (nor 1), so scale it down
+    limit = min(1.0, float(a.sum()) * float(b.sum()))
+    total = float(cut.sum())
+    return SpendWindow(start, cut * (limit / total) if total > limit else cut)
 
 
 def _mean(pmf: Pmf, points: NDArray[np.float64]) -> float:

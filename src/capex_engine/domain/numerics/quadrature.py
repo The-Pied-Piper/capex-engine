@@ -31,6 +31,7 @@ from capex_engine.domain.numerics.grid import Grid, Unit
 from capex_engine.domain.numerics.kernel import Kernel, KernelRegistry
 from capex_engine.domain.numerics.pmf import Pmf
 from capex_engine.domain.numerics.renewal import ReplacementCounts
+from capex_engine.domain.numerics.window import SpendWindow
 
 FINE_POINTS = 2048
 """Points of the fine grid an uncertain rate is first put on, before it is cut to a few points."""
@@ -305,12 +306,33 @@ def inflate_spend(
     (the mean is kept). `ValueError` is raised if more than `tail_tolerance` of the probability
     goes past the end of the money grid, which `SpendBound.inflated` is there to prevent.
     """
-    size = counts.grid.size
-    if factors.shape != (size,):
-        raise ValueError(f"expected {size} factors, got shape {factors.shape}")
     # a view that was not built is empty, and stays empty
     if any(len(built) not in (0, len(ends)) for built in (spend.per_period, spend.cumulative)):
         raise ValueError("ends must be the period ends the spend was built with")
+    per_period, cumulative = period_factors(counts, factors, ends)
+    return AssetSpend(
+        per_period=tuple(
+            _scale(pmf, factor, tail_tolerance)
+            for pmf, factor in zip(spend.per_period, per_period, strict=False)
+        ),
+        cumulative=tuple(
+            _scale(pmf, factor, tail_tolerance)
+            for pmf, factor in zip(spend.cumulative, cumulative, strict=False)
+        ),
+    )
+
+
+def period_factors(
+    counts: ReplacementCounts, factors: NDArray[np.float64], ends: Sequence[int]
+) -> tuple[tuple[float, ...], tuple[float, ...]]:
+    """The one factor that scales each period's spend and each cumulative spend of an asset:
+    `(per_period, cumulative)`, one of each per period end. See `inflate_spend` for what the
+    factor is. They depend on the counts and the scenario only, not on the money grid, so they
+    can be found once and used for each period as its spend is built (`scale_window`).
+    """
+    size = counts.grid.size
+    if factors.shape != (size,):
+        raise ValueError(f"expected {size} factors, got shape {factors.shape}")
     density = np.maximum(np.diff(counts.at_least.sum(axis=0), prepend=0.0), 0.0)
 
     def average(first: int, last: int) -> float:
@@ -321,15 +343,9 @@ def inflate_spend(
         return float(np.dot(density[first : last + 1], factors[first : last + 1]) / weight)
 
     starts = (0, *(end + 1 for end in ends[:-1]))
-    return AssetSpend(
-        per_period=tuple(
-            _scale(pmf, average(first, last), tail_tolerance)
-            for pmf, first, last in zip(spend.per_period, starts, ends, strict=False)
-        ),
-        cumulative=tuple(
-            _scale(pmf, average(0, last), tail_tolerance)
-            for pmf, last in zip(spend.cumulative, ends, strict=False)
-        ),
+    return (
+        tuple(average(first, last) for first, last in zip(starts, ends, strict=True)),
+        tuple(average(0, last) for last in ends),
     )
 
 
@@ -338,23 +354,42 @@ def _scale(pmf: Pmf, factor: float, tail_tolerance: float) -> Pmf:
     grid = pmf.grid
     if grid.unit is not Unit.MONEY or grid.start != 0.0:
         raise ValueError("the spend goes on a MONEY grid that starts at 0")
-    size = grid.size
-    positions = np.arange(size) * factor  # where each point goes, in grid steps
+    scaled = scale_window(SpendWindow(0, pmf.probabilities), factor, grid.size, tail_tolerance)
+    return scaled.to_pmf(grid)
+
+
+def scale_window(
+    window: SpendWindow, factor: float, size: int, tail_tolerance: float
+) -> SpendWindow:
+    """`window` with every amount multiplied by `factor`, on a money grid of `size` points.
+
+    Each point's probability is spread over the two grid points around its new amount (so the
+    mean is kept). `ValueError` is raised if more than `tail_tolerance` of it goes past the grid.
+    """
+    length = window.probabilities.size
+    # where each point goes, in grid steps
+    positions = (window.start + np.arange(length, dtype=np.float64)) * factor
     # A point that lands on a grid point up to rounding (a factor of 1 that came out as
     # 0.9999999999999999) stays on it instead of leaking a hair of probability to its neighbour.
     nearest = np.rint(positions)
     positions = np.where(np.abs(positions - nearest) < 1e-9, nearest, positions)
     below = np.minimum(np.floor(positions), size).astype(np.intp)  # `size` is past the last point
     share = np.where(below < size, positions - below, 0.0)  # the part that goes to the point above
-    probabilities = pmf.probabilities
-    scaled = np.bincount(below, weights=probabilities * (1 - share), minlength=size + 1)
-    scaled += np.bincount(
-        np.minimum(below + 1, size), weights=probabilities * share, minlength=size + 1
+    above = np.minimum(below + 1, size)
+    probabilities = window.probabilities
+    if length == 0:
+        return window
+    base = int(below[0])  # `positions` rise with the point, so this is where the result starts
+    top = int(above[-1])
+    scaled = np.bincount(
+        below - base, weights=probabilities * (1 - share), minlength=top - base + 1
     )
-    lost = float(scaled[size])
+    scaled += np.bincount(above - base, weights=probabilities * share, minlength=top - base + 1)
+    lost = float(scaled[size - base]) if top >= size else 0.0
     if lost > tail_tolerance + 1e-12:
         raise ValueError(
             f"{lost:.3g} of the spend moves past the money grid when inflated by {factor:.4g}; "
             "build the grid with SpendBound.inflated"
         )
-    return Pmf(grid, np.clip(scaled[:size], 0.0, 1.0))
+    kept = scaled[: max(0, min(size, top + 1) - base)]
+    return SpendWindow(base, np.clip(kept, 0.0, 1.0))
