@@ -4,6 +4,7 @@ from capex_engine.domain.numerics.discretiser import Lifetimes, discretise_lifet
 from capex_engine.domain.numerics.grid import Grid, Unit
 from capex_engine.domain.numerics.kernel import Kernel, KernelRegistry
 from capex_engine.domain.numerics.pmf import Pmf
+from capex_engine.domain.numerics.renewal import ReplacementCounts, replacement_counts
 
 __all__ = [
     "Grid",
@@ -11,6 +12,8 @@ __all__ = [
     "KernelRegistry",
     "Lifetimes",
     "Pmf",
+    "ReplacementCounts",
     "Unit",
     "discretise_lifetimes",
+    "replacement_counts",
 ]
