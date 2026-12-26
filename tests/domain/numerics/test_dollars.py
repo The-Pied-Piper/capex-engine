@@ -234,17 +234,16 @@ def test_cost_tail_stays_in_the_missing_mass() -> None:
 
 
 def test_cost_past_the_end_of_the_money_grid_raises() -> None:
-    life = spike(time_grid(101), 10)  # ten replacements
+    life = spike(time_grid(101), 10)  # ten replacements, so a cost must sit at point 4 or below
     lifetimes, counts = counts_of(life, life)
-    for cost_at, share in ((10, 1.0), (20, 1.0), (5, 0.99)):
+    # no cost on the grid at all, or only part of it, or part of it at a point that is too far
+    for on_grid in ({}, {10: 1.0}, {20: 1.0}, {5: 0.99}, {4: 0.99}, {4: 0.99, 5: 0.01}):
         probabilities = np.zeros(50)
-        probabilities[cost_at] = (
-            share  # a cost at 20 or 10 needs 200 or 100 points; the rest is off grid
-        )
+        for point, share in on_grid.items():
+            probabilities[point] = share
+        cost = Pmf(Grid(Unit.MONEY, 1.0, 50), probabilities)
         with pytest.raises(ValueError, match="too short"):
-            asset_spend(
-                lifetimes, counts, Pmf(Grid(Unit.MONEY, 1.0, 50), probabilities), [100], TOL
-            )
+            asset_spend(lifetimes, counts, cost, [100], TOL)
 
 
 def test_a_replacement_at_time_zero_belongs_to_the_first_period() -> None:
@@ -417,3 +416,10 @@ def test_no_periods_gives_no_spend() -> None:
     lifetimes, counts = counts_of(life, life)
     spend = asset_spend(lifetimes, counts, spike(Grid(Unit.MONEY, 1.0, 5), 1), [], TOL)
     assert spend.per_period == () and spend.cumulative == ()
+
+
+def test_a_given_step_in_yen_is_in_whole_yen_and_the_automatic_step_is_at_least_one_unit() -> None:
+    jpy = Currency("JPY")
+    bounds = [SpendBound(mean_cost=50.0, max_cost=60.0, replacements=3)]
+    assert money_grid(bounds, Money(Decimal(5), jpy), jpy).step == 5.0
+    assert money_grid(bounds, None, jpy).step == 1.0  # 0.5% of 50 would be below one yen

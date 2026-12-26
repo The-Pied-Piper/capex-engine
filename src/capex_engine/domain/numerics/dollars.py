@@ -111,21 +111,11 @@ def _nice_floor(value: float) -> float:
 def money_grid(bounds: Sequence[SpendBound], money_step: Money | None, currency: Currency) -> Grid:
     """The money grid for a portfolio: it holds the largest total spend `bounds` allow.
 
-    With `money_step` given, that is the step, and `ValueError` is raised if the grid would
-    need more than `MAX_MONEY_POINTS` points, so the grid is never silently too short.
-
-    With `money_step` `None` the step is automatic: `RELATIVE_ERROR` of the smallest mean cost,
-    rounded down to 1, 2 or 5 times a power of ten (never below one smallest currency unit),
-    so round costs land exactly on the grid. Every cost is rounded up by less than one step, so
-    the portfolio's expected spend is overstated by less than `RELATIVE_ERROR` (0.5%). That
-    holds while the smallest mean cost is at least 200 smallest currency units (the step is
-    never below 1, so a mean of 100 units, $1, can be 1% out), and the number of grid points
-    the bounds need stays within `MAX_MONEY_POINTS`: roughly the total replacements times the
-    largest cost over the step, at most about `RELATIVE_ERROR * MAX_MONEY_POINTS` (21,000)
-    times the smallest mean cost, e.g. 100 assets of similar cost that each replace up to 200
-    times. Beyond that the step widens to the smallest that fits `MAX_MONEY_POINTS` points, and
-    the error bound grows in proportion while the replacements are few next to
-    `MAX_MONEY_POINTS`. With that many replacements or more, `ValueError` is raised.
+    A given `money_step` is used as it is, and `ValueError` is raised if it needs more than
+    `MAX_MONEY_POINTS` points. With `None` the step is `RELATIVE_ERROR` (0.5%) of the smallest
+    mean cost, rounded down to 1, 2 or 5 times a power of ten (at least one smallest unit), and
+    widens to fit `MAX_MONEY_POINTS`. Where the 0.5% bound holds, and what happens past it, is in
+    architecture.md, step 3.
     """
 
     def points(step: float) -> int:
@@ -178,23 +168,12 @@ def asset_spend(
 ) -> AssetSpend:
     """One asset's spend per reporting period and cumulatively, on `cost`'s money grid.
 
-    `lifetimes` and `counts` come from steps 1 and 2. `cost` is the cost of one replacement
-    on the money grid, which must start at 0. `ends` are the time-grid indices where each
-    period ends, strictly increasing, the last one on the grid: period `j` covers the points
-    after `ends[j - 1]` up to and including `ends[j]`, and the first period starts at point 0.
-
-    Each replacement costs an independent draw from `cost`, so the spend of `n` replacements
-    is `cost` convolved `n` times, and the spend of a period is those, weighted by the
-    probability of `n` replacements in it. The cumulative counts are `counts` itself. The
-    per-period counts are not: the replacements in a period depend on the ones before it, so
-    the first replacement after the previous period's end is found from the renewal density
-    (the expected replacements at each point, from `counts`) and the later lifetime, and the
-    rest follow it as a renewal of the later lifetime. Cumulative spend is therefore not the
-    convolution of the per-period spend, unless the replacements in different periods are
-    independent (a certain lifetime, or a geometric one).
-
-    `ValueError` is raised if `ends` is not as described, or if the money grid is too short to
-    hold the spend of the most replacements counted, so spend is never silently cut off.
+    `cost` is one replacement's cost, on a money grid that starts at 0. `ends` are the
+    time-grid indices where each period ends, strictly increasing; period `j` covers the points
+    after `ends[j - 1]` up to and including `ends[j]`, the first from point 0. `ValueError` is
+    raised for bad `ends`, or if more than `tail_tolerance` of the cost does not fit the grid
+    for the most replacements counted. How the per-period counts are found, and why cumulative
+    spend is not the convolution of per-period spend, is in architecture.md, step 3.
     """
     time_grid = counts.grid
     if cost.grid.unit is not Unit.MONEY or cost.grid.start != 0.0:
