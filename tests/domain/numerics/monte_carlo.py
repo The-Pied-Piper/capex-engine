@@ -25,9 +25,9 @@ NumPy's family samplers (`weibull`, `exponential`, ...) are not promised to give
 numbers across NumPy versions; the uniform stream of a seeded generator is, which keeps the test
 from being flaky across the Python versions (and so NumPy versions) of the CI matrix.
 
-The test-only families at the end (a Weibull cost, uniform lifetimes and uniform rates) are in
-the oracle's reach and the registry's: the plugins cover Weibull lifetimes and certain values
-only, and an uncertain cost or rate is half the model.
+The test-only families at the end (a Weibull cost, uniform lifetimes and uniform rates) stand in
+for what the plugins lack: they give Dirac and Weibull lifetimes, certain costs and rates, and a
+lognormal lifetime, which the oracle does not sample (it raises `ValueError`).
 """
 
 from __future__ import annotations
@@ -183,8 +183,8 @@ def _draw_above(dist: Dist, u: Floats, floor: Floats | float) -> Floats:
         return np.asarray(scale * (-np.log(u)) ** (1.0 / dist.shape))
     if isinstance(dist, UniformLifetime):
         low, high = float(dist.low.days), float(dist.high.days)
-        start = np.maximum(low, floor)
-        return np.asarray(start + u * (high - start))
+        start = np.maximum(low, floor)  # past the top: replaced at once, at the floor
+        return np.asarray(start + u * np.maximum(high - start, 0.0))
     if isinstance(dist, UniformRate):
         low, high = float(dist.low), float(dist.high)
         return np.asarray(low + u * (high - low))
@@ -353,7 +353,7 @@ def compare(result: ReserveForecast, simulation: Simulation, tolerance: Toleranc
                     f"(allowed {allowed:.2f})"
                 )
             for level in LEVELS:
-                width = tolerance.sigmas * math.sqrt(level * (1 - level) / n) + 5e-4
+                width = tolerance.sigmas * math.sqrt(level * (1 - level) / n)
                 low = float(np.quantile(draws, max(level - width, 0.0), method="inverted_cdf"))
                 high = float(np.quantile(draws, min(level + width, 1.0), method="inverted_cdf"))
                 got = float(distribution.quantile(level).amount)

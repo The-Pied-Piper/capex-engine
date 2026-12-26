@@ -23,10 +23,10 @@ out") widen the quantiles, never the expected spend, which stays exact:
 - `CUMULATIVE_GAP_80`: cumulative quantiles, issue #80. Pricing a cumulative window with one
   factor reads its upper quantiles low (7% at P95 and 9.5% at P99 for lifetimes of 8 to 14 years
   over 30 years at 3%, as the architecture says; this simulator measures 6.9% and 9.4%) and some
-  middle ones high, up to 12% off in one period of that case (a spend that jumps by a whole
-  replacement, priced at one factor). Each case that uses it states its own figure, the measured
-  gap with a margin. When #80 is fixed, set these to 0: `test_the_gap_of_80_is_still_there`
-  then passes unexpectedly and fails the run, which is the reminder.
+  middle ones either way: in that case P95 reads up to 12% low in a late period (year 28), and
+  no checked quantile reads more than about 5% high. Each case that uses it states its own
+  figure, the measured gap with a margin. When #80 is fixed, set these to 0:
+  `test_the_gap_of_80_is_still_there` then passes unexpectedly and fails the run, which is the reminder.
 
 Findings are not hidden: a disagreement beyond these tolerances in any other case is a failure.
 """
@@ -93,13 +93,14 @@ def event(
     age: Distribution[Duration] | None = None,
     quantity: int = 1,
     category: str | None = None,
+    cost_as_of: date = START,
 ) -> CapexEvent:
     return CapexEvent(
         id=id,
         name=id,
         lifetime=lifetime,
         cost=cost or Dirac(usd(1000)),
-        cost_as_of=START,
+        cost_as_of=cost_as_of,
         current_age=age or Dirac(days(0)),
         quantity=quantity,
         category=category,
@@ -165,6 +166,12 @@ NO_INFLATION: dict[str, tuple[Portfolio, int]] = {
         ),
         25,
     ),
+    "aged past the longest uniform lifetime: replaced at once": (
+        portfolio(
+            event("a", UniformLifetime(days(3 * 365), days(6 * 365)), age=Dirac(days(8 * 365)))
+        ),
+        20,
+    ),
     "four events of every kind": (
         portfolio(
             event("a", Weibull(3.0, years(8)), quantity=3),
@@ -185,22 +192,45 @@ def test_forecast_matches_the_simulation_without_inflation(name: str) -> None:
 
 # --- inflation: the mean is exact, the quantiles carry the known gaps ------------------------
 
-INFLATION: dict[str, tuple[Portfolio, int, float]] = {
-    # name: (portfolio, horizon in years, cumulative gap allowed on the quantiles)
+INFLATION: dict[str, tuple[Portfolio, int, float, float]] = {
+    # name: (portfolio, horizon in years, cumulative gap, per-period gap) allowed on the quantiles
     "certain 3%, Weibull lifetime": (
         portfolio(event("a", Weibull(4.0, years(8))), rate="0.03"),
         20,
         0.12,  # measured 0.10
+        PERIOD_GAP,
     ),
     "certain 2%, wide Weibull lifetime": (
         portfolio(event("a", Weibull(3.0, years(10))), rate="0.02"),
         20,
         0.09,  # measured 0.07
+        PERIOD_GAP,
     ),
     "mild uncertain rate (uniform 1% to 3%)": (
         portfolio(event("a", Weibull(3.0, years(8))), rate=UniformRate(Rate("0.01"), Rate("0.03"))),
         20,
         0.07,  # measured 0.05
+        PERIOD_GAP,
+    ),
+    "one uncertain rate shared by two events and three units": (
+        portfolio(
+            event("a", Dirac(years(9)), quantity=3),
+            event("b", Dirac(years(9)), cost=Dirac(usd(2000))),
+            rate=UniformRate(Rate("0.01"), Rate("0.05")),
+        ),
+        20,
+        0.02,  # certain lifetimes: the rate is the only spread. A rate drawn for each event or
+        # unit separately instead of once would be 39 disagreements
+        0.05,  # measured 0.033: the 16-point rule matches the rate's moments, not its quantiles
+    ),
+    "cost dated two years before the start": (
+        portfolio(
+            event("a", Weibull(3.0, years(8)), cost_as_of=date(2028, 1, 1)),
+            rate="0.04",
+        ),
+        20,
+        0.14,  # measured 0.12: a high rate (4%) and a long way from the cost's date
+        PERIOD_GAP,
     ),
     "category offset, units, Weibull cost": (
         portfolio(
@@ -211,19 +241,21 @@ INFLATION: dict[str, tuple[Portfolio, int, float]] = {
         ),
         20,
         0.07,  # measured 0.05
+        PERIOD_GAP,
     ),
     "the case of issue #80 (uniform 8 to 14 years, 30 years, 3%)": (
         portfolio(event("a", UniformLifetime(days(8 * 365), days(14 * 365))), rate="0.03"),
         30,
         0.15,  # measured 0.12
+        PERIOD_GAP,
     ),
 }
 
 
 @pytest.mark.parametrize("name", list(INFLATION))
 def test_forecast_matches_the_simulation_with_inflation(name: str) -> None:
-    p, horizon, gap = INFLATION[name]
-    assert problems(p, horizon, Tolerance(period_gap=PERIOD_GAP, cumulative_gap=gap)) == []
+    p, horizon, gap, period_gap = INFLATION[name]
+    assert problems(p, horizon, Tolerance(period_gap=period_gap, cumulative_gap=gap)) == []
 
 
 @pytest.mark.xfail(
@@ -232,7 +264,7 @@ def test_forecast_matches_the_simulation_with_inflation(name: str) -> None:
     "fixed: set the cumulative gaps above to 0 and remove this test.",
 )
 def test_the_gap_of_80_is_still_there() -> None:
-    p, horizon, _ = INFLATION["the case of issue #80 (uniform 8 to 14 years, 30 years, 3%)"]
+    p, horizon, _, _ = INFLATION["the case of issue #80 (uniform 8 to 14 years, 30 years, 3%)"]
     assert problems(p, horizon, Tolerance(period_gap=PERIOD_GAP)) == []
 
 
