@@ -31,27 +31,27 @@ One row per item. "Verdict" is what this note recommends to #38 and is explained
 
 | Item | Published lives (source: figure) | Kind | Verdict |
 | --- | --- | --- | --- |
-| Windows, vinyl or fiberglass | Swiss: P25 26, P50 35, P75 48. NACHI vinyl/fiberglass 20 to 40; NAHB vinyl 20; Fannie 30 (vinyl or aluminum); DCA 20 (family) and 30 (elderly) | Swiss measured quartiles; others opinion | **Keep, sourced** from the Swiss quartiles (form (c)); opinion figures as cross-check only |
-| Windows, aluminum and aluminum-clad | NACHI 15 to 20; NAHB 15 to 20 | Opinion range (not independent) | Keep, estimate |
+| Windows (Swiss figure does not name the frame material; opinion rows are vinyl or fiberglass) | Swiss: P25 26, P50 35, P75 48. NACHI vinyl/fiberglass 20 to 40, double-pane 8 to 20; Fannie 30 (vinyl or aluminum); DCA 20 (family) and 30 (elderly) | Swiss measured quartiles; others opinion | **Keep, sourced** from the Swiss quartiles (form (c)), with the caveat that they cover windows of any frame material; opinion figures as cross-check only |
+| Windows, aluminum and aluminum-clad | NACHI 15 to 20; NAHB 15 to 20 | Opinion range (not independent) | Life kept as estimate; no preset until a cost is sourced |
 | Windows, wood | NACHI 30+; NAHB 30+ ("some parts may have to be replaced") | Open-ended figure | Leave out (no upper figure) |
 | Siding, vinyl | NACHI 60; NAHB lifetime; Fannie 25; DCA 10 (family) and 15 (elderly) | Opinion, from 10 to "lifetime" | **Leave out** |
-| Siding, aluminum | NACHI 25 to 40+; Fannie 40 | Opinion | Keep, estimate (uncommon item; see below) |
+| Siding, aluminum | NACHI 25 to 40+; Fannie 40 | Opinion; NACHI's range is open-ended and is not used | Life kept as estimate (form (d), Fannie 40); no preset until a cost is sourced |
 | Siding, fiber cement | NACHI 100+; NAHB lifetime; Fannie 45 | Opinion | Leave out (beyond any horizon, or 45 on one source) |
 | Carpet | NACHI 8 to 10; NAHB 8 to 10; Fannie 7 (multifamily), 10 (seniors), "3+" (students); DCA 7 and 10; Angi "five to 15" and "10 to 20" | Opinion range (NACHI and NAHB the same) | Keep, estimate |
-| Vinyl and resilient flooring | NACHI 25; NAHB 50; Fannie 10 / 15 / 7; DCA 10 and 15 | Opinion, 7 to 50 | Keep, estimate, on the rental-use planning tables (10 to 15) only |
-| Laminate | NACHI 15 to 25; NAHB 15 to 25 | Opinion range (same) | Keep, estimate |
+| Vinyl and resilient flooring | NACHI 25; NAHB 50; Fannie 10 / 15 / 7; DCA 10 and 15 | Opinion, 7 to 50 | Life kept as estimate (form (d), 10 from Fannie multifamily and DCA family); no preset until a cost is sourced |
+| Laminate | NACHI 15 to 25; NAHB 15 to 25 | Opinion range (same) | Life kept as estimate; no preset until a cost is sourced |
 | Hardwood, tile, stone and other hard surfaces | NACHI wood 100+, tile 75 to 100; NAHB lifetime to 100+; Fannie wood 15 (multifamily), tile 20; DCA wood 15 and 20, tile 20 and 30 | Opinion; the planning tables count refinishing and relaying | Leave out (replacement is not a cap-ex event the sources agree on) |
-| Exterior paint | NACHI 7 to 10; NAHB 15+; Fannie 5 to 10; DCA wood siding paint at 5 years | Opinion range | Keep, estimate, on NACHI and Fannie's 5 to 10 |
+| Exterior paint | NACHI 7 to 10; NAHB 15+; Fannie 5 to 10; DCA wood siding or shingles 10 (family) and 15 (elderly), "prep and paint/stain" | Opinion range | Keep, estimate, on NACHI and Fannie's 5 to 10 |
 | Interior paint | NACHI 10 to 15; NAHB 15+ ("depends on whether it is washable paint"); DCA repaint at 5 to 8 | Opinion range | Keep, estimate, on NACHI's 10 to 15 |
-| Supply pipes, copper | NACHI 50 (another entry 70); Fannie 50 (hot and cold distribution), 30 (hot water supply and return); DCA 30 (hot water) and 40 (cold water and sewer) | Opinion, single figures | Keep, estimate (form (d)), at 50 with the spread flagged |
+| Supply pipes, copper | NACHI 50 (another entry 70); Fannie 50 (hot and cold distribution), 30 (hot water supply and return); DCA 30 (hot water supply and return), 40 (cold water and sewer lines) and 50 (hot and cold water distribution) | Opinion, single figures | Keep, estimate (form (d)), at 50 with the spread flagged |
 | Supply pipes, PEX | NACHI 40 | Opinion, single figure | Keep, estimate (form (d)); one source |
-| Faucets and fixtures | NACHI faucets 15 to 20, hose bibs 20 to 30; NAHB kitchen faucet 15, lavatory and tub faucets 20+, toilet-supply faucets 10; Fannie bathroom fixtures and faucets 15 to 20 (20+ for seniors); DCA bath fixtures 15 and 20 | Opinion range | Keep, estimate, 15 to 20 |
+| Faucets and fixtures | NACHI faucets 15 to 20, hose bibs 20 to 30; NAHB kitchen faucet 15, lavatory and tub faucets 20+, toilet-supply faucets 10; Fannie bathroom fixtures and faucets 15 to 20 (20+ for seniors); DCA bath fixtures 15 and 20 | Opinion range | Life kept as estimate (15 to 20); no preset until a cost is sourced |
 | Toilets, cast iron tubs, showerheads | NACHI 100+; NAHB lifetime | Open-ended | Leave out |
 | Electrical service panel | NACHI 60; Fannie 50+; DCA 50+; Angi: "panels older than 25 years likely need replacement" | Opinion; "50+" is open-ended | Keep, estimate (form (d)), at NACHI's 60; spread flagged |
 | Electrical wiring | NACHI copper 100+; NAHB lifetime; Fannie and DCA "unit wiring" 30 | Conflict between 30 and "lifetime" | **Leave out** |
-| Wood deck | NACHI structural 10 to 30, planks 15; NAHB 20 (dry areas 20 to 25, South 10 to 15, North 20 to 30), planks 25; Fannie and DCA 20 | Opinion range | Keep, estimate, 10 to 30 |
-| Composite deck | NACHI 8 to 25 | Opinion range | Leave out (one source, and it spans 3x) |
-| Asphalt driveway | NACHI 15 to 20; NAHB 15 to 20; Fannie and DCA 25 | Opinion range | Keep, estimate, 15 to 20 |
+| Wood deck | NACHI structural 10 to 30, planks 15; NAHB 20 (dry areas 20 to 25, South 10 to 15, North 20 to 30), planks 25; Fannie and DCA 20 | Opinion range | Life kept as estimate (10 to 30); no preset until a replacement cost is sourced (the only deck cost is a new deck addition) |
+| Composite deck | NACHI 8 to 25 | Opinion range | Leave out (one source, spans 3x, and no replacement cost; the deck addition cost of 25,096 is not one) |
+| Asphalt driveway | NACHI 15 to 20; NAHB 15 to 20; Fannie and DCA 25 | Opinion range | Life kept as estimate (15 to 20); no preset until a cost is sourced |
 | Concrete walks and patios | NACHI walks 40 to 50, patios 15 to 25; Fannie concrete pavement 50; DCA 30 | Opinion | Leave out (replacement rare and no cost found) |
 
 ### Why these verdicts
@@ -60,22 +60,23 @@ One row per item. "Verdict" is what this note recommends to #38 and is explained
 - **Siding, vinyl: left out.** The four sources run from 10 (DCA family) to "lifetime", and none says why. Reading 25 to 60 as P10 and P90 would mean choosing which sources to believe; the data does not say. The Swiss facade quartiles (29, 42, 74) cover rendered and clad facades of Swiss houses, not US siding, so they are not a substitute. A caller who knows their siding can enter their own.
 - **Wiring: left out.** Fannie Mae and the DCA say 30 for unit wiring; NACHI and NAHB say a lifetime for copper. These are different things (whole-house rewiring as an event versus never). No cost for either was found, and no source says when a rental owner rewires.
 - **Hard flooring: left out.** The long-life sources (100+) mean it is never replaced; the planning tables (15 to 30) assume refinishing or relaying within turnover. A preset would only copy one side of that disagreement.
-- **Aluminum siding is kept only because two sources have figures for it** (NACHI 25 to 40+, Fannie 40). Its range is open-ended ("40+"), so a preset must say it reads the low end only. #38 may drop it for being uncommon.
-- **Single-figure items** (PEX, copper pipe, electrical panel) are form (d): the shape is borrowed from a published Weibull of a similar product and the scale set so the mean equals the figure. For these this note names the figure only; the borrowed shape is #38's choice, and it must name it.
-- **Ranges read as P10 and P90 are an assumption.** For every item whose verdict says "estimate" and whose figure is a range (aluminum windows, carpet, laminate, vinyl and resilient flooring, paints, faucets, wood deck, asphalt driveway, aluminum siding), no source says what the ends of its range mean. Reading the low end as P10 and the high end as P90 is our assumption (see #53). A narrow range (carpet's 8 to 10) gives a very tight curve and is a sign the range is not a spread.
+- **Aluminum siding:** NACHI's "25 to 40+" is open-ended, so it is not read as a range. Only Fannie Mae's single 40 is usable (form (d)), and it has no cost, so no preset yet. #38 may drop it for being uncommon.
+- **Single-figure items** (PEX, copper pipe, electrical panel) are form (d): the shape is borrowed from a published Weibull of a similar product and the scale set so the mean equals the figure. For these this note names the figure only; the borrowed shape is #38's choice, and it must name it. InterNACHI's single figures and Fannie Mae's EULs are read as averages; that is our assumption (InterNACHI does not say what its single figures are), and the preset's `estimate` note must say so. There may be no similar product with a published Weibull to borrow a shape from; if there is none, #38 leaves the item out.
+- **Ranges read as P10 and P90 are an assumption.** For every item whose verdict says "estimate" and whose figure is a range (aluminum windows, carpet, laminate, paints, faucets, wood deck, asphalt driveway), no source says what the ends of its range mean. Reading the low end as P10, the high end as P90 and the midpoint as P50 is our assumption (see #53). A narrow range (carpet's 8 to 10) gives a very tight curve and is a sign the range is not a spread.
 - **Fannie Mae's three columns** (multifamily, seniors, students) are three conventions for different tenants. Only the multifamily column is quoted as the rental figure except where a row says otherwise.
 
 ## Costs
 
-Replacement costs found. Each is the price of a defined job, in the dollars of the year the source labels. None is for a single component in isolation unless the unit says so. The engine inflates from the stated cost date (architecture.md, "Inflation"), so presets must not pre-inflate these.
+Replacement costs found. Each is the price of a defined job, in the dollars of the year the source labels. None is for a single component in isolation unless the unit says so. The engine inflates from the stated cost date (`cost_as_of`, architecture.md), so presets must not pre-inflate these. The job definitions behind the Cost vs. Value rows come from its project-descriptions page, which appears to be dated October 2006, so the 2025 job may be defined differently (for example, whether it is "upscale"); the "upscale" label is not in the 2025 table and is dropped here.
 
 | Item | Cost | Unit | Dollar year | Kind | Source |
 | --- | --- | --- | --- | --- | --- |
-| Windows, vinyl, upscale | 22,073 | 10 double-hung windows, 3 by 5 ft each, insulated low-E, simulated divided light, exterior trim wrapped as needed | 2025 | National average job cost | Cost vs. Value 2025 |
-| Windows, wood, upscale | 26,781 | the same 10 windows, wood with stained hardwood interior and custom aluminum cladding | 2025 | National average job cost | Cost vs. Value 2025 |
+| Windows, vinyl | 22,073 | 10 double-hung windows, 3 by 5 ft each, insulated vinyl, exterior trim wrapped as needed (2006-dated project description; see above) | 2025 | National average job cost | Cost vs. Value 2025 |
+| Windows, wood | 26,781 | the same 10 windows, wood (2006-dated project description; see above) | 2025 | National average job cost | Cost vs. Value 2025 |
 | Siding, vinyl | 17,950 | 1,250 sq ft replaced, including all trim | 2025 | National average job cost (the national table lists "Vinyl" without saying mid-range or upscale; verify) | Cost vs. Value 2025 |
 | Siding, fiber cement | 21,485 | 1,250 sq ft replaced, factory pre-primed and pre-painted, fiber-cement or cellular PVC trim | 2025 | National average job cost | Cost vs. Value 2025 |
 | Deck, wood | 18,263 | a new deck addition (the page does not give its size or say it covers replacing an old deck) | 2025 | National average job cost | Cost vs. Value 2025 |
+| Deck, composite | 25,096 | a new deck addition, as above | 2025 | National average job cost | Cost vs. Value 2025 |
 | Carpet, installed | 3 to 11 per sq ft (a 330 sq ft living room averages 1,780, about 5.40 per sq ft, our division) | per square foot | the page is headed 2026 and says 2025 data | Range of customer prices; the page gives no average per sq ft | Angi |
 | Interior paint | 2 to 6 per sq ft (4,000 to 12,000 for 2,000 sq ft) | professional, whole interior | 2025 | Range | Angi |
 | Exterior paint | 1.50 to 4 per sq ft (3,000 to 8,000 for 2,000 sq ft) | professional, whole exterior | 2025 | Range | Angi |
@@ -88,11 +89,11 @@ Costs the sources do not give for a component: a per-window price (the Cost vs. 
 
 These have no figure a preset could use, so none is to be invented.
 
-- **Costs:** vinyl, laminate, hardwood and tile flooring per square foot (the carpet page was the only flooring cost page read); wood deck and composite deck replacement (only a new-deck-addition price); asphalt driveway and concrete paving; faucets and fixtures; aluminum siding; aluminum and wood windows; the electrical panel by year of data; wiring (whole-house rewiring).
-- **Lives:** wood windows (30+ only); vinyl siding (sources contradict); wiring (sources contradict); plumbing drain, waste and vent (NAHB: cast iron and concrete waste pipe 100, nothing for PVC or ABS); water supply pipes in galvanized steel or CPVC (not in any source read); plumbing fixtures other than faucets.
+- **Costs:** vinyl, laminate, hardwood and tile flooring per square foot (the carpet page was the only flooring cost page read); wood deck and composite deck replacement (only new-deck-addition prices); asphalt driveway and concrete paving; faucets and fixtures; aluminum siding; aluminum and wood windows. These are the items whose verdict says "no preset until a cost is sourced"; the electrical panel by year of data; wiring (whole-house rewiring).
+- **Lives:** wood windows (30+ only); vinyl siding (sources contradict); wiring (sources contradict); plumbing drain, waste and vent (not a supply item and not assessed here; InterNACHI lists ABS and PVC waste pipe at 50 to 80 and cast iron at 50 to 60, NAHB cast iron and concrete 100); water supply pipes in galvanized steel or CPVC (not in any source read; InterNACHI also lists plastic water lines at 75 and 50, not used because the row does not name the plastic). Bathroom fixtures other than faucets (NAHB and Fannie Mae bathroom fixtures are quoted in the table, but no cost was found).
 - **Spreads:** no source in the opinion group gives a distribution, a percentile or a standard deviation. The Swiss quartiles are the only spread.
 - **Warranty effects:** none of these items was checked for warranty terms; warranties are a separate ticket (#66).
-- **Verification:** the NAHB figures are not checked against the original PDF; the Swiss figures were read from the working paper's Table 2 (version December 2019), not the later journal version; Cost vs. Value's project definitions were read from its project-descriptions page (window and siding projects only; the deck description was not on it).
+- **Verification:** the NAHB figures are not checked against the original PDF; the Swiss figures were read from the working paper's Table 2 (version December 2019), not the later journal version; Cost vs. Value's project definitions were read from its project-descriptions page (window and siding projects only; the deck description was not on it), which appears to be dated 2006.
 
 ## Sources
 
