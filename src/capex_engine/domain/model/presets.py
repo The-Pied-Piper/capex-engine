@@ -46,6 +46,7 @@ class Source:
             raise ValueError("a source needs a title")
         if not self.url.strip():
             raise ValueError("a source needs a url")
+        object.__setattr__(self, "covers", tuple(self.covers))
         if not self.covers:
             raise ValueError("a source must cover lifetime, cost or both")
         for name in self.covers:

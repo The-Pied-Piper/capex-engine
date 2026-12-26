@@ -254,7 +254,7 @@ CapexEvent(
     quantity: int,                         # identical units share one computation
     category: CategoryId | None,           # picks the layer-2 inflation, else economy only
     renewal: Renewal,                      # LIKE_NEW in v1
-    origin: PresetOrigin | None,           # preset id, fitted_from, estimates, source; None if custom
+    origin: PresetOrigin | None,           # preset id, fitted_from, estimates, sources; None if custom
 )
 
 Portfolio(events: tuple[CapexEvent, ...], inflation: InflationModel)
@@ -264,12 +264,14 @@ Preset(id, name, lifetime, cost, cost_as_of,
        category: CategoryId | None,        # optional in packs; passed through to the draft
        origin: PresetOrigin)
 PackInfo(name: str, version: str)
-Source(title: str, url: str, retrieved: date)   # title and url must not be blank
+Source(title: str, url: str, retrieved: date,
+       covers: tuple[str, ...] = ("lifetime", "cost"))   # title and url must not be blank; covers is
+                                                       # the assumptions this source backs
 PresetOrigin(
     preset_id: str,
     fitted_from: Mapping[str, FittedFrom], # per assumption, e.g. {"lifetime": Quantiles(4y, 6y, 9y)};
                                            # FittedFrom = Quantiles[Duration] | Quantiles[Money] | Quantiles[Rate]
-    source: Source,
+    sources: tuple[Source, ...],           # together they cover both "lifetime" and "cost", else ValueError
     estimates: Mapping[str, str] = {},     # per assumption, e.g. {"lifetime": "range read as P10 and P90"}:
                                            # what was assumed instead of read from the source; empty when
                                            # every assumption is sourced. A blank note, or a key that is not
@@ -409,16 +411,16 @@ A preset whose life and cost come from different publishers gives `source` as a 
 
 - Every assumption has the same shape: `family`, `params`, an optional `fitted_from` and an optional `estimate` note (below). The adapter parses unit strings (`7.0y`, `25000 USD`), looks up `family` in the injected `FamilyRegistry` and calls `from_params(params)`, so no YAML reaches the domain. The adapter reads `presets.yaml` in each root it is given (a root is an `importlib.resources` folder, so packs work from an installed wheel). It checks everything when it is created and raises `PresetFileError`, which names the file, the preset id and the field, for a non-string `version`, a missing `source`, an unknown family, a malformed unit string or an unknown field. It also rejects a repeated YAML key, a duplicate pack name and a duplicate preset id within a pack. Rules about the values themselves live in the domain, not the adapter: `Preset` rejects a lifetime in money, a cost in time, or a cost whose `fitted_from` is in another currency than its params, and `PresetOrigin` rejects a `fitted_from` that is out of order or mixes currencies; the adapter turns those `ValueError`s into `PresetFileError`. `PresetCatalog.event_from()` raises `ValueError` if two packs offer the same preset id. `presets(pack)` raises `LookupError` for a pack it doesn't have.
 - `PresetCatalog.event_from()` gives an `EventDraft` with those values and `origin` set. The caller can change any field, and anything still empty is filled from `Defaults` at forecast time.
-- Every number needs a `source`. A single mapping backs both the lifetime and the cost. A list has one entry per publisher and each entry has `covers`, a list drawn from `lifetime` and `cost`; together the entries must cover both, and `PresetOrigin.sources` holds them. When a shape is borrowed from another product (form (d)), its source is listed too, covering the lifetime. CI fails if a number has no source, like the tax-engine rule that datasets are copied as printed. `tests/test_preset_sources.py` loads every pack in `PACKS` and fails, naming the preset, for a missing or blank source field, an assumption no source covers, a blank estimate note, or a `fitted_from` that fitting again does not reproduce (P10, P50 and P90 within 1%, misfit at most 0.05; see Estimates). It cannot tell whether a figure ought to have been labelled an estimate; review does that.
+- Every number needs a `source`. A single mapping backs both the lifetime and the cost unless it has `covers`. A list has one entry per source document and each entry has `covers`, a list drawn from `lifetime` and `cost`; together the entries must cover both, and `PresetOrigin.sources` holds them. When a shape is borrowed from another product (form (d)), its source is listed too, covering the lifetime. CI fails if a number has no source, like the tax-engine rule that datasets are copied as printed. `tests/test_preset_sources.py` loads every pack in `PACKS` and fails, naming the preset, for a missing or blank source field, an assumption no source covers, a blank estimate note, or a `fitted_from` that fitting again does not reproduce (P10, P50 and P90 within 1%, misfit at most 0.05; see Estimates). It cannot tell whether a figure ought to have been labelled an estimate; review does that.
 
 ### Conventions for pack authors
 
 The rental pack set these; the general and trucking packs follow them.
 
-- A pack uses one category for its items, so a caller attaches one category inflation layer (`residential-building` for rental). Packs ship no inflation figures.
+- A pack names the categories its items need, so a caller can attach a category inflation layer to each (the rental pack uses `residential-building` for all of its items). Packs ship no inflation figures.
 - `cost_as_of` is 1 January of the year the source labels its dollars with. The preset never moves a cost to another year; the engine inflates from `cost_as_of`.
 - The cost is a `dirac`. When a source gives only a range of costs, the preset takes the midpoint and the cost carries an `estimate` note saying so. When a source gives a figure for a job that differs from the preset's item (an upscale job, a whole house), the note says how it differs.
-- A published Weibull is stored as printed even when its mean does not match the average printed beside it; a comment in the YAML records the mismatch. A shape borrowed for form (d) comes from a published fit of the nearest product, the donor is named in the `estimate` note, and the donor's source is listed with `covers: [lifetime]`.
+- A published Weibull is stored as printed even when its mean does not match the average printed beside it; a comment in the YAML records the mismatch. A shape borrowed for form (d) comes from a published fit of a similar product (the rule in the form (d) row); the donor is named in the `estimate` note and the donor's source document is listed with `covers: [lifetime]`. With no similar product with a published fit, the item gets no preset.
 - An item that has a life but no usable cost, or a cost but no usable life, gets no preset. The research note says why.
 - Names and descriptions use no landlord-only or owner-only wording.
 

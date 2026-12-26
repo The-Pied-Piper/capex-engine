@@ -74,9 +74,6 @@ def test_names_are_neutral_between_landlords_and_homeowners() -> None:
         ("rental.roof-asphalt-shingle-hail-states", 15),
         ("rental.roof-asphalt-shingle-nv-az-ut", 22),
         ("rental.siding-vinyl", 25),
-        ("rental.pipes-copper", 50),
-        ("rental.pipes-pex", 40),
-        ("rental.electrical-panel", 60),
         ("rental.clothes-washer-front-load", 13.4),
         ("rental.clothes-washer-top-load", 13.4),
         ("rental.clothes-dryer-electric", 14),
@@ -109,3 +106,53 @@ def test_life_and_cost_sources_are_both_named_where_they_differ() -> None:
     windows = rental()["rental.windows-vinyl-whole-house"].origin.sources
     assert {name for source in windows for name in source.covers} == {"lifetime", "cost"}
     assert len(windows) == 2
+
+
+# Every preset's printed numbers, written out again from the research notes, so a typing slip in
+# the YAML fails here. (Weibull shape, scale in years, delay in years) and cost in USD.
+PRINTED = {
+    "rental.water-heater-gas-storage": ((1.76, 15.1, 1), 1215),
+    "rental.water-heater-electric-storage": ((1.57, 15.7, 1), 905),
+    "rental.water-heater-heat-pump": ((1.57, 15.7, 1), 1550),
+    "rental.water-heater-gas-tankless": ((1.76, 21.3, 1), 1890),
+    "rental.dishwasher": ((1.8, 15.9, 1), 520),
+    "rental.refrigerator-top-freezer": ((1.28, 10.26, 5.13), 750),
+    "rental.refrigerator-side-by-side": ((1.28, 10.26, 5.13), 1130),
+    "rental.refrigerator-bottom-freezer": ((1.28, 10.26, 5.13), 920),
+    "rental.freezer-chest": ((1.83, 21.96, 1), 680),
+    "rental.range-gas": ((5.73, 14.56, 0), 920),
+    "rental.range-electric": ((6.99, 16.88, 0), 770),
+}
+COSTS = {
+    "rental.clothes-washer-front-load": 1130,
+    "rental.clothes-washer-top-load": 715,
+    "rental.clothes-dryer-electric": 710,
+    "rental.roof-asphalt-shingle-hail-states": 17631,
+    "rental.roof-asphalt-shingle-nv-az-ut": 17631,
+    "rental.windows-vinyl-whole-house": 22073,
+    "rental.siding-vinyl": 17950,
+    "rental.carpet": 1780,
+    "rental.paint-exterior": 5500,
+    "rental.paint-interior": 8000,
+}
+
+
+@pytest.mark.parametrize("preset_id", sorted(PRINTED))
+def test_a_printed_weibull_matches_the_research_notes(preset_id: str) -> None:
+    (shape, scale, delay), _ = PRINTED[preset_id]
+    preset = rental()[preset_id]
+    params = preset.lifetime.params()
+    assert params["shape"] == shape
+    assert params["scale"] == Duration.from_years(Decimal(str(scale)))
+    assert params["delay"] == Duration.from_years(Decimal(str(delay)))
+
+
+@pytest.mark.parametrize("preset_id", sorted({**{k: v[1] for k, v in PRINTED.items()}, **COSTS}))
+def test_every_cost_matches_the_research_notes(preset_id: str) -> None:
+    expected = {**{k: v[1] for k, v in PRINTED.items()}, **COSTS}[preset_id]
+    assert rental()[preset_id].cost.params()["value"].amount == Decimal(expected)  # type: ignore[union-attr]
+
+
+def test_the_pack_has_exactly_the_presets_listed_here() -> None:
+    listed = set(PRINTED) | set(COSTS)
+    assert set(rental()) == listed

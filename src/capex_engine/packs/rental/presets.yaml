@@ -37,7 +37,7 @@ presets:
   - id: rental.water-heater-heat-pump
     name: Heat pump water heater (36 gal)
     category: residential-building
-    # EIA prints no separate parameters: it says the heat pump heater has the same lifetime as the electric resistance heater, so those parameters (15.7, 1.57, 1) are used.
+    # EIA prints no separate parameters for the heat pump heater (p. 65): it says the lifetime is the same as the electric resistance heater's, so those parameters (15.7, 1.57, 1), printed on p. 62, are used.
     lifetime:
       family: weibull
       params: { shape: 1.57, scale: 15.7y, delay: 1y }
@@ -47,7 +47,9 @@ presets:
       estimate: "EIA prints a low (870) and a high (2230) installed cost for the 2022 current-standard unit, its span of typical values (printed p. 65). The midpoint 1550 is our choice; EIA does not say what the ends are."
     cost_as_of: 2022-01-01
     renewal: like_new
-    source: { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 65", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-15 }
+    source:
+      - { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 62", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-15, covers: [lifetime] }
+      - { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 65", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-15, covers: [cost] }
   - id: rental.water-heater-gas-tankless
     name: Gas tankless water heater (199 kBtu/h)
     category: residential-building
@@ -90,6 +92,7 @@ presets:
     renewal: like_new
     source:
       - { title: "DOE, clothes washer energy conservation standards final rule, Mar 2024, section I.A (average 13.4 years)", url: "https://www.energy.gov/sites/default/files/2024-02/clothes-washer-ecs-dfr.pdf", retrieved: 2026-12-15, covers: [lifetime] }
+      - { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 105, dishwasher Weibull used for the shape", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-15, covers: [lifetime] }
       - { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 101", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-15, covers: [cost] }
   - id: rental.clothes-washer-top-load
     name: Top-load clothes washer
@@ -106,6 +109,7 @@ presets:
     renewal: like_new
     source:
       - { title: "DOE, clothes washer energy conservation standards final rule, Mar 2024, section I.A (average 13.4 years)", url: "https://www.energy.gov/sites/default/files/2024-02/clothes-washer-ecs-dfr.pdf", retrieved: 2026-12-15, covers: [lifetime] }
+      - { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 105, dishwasher Weibull used for the shape", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-15, covers: [lifetime] }
       - { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 102", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-15, covers: [cost] }
   - id: rental.clothes-dryer-electric
     name: Electric clothes dryer (7.4 ft3)
@@ -122,6 +126,7 @@ presets:
     renewal: like_new
     source:
       - { title: "DOE, clothes dryer energy conservation standards final rule, Federal Register 2024-03-12 (2024-04765), section I.A (average 14 years)", url: "https://regulations.justia.com/regulations/fedreg/2024/03/12/2024-04765.html", retrieved: 2026-12-15, covers: [lifetime] }
+      - { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 105, dishwasher Weibull used for the shape", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-15, covers: [lifetime] }
       - { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 97", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-15, covers: [cost] }
   - id: rental.refrigerator-top-freezer
     name: Refrigerator, top-freezer (19 ft3)
@@ -326,54 +331,3 @@ presets:
       - { title: "InterNACHI, Standard Estimated Life Expectancy Chart for Homes", url: "https://nachi.org/life-expectancy", retrieved: 2026-12-26, covers: [lifetime] }
       - { title: "DCA Office of Affordable Housing 2011 Expected Useful Life Table and NAHB / Bank of America Home Equity, Feb 2007, as reproduced in the Port of Seattle SEA-SIPP report, Appendix C (not read in the originals)", url: "https://www.portseattle.org/sites/default/files/2025-02/SEA-SIPP%20Technical%20Report%20Appendix%20C%20Life%20Expectancy%20of%20Building%20Materials.pdf", retrieved: 2026-12-26, covers: [lifetime] }
       - { title: "Angi, Cost to paint interior and exterior", url: "https://www.angi.com/articles/cost-paint-interior-and-exterior.htm", retrieved: 2026-12-26, covers: [cost] }
-  - id: rental.pipes-copper
-    name: Supply pipes, copper (whole-house repipe)
-    category: residential-building
-    lifetime:
-      family: weibull
-      params: { shape: 2.27, scale: 56.45y }
-      estimate: "InterNACHI prints a single 50 years for copper supply pipe, read as an average (form (d); InterNACHI does not say what its single figures are). The shape 2.27 is borrowed from the Swiss heating-system quartiles (a Weibull through P25 20 and P75 40), the nearest published fit of a building system of pipes and wiring; this is a weak analogy, and the pipe or panel is a different product. Scale 56.45 makes the mean 50 (scale = 50 / Gamma(1 + 1/2.27))."
-    cost:
-      family: dirac
-      params: { value: 7500 USD }
-      estimate: "Angi's whole-house repipe average, 7,500 (range 1,500 to 15,000, page headed 2026), names no pipe material and no house size. Using it for this pipe is our assumption."
-    cost_as_of: 2026-01-01
-    renewal: like_new
-    source:
-      - { title: "InterNACHI, Standard Estimated Life Expectancy Chart for Homes", url: "https://nachi.org/life-expectancy", retrieved: 2026-12-26, covers: [lifetime] }
-      - { title: "Volland, Farsi, Lasvaux and Padey, Service life of building elements, IRENE Working Paper 20-02, Table 2 (heating systems: P25 20, P50 28, P75 40 years; shape only)", url: "https://arodes.hes-so.ch/record/6431/files/published%20version.pdf?version=1", retrieved: 2026-12-26, covers: [lifetime] }
-      - { title: "Angi, Cost to repipe a house", url: "https://www.angi.com/articles/cost-to-repipe-a-house.htm", retrieved: 2026-12-26, covers: [cost] }
-  - id: rental.pipes-pex
-    name: Supply pipes, PEX (whole-house repipe)
-    category: residential-building
-    lifetime:
-      family: weibull
-      params: { shape: 2.27, scale: 45.16y }
-      estimate: "InterNACHI prints a single 40 years for PEX supply pipe, read as an average (form (d); InterNACHI does not say what its single figures are). The shape 2.27 is borrowed from the Swiss heating-system quartiles (a Weibull through P25 20 and P75 40), the nearest published fit of a building system of pipes and wiring; this is a weak analogy, and the pipe or panel is a different product. Scale 45.16 makes the mean 40 (scale = 40 / Gamma(1 + 1/2.27))."
-    cost:
-      family: dirac
-      params: { value: 7500 USD }
-      estimate: "Angi's whole-house repipe average, 7,500 (range 1,500 to 15,000, page headed 2026), names no pipe material and no house size. Using it for this pipe is our assumption."
-    cost_as_of: 2026-01-01
-    renewal: like_new
-    source:
-      - { title: "InterNACHI, Standard Estimated Life Expectancy Chart for Homes", url: "https://nachi.org/life-expectancy", retrieved: 2026-12-26, covers: [lifetime] }
-      - { title: "Volland, Farsi, Lasvaux and Padey, Service life of building elements, IRENE Working Paper 20-02, Table 2 (heating systems: P25 20, P50 28, P75 40 years; shape only)", url: "https://arodes.hes-so.ch/record/6431/files/published%20version.pdf?version=1", retrieved: 2026-12-26, covers: [lifetime] }
-      - { title: "Angi, Cost to repipe a house", url: "https://www.angi.com/articles/cost-to-repipe-a-house.htm", retrieved: 2026-12-26, covers: [cost] }
-  - id: rental.electrical-panel
-    name: Electrical service panel replacement
-    category: residential-building
-    lifetime:
-      family: weibull
-      params: { shape: 2.27, scale: 67.74y }
-      estimate: "InterNACHI prints 60 years for the service panel, read as an average (form (d)); Fannie Mae and DCA say 50+ and Angi says 25 to 40, so the spread is flagged as wide. The shape 2.27 is borrowed from the Swiss heating-system quartiles (a Weibull through P25 20 and P75 40), the nearest published fit of a building system of pipes and wiring; this is a weak analogy, and the pipe or panel is a different product. Scale 67.74 makes the mean 60 (scale = 60 / Gamma(1 + 1/2.27))."
-    cost:
-      family: dirac
-      params: { value: 1354 USD }
-      estimate: "Angi prices a panel replacement at 518 to 2,190 (up to 4,500 with moving it or raising the amperage); the page shows no date and reads differently between visits. The midpoint 1,354 of the 518 to 2,190 range is our choice."
-    cost_as_of: 2026-01-01
-    renewal: like_new
-    source:
-      - { title: "InterNACHI, Standard Estimated Life Expectancy Chart for Homes", url: "https://nachi.org/life-expectancy", retrieved: 2026-12-26, covers: [lifetime] }
-      - { title: "Volland, Farsi, Lasvaux and Padey, Service life of building elements, IRENE Working Paper 20-02, Table 2 (heating systems: P25 20, P50 28, P75 40 years; shape only)", url: "https://arodes.hes-so.ch/record/6431/files/published%20version.pdf?version=1", retrieved: 2026-12-26, covers: [lifetime] }
-      - { title: "Angi, Cost to replace an electrical panel", url: "https://www.angi.com/articles/cost-replace-circuit-breaker-box.htm", retrieved: 2026-12-26, covers: [cost] }
