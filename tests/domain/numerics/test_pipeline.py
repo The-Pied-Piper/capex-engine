@@ -492,7 +492,62 @@ def test_scenarios_are_blended_by_weight() -> None:
     registry.register("uniform-rate", UniformKernel())
     uncertain = Portfolio((event(),), InflationModel(economy=Uniform(), categories={}))
     result = forecast(uncertain, settings(inflation_points=4), registry)
-    mean = sum(1.03 ** (1825 / 365.25) for _ in range(1)) * 1000  # 3% is the mean rate
-    # the mean of (1 + r) ** t over the rate is a little above the factor at the mean rate
-    assert float(result.per_period[4].expected.amount) == pytest.approx(mean, rel=0.01)
-    assert float(result.per_period[4].expected.amount) >= mean
+    t = 1825 / 365.25
+    exact = 1000 * (1.05 ** (t + 1) - 1.01 ** (t + 1)) / (t + 1) / 0.04  # the mean over the rate
+    year = result.per_period[4]
+    assert float(year.expected.amount) == pytest.approx(exact, rel=1e-3)
+    assert float(year.drivers["a"].amount) == pytest.approx(float(year.expected.amount), rel=1e-9)
+    assert float(result.cumulative[4].drivers["a"].amount) == pytest.approx(exact, rel=1e-3)
+
+
+def test_blending_gives_each_scenario_its_own_weight() -> None:
+    class Skewed:
+        """Two rates, 0% with probability 0.9 and 10% with probability 0.1."""
+
+        family = "two-rates"
+
+        def cdf(self, x: Rate) -> float:
+            return 0.0 if x < 0 else 0.9 if x < Decimal("0.1") else 1.0
+
+        def params(self) -> dict[str, Any]:
+            return {}
+
+    class SkewedKernel:
+        def discretise(self, dist: Any, grid: Any) -> Any:
+            from capex_engine.domain.numerics import Pmf
+
+            probabilities = np.zeros(grid.size)
+            probabilities[int(np.argmin(np.abs(grid.points() - 0.0)))] = 0.9
+            probabilities[int(np.argmin(np.abs(grid.points() - 0.1)))] = 0.1
+            return Pmf(grid, probabilities)
+
+    registry = kernels()
+    registry.register("two-rates", SkewedKernel())
+    uncertain = Portfolio((event(),), InflationModel(economy=Skewed(), categories={}))
+    result = forecast(uncertain, settings(inflation_points=2), registry)
+    year = result.per_period[4]
+    t = 1825 / 365.25
+    exact = 1000 * (0.9 + 0.1 * 1.1**t)
+    assert float(year.expected.amount) == pytest.approx(exact, rel=1e-3)
+    assert float(year.drivers["a"].amount) == pytest.approx(exact, rel=1e-3)
+    assert year.quantile(0.5) == usd(1000)  # the 90% scenario
+    assert float(year.quantile(0.95).amount) == pytest.approx(1000 * 1.1**t, rel=1e-3)
+
+
+@pytest.mark.parametrize("days_", [100, 214])
+def test_a_horizon_ending_in_the_last_year_is_forecast(days_: int) -> None:
+    result = forecast(
+        portfolio(event()), settings(start=date(9999, 6, 1), horizon=days(days_)), kernels()
+    )
+    assert result.per_period[-1].end == date(9999, 6, 1) + timedelta(days=days_ - 1)
+    assert [d.start for d in result.per_period] == [date(9999, 6, 1)]
+
+
+def test_the_last_period_ends_on_the_last_grid_point() -> None:
+    # weekly steps over 10 days: the grid ends at day 14, and a life of 9 days (point 14) counts
+    result = forecast(
+        portfolio(event(lifetime=Dirac(days(9)))),
+        settings(horizon=days(10), time_step=Step.WEEK),
+        kernels(),
+    )
+    assert float(result.per_period[-1].expected.amount) == pytest.approx(1000)

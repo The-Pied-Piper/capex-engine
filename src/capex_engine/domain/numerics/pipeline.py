@@ -290,14 +290,16 @@ def _periods(start: date, whole: int, period: Period) -> tuple[_Period, ...]:
     months = _MONTHS[period]
     found: list[_Period] = []
     try:
-        while (first := _add_months(start, len(found) * months)) < start + timedelta(days=whole):
+        last_day = start + timedelta(days=whole - 1)  # the horizon's last date, kept in range
+        while not found or found[-1].end_day < whole:
+            first = _add_months(start, len(found) * months)
             try:
                 following = _add_months(start, (len(found) + 1) * months)
+                offset = (following - start).days
             except ValueError:  # past the last date: the horizon ends before it
-                following = start + timedelta(days=whole)
-            offset = (following - start).days
+                offset = whole
             if offset >= whole:
-                found.append(_Period(first, start + timedelta(days=whole - 1), float(whole)))
+                found.append(_Period(first, last_day, float(whole)))
             else:
                 found.append(_Period(first, following - timedelta(days=1), float(offset)))
     except OverflowError:
