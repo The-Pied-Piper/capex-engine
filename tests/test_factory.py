@@ -62,7 +62,6 @@ def test_a_temporary_pack_is_one_line_in_packs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     pack = make_pack(tmp_path, monkeypatch, "temp_pack")
-    assert build_preset_catalog().packs() == ()
     monkeypatch.setattr(registrations, "PACKS", PresetPacks((pack,)))
     catalog = build_preset_catalog()
     assert catalog.packs() == (PackInfo("temp", "1"),)

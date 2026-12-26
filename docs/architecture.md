@@ -376,7 +376,7 @@ The time budget test (`tests/domain/numerics/test_pipeline_budget.py`) runs the 
 
 ## Preset packs
 
-Presets are YAML data files grouped into packs. Each pack is a Python package listed in `registrations.PACKS`, a `PresetPacks`; the factory passes the pack folders (`PACKS.roots()`) to `YamlPresetSource`, which reads whatever it is given. Adding a pack means creating its folder, adding one line to registrations and adding its name to the `packs-independent` contract's `modules` list in `pyproject.toml`; the adapter and the core never change. This is how tax-engine loads jurisdictions.
+Presets are YAML data files grouped into packs. Each pack is a Python package listed in `registrations.PACKS`, a `PresetPacks`, once it ships its `presets.yaml`; the factory passes the pack folders (`PACKS.roots()`) to `YamlPresetSource`, which reads whatever it is given. Adding a pack means creating its folder, adding one line to registrations and adding its name to the `packs-independent` contract's `modules` list in `pyproject.toml`; the adapter and the core never change. This is how tax-engine loads jurisdictions.
 
 ```yaml
 # capex_engine/packs/trucking/presets.yaml

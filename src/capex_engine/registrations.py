@@ -25,7 +25,8 @@ from capex_engine.domain.numerics import KernelRegistry
 PACKS = PresetPacks(())
 """The preset packs on offer, immutable.
 
-Adding a pack is one more name in this tuple (`PresetPacks((packs.general,))`), its folder, and its
+Adding a pack is one more name in this tuple (import it with
+`from capex_engine.packs import general`, then `PresetPacks((general,))`), its folder, and its
 name in the `packs-independent` contract of `pyproject.toml`. A pack is listed once it ships its
 first `presets.yaml`.
 """

@@ -1,5 +1,6 @@
 import importlib
 import sys
+from dataclasses import FrozenInstanceError
 from pathlib import Path
 from types import ModuleType
 
@@ -50,8 +51,9 @@ def test_roots_give_each_pack_folder_in_order(
 def test_packs_cannot_be_changed_after_creation(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    modules = [make_pack(tmp_path, monkeypatch, "pack_a")]
-    packs = PresetPacks(tuple(modules))
-    modules.append(make_pack(tmp_path, monkeypatch, "pack_b"))
-    assert len(packs.roots()) == 1
-    assert not hasattr(packs, "add")
+    packs = PresetPacks((make_pack(tmp_path, monkeypatch, "pack_a"),))
+    with pytest.raises(FrozenInstanceError):
+        packs.packages = ()  # type: ignore[misc]
+    with pytest.raises(FrozenInstanceError):
+        packs.roots = lambda: ()  # type: ignore[method-assign]
+    assert isinstance(packs.packages, tuple)
