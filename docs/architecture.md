@@ -78,7 +78,7 @@ flowchart LR
 - **Registrations** is the one place that imports plugins. It lists them and builds fresh registries on every call, as tax-engine's `registrations.units()` does. The only module-level value is `PACKS`, an immutable list, like tax-engine's `JURISDICTIONS`.
   - `families() -> FamilyRegistry` maps a family name to its `DistributionFamily`, used to build distributions from YAML or wire data.
   - `kernels() -> KernelRegistry` maps a family name to its vectorised CDF.
-  - `PACKS`, a `PresetPacks` of the pack packages, e.g. `PresetPacks((packs.general, packs.rental, packs.trucking))`, whose `roots()` gives the pack folders. A pack is listed once it ships its first `presets.yaml` (the adapter rejects a pack folder without one), so `PACKS` lists only `rental` until `general` and `trucking` ship theirs.
+  - `PACKS`, a `PresetPacks` of the pack packages, e.g. `PresetPacks((packs.general, packs.rental, packs.trucking))`, whose `roots()` gives the pack folders. A pack is listed once it ships its first `presets.yaml` (the adapter rejects a pack folder without one), so `PACKS` lists `general` and `rental` until `trucking` ships its own.
   - `defaults() -> Defaults` gives the fallback assumptions.
 - **Composition root:** `build_forecaster()`, `build_preset_catalog()` and `build_families()` wire registrations and adapters into what callers use, like `build_tax_computation()`. `build_families()` gives callers such as capex-service the `FamilyRegistry` they need to parse and serialise distributions (`from_params`, `params()`) and to fit them from low/typical/high figures (`fit_quantiles`), without importing registrations or plugins.
 
@@ -109,7 +109,7 @@ capex_engine/
       kernel.py            WeibullKernel: vectorised CDF (NumPy only)
     lognormal/             model.py: Lognormal, LognormalFamily; kernel.py: LognormalKernel
   packs/                   plugins: each a package with YAML as package data
-    general/
+    general/               presets.yaml: cross-industry items (passenger car, light truck)
     rental/                presets.yaml: the rental and homeowner pack
     trucking/
   registrations.py         lists the plugins; builds registries, PACKS and Defaults
@@ -437,7 +437,7 @@ A preset whose life and cost come from different documents or pages gives `sourc
 The rental pack set these; the general and trucking packs follow them.
 
 - A pack names the categories its items need, so a caller can attach a category inflation layer to each (the rental pack uses `residential-building` for all of its items). Packs ship no inflation figures.
-- `cost_as_of` is 1 January of the year the source labels its dollars with. The preset never moves a cost to another year; the engine inflates from `cost_as_of`.
+- `cost_as_of` is 1 January of the year the source labels its dollars with, or the first of the month when the source prices one month (the general pack's vehicle prices are December 2025, so 2025-12-01). The preset never moves a cost to another year; the engine inflates from `cost_as_of`.
 - The cost is a `dirac`. When a source gives only a range of costs, the preset takes the midpoint and the cost carries an `estimate` note saying so. When a source gives a figure for a job that differs from the preset's item (an upscale job, a whole house), the note says how it differs.
 - A published Weibull is stored as printed even when its mean does not match the average printed beside it; a comment in the YAML records the mismatch. A shape borrowed for form (d) comes from a sourced Weibull (form (a) or (c)) of a similar product (the rule in the form (d) row); the donor is named in the `estimate` note and the donor's source document is listed with `covers: [lifetime]`. With no similar product with a sourced Weibull, the item gets no preset.
 - An item that has a life but no usable cost, or a cost but no usable life, gets no preset. The research note says why.

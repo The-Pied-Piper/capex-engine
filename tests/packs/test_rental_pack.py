@@ -38,8 +38,8 @@ def weibull_mean(preset: Preset) -> float:
 
 
 def test_the_rental_pack_is_registered_and_loads() -> None:
-    assert [info.name for info in build_preset_catalog().packs()] == ["rental"]
-    assert registrations.PACKS.roots()[0].name == "rental"
+    assert "rental" in [info.name for info in build_preset_catalog().packs()]
+    assert "rental" in [root.name for root in registrations.PACKS.roots()]
     assert len(rental()) > 0
 
 
