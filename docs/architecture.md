@@ -383,8 +383,8 @@ Presets are YAML data files grouped into packs. Each pack is a Python package li
 pack: trucking
 version: "2026.1"                       # a string, so 2026.10 stays 2026.10
 presets:
-  - id: trucking.engine-overhaul
-    name: Diesel engine overhaul (Class 8)
+  - id: trucking.engine
+    name: Diesel engine (Class 8)
     category: heavy-trucks              # picks the category inflation layer
     lifetime:
       family: weibull
@@ -392,7 +392,7 @@ presets:
       fitted_from: { p10: 4y, p50: 6y, p90: 9y }   # optional, on any assumption
     cost:
       family: dirac
-      params: { value: 25000 USD }      # until there is data for a range
+      params: { value: 25000 USD }      # the price of the work the owner plans; until there is data for a range
     cost_as_of: 2026-01-01
     renewal: like_new
     source: { title: "<cited source>", url: "<url>", retrieved: 2026-11-20 }
@@ -462,6 +462,16 @@ Sources publish lifetimes in different forms, and the preset records which form 
 
 Do not build this until a source gives warranty lengths for an item that has a preset. When it does, open a ticket that quotes this section.
 
+### Overhaul or replacement
+
+**Decision (Umar, 2026-12-26): in v1 every failure is a replacement.** When an asset breaks down, the engine assumes the unit is replaced and the cost is paid once; the unit is then like new (`renewal: like_new`). A pack has one preset per asset, so a diesel engine is `trucking.engine`, not an overhaul preset beside a replacement preset. A caller who plans to overhaul instead of replace enters the price of the overhaul as the cost. The forecast is the same, because the engine only needs the lifetime, the cost of the work and the renewal, and "an overhaul that makes the unit like new" is the same event as a replacement that costs less.
+
+**Why.** The published engine lives (B10 and B50) are the miles until a major repair, overhaul or replacement, so a source gives one life for both outcomes. None gives how often a failure ends in an overhaul rather than a replacement, what an overhaul costs, or how long the engine lasts after one (`docs/research/trucking-engine-lives.md`; `rental-hvac.md` has the same gap for a compressor against a whole unit). A mixture cost ("70% overhaul, 30% replacement") or a second event would rest on numbers no source gives. Two events for one engine would also count it twice, each with its own renewals.
+
+**Not modelled.** A choice between overhaul and replacement made inside the forecast; a shorter second life after an overhaul (a new `Renewal` kind, which the enum allows later); a cost that is a mixture of two prices.
+
+**If a source ever gives the split or the second life.** A mixture of costs fits the existing design: a cost is already a distribution of its own, drawn independently at each replacement (step 3), so it would be a new plugin family of values and weights, plus a way to pass a list in `Param`. A shorter second life is a `Renewal` kind and a change to step 1. Do not build either until a source gives the numbers. Then open a ticket that quotes this section.
+
 ## Decisions
 
 | Topic | Decision |
@@ -477,6 +487,7 @@ Do not build this until a source gives warranty lengths for an item that has a p
 | Published lifetimes | Weibull parameters as printed; P10/P50/P90 fitted (misfit at most 0.05); two stated percentiles solved exactly; an average, an opinion range or an assumed wide range (no published life) is an estimate. A range's ends are never silently read as P10 and P90 (see Preset packs) |
 | Lifetimes are time only | The engine has no miles input. A caller converts a mileage-based life with their own miles per year (years = miles / miles per year). A pack that converts source miles states the annual-miles assumption it used (see Preset packs) |
 | Weibull delay | Optional `delay` on the Weibull plugin, default 0, so published fits are stored as printed. The fitter stays two-parameter and returns delay 0. A delay is not a warranty |
+| Overhaul or replacement | Every failure is a replacement, and a pack has one preset per asset: no separate overhaul preset, no mixture cost. An owner who will overhaul enters the overhaul price as the cost (see Overhaul or replacement) |
 | Warranties | Not modelled in v1: no field, no preset warranty. A warranty is not the Weibull delay. The design to build when a source gives lengths is recorded under Warranties |
 | Estimates | `PresetOrigin.estimates` maps an assumption to a required note; a blank note raises `ValueError` at construction, and the CI source check also covers the YAML |
 | Output | Full per-period and cumulative distributions as quantile tables; the engine rolls up to the reporting period; risk levels are queries |
