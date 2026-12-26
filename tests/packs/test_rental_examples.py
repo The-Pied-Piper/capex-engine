@@ -62,7 +62,7 @@ def preset(preset_id: str, event_id: str, age: int, **edits: Any) -> EventDraft:
 
 
 def landlord() -> PortfolioDraft:
-    """Two rental units (a 2004 unit, a 2016 duplex) and the landlord's van from the general pack."""
+    """Two rental units (a 2004 unit, a 2016 duplex) and the landlord's general-pack van."""
     unit_a = [
         preset("rental.roof-asphalt-shingle-hail-states", "unit-a.roof", age=19),
         preset("rental.water-heater-gas-storage", "unit-a.water-heater", age=11),
