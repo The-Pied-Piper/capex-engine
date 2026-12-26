@@ -48,7 +48,7 @@ SCALINGS = 10_000
 """About how many scalings the recursion may make for one asset and one scenario: it decides how
 fine the time bins can be (`bin_width`)."""
 
-MAX_BINS = 400
+MAX_BINS = 2000
 """The most time bins: each one costs a convolution of the cost with the spend so far."""
 
 _SKIP = 1e-14
@@ -91,21 +91,22 @@ class BinnedLifetimes:
 
 def bin_width(lifetimes: Lifetimes, widest: int) -> int:
     """The time points in a bin: the finest that keeps the recursion to about `SCALINGS` scalings
-    and `MAX_BINS` bins, but at most `widest`. It makes one scaling for each time `h` and each bin
-    a later lifetime can end in up to `h`, so about `size * support / width ** 2`: a lifetime
-    spread over the whole horizon gets `widest`, and a narrow one a finer bin, down to the
+    and `MAX_BINS` bins, but at most `widest`. It makes one or two scalings for each time `h` and
+    each bin a later lifetime can end in up to `h`, so about `size * support / width ** 2`: a
+    lifetime spread over the horizon gets `widest`, a narrow one a finer bin, down to the
     `MAX_BINS` the horizon allows."""
     size = lifetimes.later.grid.size
     support = int(np.count_nonzero(lifetimes.later.probabilities > _SKIP))
-    for_scalings = math.ceil(math.sqrt(size * max(support, 1) / SCALINGS))
+    for_scalings = math.ceil(math.sqrt(size * support / SCALINGS))
     return min(max(1, widest), max(1, for_scalings, math.ceil(size / MAX_BINS)))
 
 
-def is_narrow(lifetimes: Lifetimes, widest: int) -> bool:
-    """Whether both lifetimes lie within `widest` points (all but 1e-6 of each), so that their
-    dates are as good as certain. The one factor of step 4 is exact for such an asset, and bins
-    would only blur its dates, so `forecast()` prices it by count whatever the setting."""
-    return all(_spread(pmf.probabilities) <= widest for pmf in (lifetimes.first, lifetimes.later))
+def is_narrow(lifetimes: Lifetimes) -> bool:
+    """Whether both lifetimes are certain: all but 1e-6 of each on one point. The number of
+    replacements by any date is then certain too, and the one factor of step 4 is exact, so
+    `forecast()` prices such an asset by count whatever the setting. A lifetime spread over even
+    a few points is not narrow: a period end inside its spread makes the count uncertain."""
+    return all(_spread(pmf.probabilities) <= 1 for pmf in (lifetimes.first, lifetimes.later))
 
 
 def _spread(pmf: NDArray[np.float64]) -> int:
@@ -124,7 +125,7 @@ def bin_lifetimes(lifetimes: Lifetimes, width: int) -> BinnedLifetimes:
     point 0 would be a replacement at once, which the recursion cannot step over: its
     probability is counted in the next bin (a replacement that much later, and so are its
     followers), and the bins are halved while it is more than `_AT_ONCE`, down to the finest bin
-    that keeps to `MAX_BINS` bins (so at most about `MAX_BINS ** 2 / 2` scalings). `ValueError`
+    that `bin_width` allows. `ValueError`
     if more than half of it ends at once."""
     first = lifetimes.first.probabilities
     later = lifetimes.later.probabilities

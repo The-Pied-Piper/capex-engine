@@ -199,9 +199,12 @@ def test_narrow_lifetimes_are_found() -> None:
     certain = np.zeros(size)
     certain[300] = 1.0
     spread = np.full(size, 1.0 / size)
-    assert is_narrow(lifetimes(list(certain), list(certain)), 91)
-    assert not is_narrow(lifetimes(list(certain), list(spread)), 91)
-    assert not is_narrow(lifetimes(list(spread), list(certain)), 91)
+    few = np.zeros(size)
+    few[300:303] = 1.0 / 3
+    assert is_narrow(lifetimes(list(certain), list(certain)))
+    assert not is_narrow(lifetimes(list(certain), list(spread)))
+    assert not is_narrow(lifetimes(list(spread), list(certain)))
+    assert not is_narrow(lifetimes(list(few), list(few)))  # a few days is not certain
 
 
 # --- the recursion ----------------------------------------------------------------------------
@@ -299,4 +302,30 @@ def test_an_event_that_fails_early_often_keeps_to_the_bins_and_scalings_it_is_gi
     p = portfolio(event(Weibull(0.9, years(8))))
     by_date = forecast(p, settings(InflationPricing.BY_DATE), kernels()).cumulative[-1]
     average = forecast(p, settings(InflationPricing.AVERAGE), kernels()).cumulative[-1]
+    assert float(by_date.expected.amount) == pytest.approx(float(average.expected.amount), rel=0.01)
+
+
+def test_the_wide_ticket_case_at_five_percent_is_not_refused() -> None:
+    p = portfolio(event(UniformLifetime(days(5479), days(10957))), rate=Dirac(Rate("0.05")))
+    by_date = forecast(p, settings(InflationPricing.BY_DATE), kernels()).cumulative[-1]
+    average = forecast(p, settings(InflationPricing.AVERAGE), kernels()).cumulative[-1]
+    assert float(by_date.quantile(0.99).amount) > 1.2 * float(average.quantile(0.99).amount)
+
+
+def test_a_lifetime_spread_over_a_few_months_is_priced_by_date_not_by_average() -> None:
+    """Uniform 3,600 to 3,690 days at 5%: ten years, give or take a month, so by year 30 it is
+    three replacements or two; the simulation reads P50 8,546 and P99 8,616 (200,000 paths), the
+    one factor 8,054 at every level."""
+    p = portfolio(event(UniformLifetime(days(3600), days(3690))), rate=Dirac(Rate("0.05")))
+    by_date = forecast(p, settings(InflationPricing.BY_DATE), kernels()).cumulative[-1]
+    assert float(by_date.quantile(0.5).amount) == pytest.approx(8546, rel=0.02)
+    assert float(by_date.quantile(0.99).amount) == pytest.approx(8616, rel=0.02)
+
+
+def test_a_certain_lifetime_with_an_uncertain_age_is_priced_by_date() -> None:
+    p = portfolio(event(Dirac(years(10))))
+    aged = dataclasses.replace(p.events[0], current_age=UniformLifetime(days(0), days(365)))
+    q = Portfolio((aged,), p.inflation)
+    by_date = forecast(q, settings(InflationPricing.BY_DATE), kernels()).cumulative[-1]
+    average = forecast(q, settings(InflationPricing.AVERAGE), kernels()).cumulative[-1]
     assert float(by_date.expected.amount) == pytest.approx(float(average.expected.amount), rel=0.01)

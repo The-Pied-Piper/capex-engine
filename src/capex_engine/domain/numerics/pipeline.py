@@ -157,9 +157,15 @@ def forecast(
         )
         for e, c in zip(events, counts, strict=True)
     ]
+    dated = settings.inflation_pricing is InflationPricing.BY_DATE
+    if dated:
+        # the time bins can place a replacement more than step 2 counted (`_blend_dated`)
+        bounds = [
+            dataclasses.replace(b, replacements=b.replacements + 2 * e.quantity)
+            for b, e in zip(bounds, events, strict=True)
+        ]
     money = money_grid(bounds, settings.money_step, settings.currency)
     trim = min(tolerance * _TRIM, _MAX_TRIM)
-    dated = settings.inflation_pricing is InflationPricing.BY_DATE
     # priced by date, the cumulative view comes from `_blend_dated`, not from the counts
     by_count_views = settings.views - {View.CUMULATIVE} if dated else settings.views
     by_period = []
@@ -363,7 +369,7 @@ def _blend_dated(
     prepared: list[_DatedEvent] = []
     for e, one, c, bound in zip(events, lifetimes, counts, bounds, strict=True):
         cost = kernels.get(e.cost.family).discretise(e.cost, money)
-        if is_narrow(one, widest):
+        if is_narrow(one):
             # A lifetime that is certain, or as good as, has no gap to close: one factor is
             # exact there, and the bins would only blur it. Its cumulative spend is built by
             # count, as `AVERAGE` does.
