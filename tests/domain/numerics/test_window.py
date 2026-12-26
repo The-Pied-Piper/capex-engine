@@ -193,3 +193,14 @@ def test_combine_spend_still_blends_scenarios_by_weight() -> None:
     result = combine_spend(spends, [2])
     assert result.per_period[0].probabilities[10] == pytest.approx(0.25)
     assert result.per_period[0].probabilities[18] == pytest.approx(0.75)
+
+
+def test_the_loss_from_trimming_grows_with_the_quantity() -> None:
+    p = np.full(40, 1 / 40)
+    p[:4] = 1e-14
+    p[-4:] = 1e-14
+    window = SpendWindow(0, p / p.sum())
+    for quantity in (1, 8, 64, 1024):
+        exact = convolve_windows([window], [quantity], 5000)
+        cut = convolve_windows([window], [quantity], 5000, trim=1e-12)
+        assert exact.total - cut.total <= 4 * 1e-12 * quantity

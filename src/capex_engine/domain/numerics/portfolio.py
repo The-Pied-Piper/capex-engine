@@ -128,11 +128,12 @@ def convolve_windows(
 
     An event's units are its spend convolved that many times, by repeated squaring, and the
     events are then convolved two at a time, the two shortest first, each convolution an FFT just
-    long enough for the two windows (so it cannot wrap round, and no spend is cut back to the
-    grid until the end). The cost is that of the windows' lengths, not the grid's. `trim` cuts
-    that much probability from each end of every window before it is convolved (0 cuts only what
-    is exactly 0); the loss is at most `trim` on each side per window, and so at most
-    `2 * trim * (events + convolutions)` of probability in all, in the tails.
+    long enough for the two windows (so it cannot wrap round), and each result is cut at the end
+    of the grid. The cost is that of the windows' lengths, not the grid's. `trim` cuts
+    that much probability from each end of every event's window before it is convolved, and
+    from each square and product of an event's units (0 cuts only what is exactly 0). What an
+    event's units lose is carried into every unit, so the probability lost is at most
+    `4 * trim * sum(quantities)`, in the tails (measured, `test_window.py`).
     """
     pieces = [
         _units(window.trimmed(trim), quantity, size, trim)

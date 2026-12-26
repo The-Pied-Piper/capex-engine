@@ -315,12 +315,14 @@ def asset_spend_by_period(
     fft_size = fft_length(reach)
     cost_spectrum = np.fft.rfft(cost_probabilities[: last + 1], fft_size)
 
+    grid_size = cost.grid.size  # not `cost`: the closure would keep its whole-grid array alive
+
     def spend(count_probabilities: NDArray[np.float64]) -> SpendWindow:
         # sum_n P(n) * cost^n, by Horner's rule on the cost's spectrum
         result = np.zeros_like(cost_spectrum)
         for probability in count_probabilities[::-1]:
             result = result * cost_spectrum + probability
-        spent = np.fft.irfft(result, fft_size)[: min(reach, cost.grid.size)]
+        spent = np.fft.irfft(result, fft_size)[: min(reach, grid_size)]
         return SpendWindow(0, np.clip(spent, 0.0, 1.0)).trimmed(trim)
 
     if not ends:

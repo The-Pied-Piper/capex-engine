@@ -62,8 +62,11 @@ replacements counted, times the quantity, summed over the events."""
 _NOISE_PER_REPLACEMENT = 2e-13
 
 _TRIM = 1e-3
-"""The probability cut from each end of every event's spend, as a fraction of `tail_tolerance`,
-before the spends are convolved."""
+"""The probability cut from each end of every event's spend before the spends are convolved:
+`min(tail_tolerance * _TRIM, _MAX_TRIM)`."""
+
+_MAX_TRIM = 1e-12
+"""The most that is cut, however large `tail_tolerance` is."""
 
 _MONTHS: dict[Period, int] = {Period.MONTH: 1, Period.QUARTER: 3, Period.YEAR: 12}
 
@@ -141,7 +144,7 @@ def forecast(
         for e, c in zip(events, counts, strict=True)
     ]
     money = money_grid(bounds, settings.money_step, settings.currency)
-    trim = tolerance * _TRIM
+    trim = min(tolerance * _TRIM, _MAX_TRIM)
     by_period = []
     for e, one, c in zip(events, lifetimes, counts, strict=True):
         cost_kernel: Kernel[Money] = kernels.get(e.cost.family)
@@ -268,10 +271,15 @@ def _blend_scenarios(
             )
 
     def pmfs(name: str) -> tuple[Pmf, ...]:
-        # the weights add up to 1 to rounding, so a total can pass 1 by a hair
-        return tuple(
-            Pmf(money, np.clip(t / max(1.0, float(t.sum())), 0.0, 1.0)) for t in totals[name]
-        )
+        # the weights add up to 1 to rounding, so a total can pass 1 by a hair; each total is
+        # let go as its `Pmf` (a copy) is made, so the two are never all in memory together
+        found = []
+        pending = totals[name]
+        pending.reverse()
+        while pending:
+            t = pending.pop()
+            found.append(Pmf(money, np.clip(t / max(1.0, float(t.sum())), 0.0, 1.0)))
+        return tuple(found)
 
     return PortfolioSpend(
         per_period=pmfs("per_period"),

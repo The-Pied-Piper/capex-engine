@@ -686,3 +686,12 @@ def test_trimming_the_spends_moves_a_quantile_by_at_most_a_money_step(
         for (_, a), (_, b) in zip(got.table, want.table, strict=True):
             assert abs(float(a.amount) - float(b.amount)) <= float(step.amount)
         assert float(got.expected.amount) == pytest.approx(float(want.expected.amount), rel=1e-9)
+
+
+def test_inflation_is_applied_per_period_and_cumulatively_alike() -> None:
+    p = portfolio(event("a", lifetime=Weibull(3.0, Duration.from_years(6)), quantity=3), rate=0.04)
+    result = forecast(p, settings(), kernels())
+    running = 0.0
+    for per_period, cumulative in zip(result.per_period, result.cumulative, strict=True):
+        running += float(per_period.expected.amount)
+        assert float(cumulative.expected.amount) == pytest.approx(running, rel=1e-6)
