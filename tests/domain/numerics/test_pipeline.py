@@ -666,8 +666,9 @@ def test_the_table_end_cut_is_two_e_minus_13_a_replacement(monkeypatch: pytest.M
     assert seen and seen == pytest.approx([9000 * 2e-13] * len(seen))
 
 
+@pytest.mark.parametrize("tail_tolerance", [1e-9, 1e-4])
 def test_trimming_the_spends_moves_a_quantile_by_at_most_a_money_step(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, tail_tolerance: float
 ) -> None:
     p = portfolio(
         event("a", lifetime=Weibull(3.0, Duration.from_years(7)), quantity=20),
@@ -675,9 +676,9 @@ def test_trimming_the_spends_moves_a_quantile_by_at_most_a_money_step(
         rate=0.02,
     )
     step = usd(5)
-    trimmed = forecast(p, settings(money_step=step), kernels())
+    trimmed = forecast(p, settings(money_step=step, tail_tolerance=tail_tolerance), kernels())
     monkeypatch.setattr(pipeline, "_TRIM", 0.0)
-    exact = forecast(p, settings(money_step=step), kernels())
+    exact = forecast(p, settings(money_step=step, tail_tolerance=tail_tolerance), kernels())
     for got, want in zip(
         (*trimmed.per_period, *trimmed.cumulative),
         (*exact.per_period, *exact.cumulative),
