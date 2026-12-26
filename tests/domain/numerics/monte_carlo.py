@@ -379,6 +379,9 @@ class Drift:
     period: int
     measure: str
     size: float
+    direction: str = ""
+    """For a quantile, "low" if the engine's amount is below the simulation's and "high" if above
+    (a high quantile can only be too high by `1 - level`, so the two need their own bounds)."""
 
 
 def drifts(result: ReserveForecast, simulation: Simulation) -> list[Drift]:
@@ -413,6 +416,11 @@ def drifts(result: ReserveForecast, simulation: Simulation) -> list[Drift]:
                 below = float(np.searchsorted(draws, amount - 0.005, side="left")) / n
                 above = float(np.searchsorted(draws, amount + 0.005, side="right")) / n
                 band = 4.0 * math.sqrt(level * (1 - level) / n)
-                gap = max(level - above, below - level, 0.0) - band
-                found.append(Drift(view, j, f"P{level * 100:g}", max(gap, 0.0)))
+                low, high = level - above, below - level
+                gap = max(low, high, 0.0) - band
+                found.append(
+                    Drift(
+                        view, j, f"P{level * 100:g}", max(gap, 0.0), "low" if low > high else "high"
+                    )
+                )
     return found

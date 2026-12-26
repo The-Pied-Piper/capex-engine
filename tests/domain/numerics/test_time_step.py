@@ -5,26 +5,32 @@ daily step is the default and the one the Monte Carlo oracle (`monte_carlo.py`, 
 to its tolerance; the weekly and monthly steps are faster and less exact. Each case here is
 forecast at all three steps and compared with the one simulation, which plays the model out on
 days. `drifts()` measures the difference: the mean as a share of the simulated mean, and each
-quantile (P50, P90, P95, P99) as the probability by which it is off, in percentage points, both
-with the simulation's noise taken off.
+quantile (P50, P90, P95, P99) as the probability by which it is off, in percentage points, with
+the simulation's noise taken off.
 
 Only the error of the time step is measured here. Inflation is left out on purpose: its known gap
 in the quantiles (issue #80) is a different error and would hide this one.
 
-The bounds are the measured worst drift (comment above `BOUNDS`) with a margin of about 1.5 to
-2, set per step. Two classes of case have bounds
-of their own, because rounding every lifetime up to a grid point adds an error each time an asset
-is replaced (architecture.md, step 2): "typical" cases replace each asset up to about three times
-in the horizon; "many replacements" cases replace each unit about ten times (a lifetime of two
-years over twenty). A quantile of a spend that many replacements pin down tightly shows a small
-shift of the mean as a large number of percentage points, which is why that class has the larger
-bounds in probability and not in the mean.
+The bounds are the measured worst drift (comment above `BOUNDS`) with a margin of about 1.5 to 2,
+set per step, per level and per direction: a quantile that is too high can only drift by
+`1 - level` (1 pp at P99), so a single bound for both directions would let a high P95 or P99 be
+far too high unseen. Two classes of case have bounds of their own, because the error of rounding
+lifetimes up to a grid point grows with the number of replacements (architecture.md, step 2):
+"typical" cases replace each unit up to about five times in the horizon; "many replacements"
+cases replace each unit about ten times (a lifetime of two years over twenty). A quantile of a
+spend that many replacements pin down tightly shows a small shift of the mean as a large number
+of percentage points, which is why that class has the larger bounds in probability and not in the
+mean. The ages of the typical cases include 731 and 1,100 days, not whole months or weeks: an
+age is rounded up to the next grid point too (step 1), which brings the first replacement
+forward, against the lifetimes' rounding, which puts the later ones late.
 
-Reading them: a period of the weekly or monthly step ends at the grid point nearest its end day,
-so a replacement within half a step of the end can fall in the neighbouring period (architecture
-.md, "The entry point and the roll-up"). That moves spend between two periods, never out of the
-horizon, and it is the main part of the per-period figures. A certain lifetime puts a whole
-replacement across the boundary, which is the last test below.
+Reading them: at the weekly step a period ends at the grid point nearest its end day, up to three
+days from it, so a replacement near the end can fall in the neighbouring period (architecture
+.md, "The entry point and the roll-up"); at the monthly step the period ends are within a day of
+a grid point and the per-period figures are the rounded lifetimes and ages. The last step can
+also run past the horizon and count a replacement there. A certain lifetime puts a whole
+replacement across a boundary, which makes any share of it 100%: those cases are left out of the
+bounds and shown by the last test.
 """
 
 from dataclasses import dataclass
@@ -37,6 +43,7 @@ from capex_engine.distributions.weibull.model import Weibull
 from capex_engine.domain.model import ForecastSettings, Portfolio, ReserveForecast, Step
 from capex_engine.domain.numerics import forecast
 from tests.domain.numerics.monte_carlo import (
+    LEVELS,
     Simulation,
     Tolerance,
     UniformLifetime,
@@ -59,7 +66,17 @@ from tests.domain.numerics.test_monte_carlo import (
     years,
 )
 
-TYPICAL: dict[str, tuple[Portfolio, int]] = dict(NO_INFLATION)
+TYPICAL: dict[str, tuple[Portfolio, int]] = {
+    **NO_INFLATION,
+    # an age that is not a whole number of weeks or months is rounded up to the next grid point
+    # (step 1), which brings the first replacement forward; 730 days of the cases above is
+    # almost exactly 24 months and hides it
+    "aged 731 days": (portfolio(event("a", Weibull(2.5, years(6)), age=Dirac(days(731)))), 20),
+    "aged 1100 days, three units": (
+        portfolio(event("a", Weibull(2.5, years(6)), age=Dirac(days(1100)), quantity=3)),
+        20,
+    ),
+}
 
 MANY_REPLACEMENTS: dict[str, tuple[Portfolio, int]] = {
     "uniform 1 to 3 years, four units": (
@@ -79,27 +96,54 @@ CASES = {**TYPICAL, **MANY_REPLACEMENTS}
 class Bound:
     """The largest drift allowed at one step, for one class of case.
 
-    `mean` and `period_mean` are shares of the simulated mean (cumulative and per period),
-    `quantile` and `period_quantile` probabilities (0.01 is one percentage point).
+    `mean` and `period_mean` are shares of the simulated mean (cumulative and per period).
+    `low`, `high`, `period_low` and `period_high` are probabilities (0.01 is one percentage
+    point) for P50, P90, P95 and P99 in that order: how far a quantile may sit below or above
+    the simulation's, in the cumulative and in the per-period view.
     """
 
     mean: float
-    quantile: float
     period_mean: float
-    period_quantile: float
+    low: tuple[float, float, float, float]
+    high: tuple[float, float, float, float]
+    period_low: tuple[float, float, float, float]
+    period_high: tuple[float, float, float, float]
 
 
-# Measured worst drift over the cases of each class (the seed and paths of test_monte_carlo.py):
-#   typical, WEEK:   mean 0.49%, quantile 0.03 pp, per period mean 1.5%, quantile 0.00 pp
-#   typical, MONTH:  mean 0.56%, quantile 0.28 pp, per period mean 4.7%, quantile 0.88 pp
-#   many, WEEK:      mean 0.47%, quantile 4.1 pp,  per period mean 1.0%, quantile 0.31 pp
-#   many, MONTH:     mean 2.1%,  quantile 19.2 pp, per period mean 3.3%, quantile 2.2 pp
+# Measured worst drift over the cases of each class (seed and paths of test_monte_carlo.py), in
+# percentage points for the quantiles P50, P90, P95, P99, always the engine below the simulation
+# unless said; every drift above is 0 or under 0.04 pp, except where listed:
+#   typical,  WEEK:  mean 0.49%, per period mean 1.5%; quantiles 0; engine above: P50 0.03 pp
+#   typical,  MONTH: mean 1.74%, per period mean 4.7%; cumulative 0.22, 0.28, 0.23, 0.02 pp;
+#                    per period 0; engine above: P99 0.88 pp
+#   many,     WEEK:  mean 0.47%, per period mean 1.0%; cumulative 4.1, 1.85, 0.84, 0.11 pp;
+#                    per period 0.31, 0, 0, 0 pp
+#   many,     MONTH: mean 2.09%, per period mean 3.3%; cumulative 19.2, 12.5, 8.5, 3.1 pp;
+#                    per period 2.2, 0.67, 0.17, 0.15 pp
 # and for DAY at most 0.04% and 0.03 pp, inside the oracle's tolerance.
+_NONE = (0.001, 0.001, 0.001, 0.001)
+_FLAT = (0.002, 0.002, 0.002, 0.002)
 BOUNDS: dict[tuple[str, Step], Bound] = {
-    ("typical", Step.WEEK): Bound(0.01, 0.005, 0.025, 0.005),
-    ("typical", Step.MONTH): Bound(0.01, 0.01, 0.07, 0.015),
-    ("many", Step.WEEK): Bound(0.01, 0.06, 0.02, 0.01),
-    ("many", Step.MONTH): Bound(0.03, 0.28, 0.05, 0.035),
+    ("typical", Step.WEEK): Bound(0.01, 0.025, _FLAT, (0.001, 0.001, 0.001, 0.001), _FLAT, _FLAT),
+    ("typical", Step.MONTH): Bound(
+        0.027,
+        0.07,
+        (0.004, 0.005, 0.004, 0.001),
+        _NONE,
+        _FLAT,
+        (0.002, 0.002, 0.002, 0.015),
+    ),
+    ("many", Step.WEEK): Bound(
+        0.01, 0.02, (0.06, 0.03, 0.015, 0.003), _NONE, (0.005, 0.002, 0.002, 0.002), _FLAT
+    ),
+    ("many", Step.MONTH): Bound(
+        0.03,
+        0.05,
+        (0.28, 0.18, 0.125, 0.05),
+        _NONE,
+        (0.035, 0.01, 0.004, 0.003),
+        _FLAT,
+    ),
 }
 
 
@@ -119,15 +163,15 @@ def run(name: str, step: Step) -> ReserveForecast:
     return forecast(p, settings, kernels())
 
 
-def worst(name: str, step: Step) -> dict[str, tuple[float, str]]:
-    """The largest drift of the case at the step for each kind of number, with where it is."""
-    found: dict[str, tuple[float, str]] = {}
+def worst(name: str, step: Step) -> dict[tuple[str, str, str], tuple[float, int]]:
+    """The largest drift of the case at the step for each (view, measure, direction), with the
+    period it is in. `measure` is "mean" or a level such as "P95"; `direction` is "" for the
+    mean and "low" or "high" for a quantile."""
+    found: dict[tuple[str, str, str], tuple[float, int]] = {}
     for d in drifts(run(name, step), simulation(name)[0]):
-        kind = ("period_" if d.view == "per period" else "") + (
-            "mean" if d.measure == "mean" else "quantile"
-        )
-        if d.size >= found.get(kind, (-1.0, ""))[0]:
-            found[kind] = (d.size, f"{d.measure} of {d.view} period {d.period}")
+        key = (d.view, d.measure, d.direction)
+        if d.size >= found.get(key, (-1.0, 0))[0]:
+            found[key] = (d.size, d.period)
     return found
 
 
@@ -137,26 +181,32 @@ def test_the_daily_step_is_within_the_oracle_tolerance(name: str) -> None:
     sim, _ = simulation(name)
     settings = ForecastSettings(start=START, horizon=years(horizon), currency=USD)
     result = forecast(p, settings, kernels())
-    assert compare(result, sim, Tolerance()) == []
+    assert [f"day step, {name!r}: {line}" for line in compare(result, sim, Tolerance())] == []
 
 
 @pytest.mark.parametrize("step", [Step.WEEK, Step.MONTH])
 @pytest.mark.parametrize("name", list(CASES))
 def test_a_coarser_step_stays_within_its_bound(name: str, step: Step) -> None:
     bound = BOUNDS[("many" if name in MANY_REPLACEMENTS else "typical", step)]
-    drift = worst(name, step)
-    problems = [
-        f"{step.value} step, {name!r}: {kind} drifted {size * 100:.2f}"
-        f"{'%' if 'mean' in kind else ' pp'} ({where}), allowed {limit * 100:.2f}"
-        for kind, limit in (
-            ("mean", bound.mean),
-            ("quantile", bound.quantile),
-            ("period_mean", bound.period_mean),
-            ("period_quantile", bound.period_quantile),
-        )
-        for size, where in [drift[kind]]
-        if size > limit
-    ]
+    problems: list[str] = []
+    for (view, measure, direction), (size, period) in worst(name, step).items():
+        per_period = view == "per period"
+        if measure == "mean":
+            limit, unit, scale = (bound.period_mean if per_period else bound.mean), "%", 100
+        else:
+            level = [f"P{x * 100:g}" for x in LEVELS].index(measure)
+            table = {
+                (False, "low"): bound.low,
+                (False, "high"): bound.high,
+                (True, "low"): bound.period_low,
+                (True, "high"): bound.period_high,
+            }
+            limit, unit, scale = table[(per_period, direction)][level], " pp", 100
+        if size > limit:
+            problems.append(
+                f"{step.value} step, {name!r}: {measure} {direction} of {view} period {period} "
+                f"drifted {size * scale:.2f}{unit}, allowed {limit * scale:.2f}{unit}"
+            )
     assert problems == []
 
 
@@ -164,7 +214,12 @@ def test_the_oracle_sees_the_error_of_the_coarse_steps() -> None:
     """The measurement is not vacuous: the quantile drift of the many-replacement cases (the
     largest of the measurement) is seen at both coarse steps, so the bounds are about something."""
     seen = {
-        step: max(worst(name, step)["quantile"][0] for name in MANY_REPLACEMENTS)
+        step: max(
+            size
+            for name in MANY_REPLACEMENTS
+            for (view, measure, _), (size, _) in worst(name, step).items()
+            if view == "cumulative" and measure != "mean"
+        )
         for step in (Step.WEEK, Step.MONTH)
     }
     # a month is off by whole percentage points where a week is off by a few, and both are seen
@@ -174,10 +229,12 @@ def test_the_oracle_sees_the_error_of_the_coarse_steps() -> None:
 
 
 def test_a_certain_lifetime_moves_whole_replacements_across_a_period_end() -> None:
-    """A certain five-year lifetime from 1 January 2030 falls on the last day of 2034 and a day
-    after it in days, and within half a step of the end of a period at the coarser steps: the
-    replacement moves to the neighbouring period, so the expected spend of a period differs by
-    whole replacements (here 1,000 each) and never by a part of one."""
+    """A certain five-year lifetime from 1 January 2030 falls a day after the end of 2034 in days,
+    and on or before it at the coarser steps (the lifetime is not rounded up to a day there): the
+    replacement moves to the neighbouring period, and later ones can come a period early or
+    past the horizon, so the expected spend of a period differs by whole replacements (here
+    1,000 each) and never by a part of one. A share of it is then 100%, so such cases are not
+    in the bounds above."""
     p = portfolio(event("a", Dirac(years(5))))
     settings = ForecastSettings(start=START, horizon=years(20), currency=USD)
     daily = forecast(p, settings, kernels())
