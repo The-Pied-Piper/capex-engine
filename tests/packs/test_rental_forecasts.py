@@ -7,6 +7,7 @@ filled in, over a 10-year horizon.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from typing import Any
@@ -79,18 +80,7 @@ def dirac(value: Duration) -> Distribution[Duration]:
 
 def with_quantity_and_age(draft: EventDraft) -> EventDraft:
     """Presets leave `quantity` and `current_age` empty; the caller fills them in."""
-    return EventDraft(
-        id=draft.id,
-        name=draft.name,
-        lifetime=draft.lifetime,
-        cost=draft.cost,
-        cost_as_of=draft.cost_as_of,
-        current_age=dirac(Duration.from_years(AGE_YEARS)),
-        quantity=QUANTITY,
-        renewal=draft.renewal,
-        category=draft.category,
-        origin=draft.origin,
-    )
+    return replace(draft, current_age=dirac(Duration.from_years(AGE_YEARS)), quantity=QUANTITY)
 
 
 def test_every_preset_has_a_stated_range_and_every_range_a_preset() -> None:

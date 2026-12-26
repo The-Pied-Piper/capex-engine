@@ -59,7 +59,8 @@ the two sides, two electric water heaters and two washers (`quantity=2`). The la
 a draft: unit B's dishwasher cost 1,150, not the preset's, so `cost=1150 USD` and
 `cost_as_of=2024-03-01` replace the preset's. One item, the wooden fence both units share, is not
 in the pack. It stands in for a `general` preset (that pack has no presets yet), so the test builds
-the draft by hand with a Weibull lifetime that is an assumption, not a sourced figure.
+the draft by hand with a Weibull lifetime that is an assumption, not a sourced figure (some preset figures, such as
+the roof's life and cost, are estimates too: each preset's `estimate` notes say which).
 
 Reserve to hold (cumulative spend over the years, in dollars):
 

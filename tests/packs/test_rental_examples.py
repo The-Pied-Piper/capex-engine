@@ -170,7 +170,7 @@ def assert_matches(actual: Any, expected: Any, where: str = "") -> None:
 def check_golden(name: str, forecast: ReserveForecast) -> None:
     actual = summarise(forecast)
     path = GOLDEN / f"{name}.json"
-    if os.environ.get("CAPEX_UPDATE_GOLDEN"):
+    if os.environ.get("CAPEX_UPDATE_GOLDEN") == "1":
         path.write_text(json.dumps(actual, indent=2) + "\n", encoding="utf-8")
     assert_matches(actual, json.loads(path.read_text(encoding="utf-8")))
 
