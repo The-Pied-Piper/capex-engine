@@ -20,7 +20,7 @@ One row per product. Costs are 2022 dollars for the unit shown, from [EIA, Mar 2
 |---|---|---|---|---|---|
 | Gas storage water heater | 40 gal | 740 low to 1,690 high (2022 current standard); EIA says the two ends are the "span of typical values" | about 15 years (storage heaters, 2024 final rule) | 14.5 (13 for the 2015 and 2020 installed base) | EIA: (15.1, 1.76, 1). LBNL: scale 11.64, shape 1.307, delay 3.196 |
 | Electric storage water heater | 36 gal | 500 low to 1,310 high (2022 current standard) | about 15 years (storage heaters) | 15.1 (13 for installed base) | EIA: (15.7, 1.57, 1). LBNL: scale 13.19, shape 1.174, delay 0 |
-| Heat pump water heater | 36 gal | 870 low to 2,230 high (2022 current standard) | not found separately | 15.1 (same as electric resistance) | none (EIA says same lifetime as electric resistance) |
+| Heat pump water heater | 36 gal | 870 low to 2,230 high (2022 typical; this table has no current-standard column) | not found separately | 15.1 (same as electric resistance) | none (EIA says same lifetime as electric resistance) |
 | Gas tankless water heater | 199 kBtu/h | 920 low to 2,860 high (2022 current standard) | about 20 years (instantaneous heaters) | 20 (19 for installed base) | EIA: (21.3, 1.76, 1) |
 | Dishwasher | standard size, 215 cycles/year | 490 (2022 current standard), 520 (2022 typical); retail 310 and 340 (EIA p. 105). DOE 2022 TSD: 441 (baseline, 2020 $) | 15.2 years (2024 rule); 15.4 years (2012 rule) | 15 | EIA: (15.9, 1.8, 1). DOE's own: not found (fragment quoted in the National Academies review, see below) |
 | Clothes washer | front-load 3.4 to 4.5 ft3; top-load 3.3 to 3.5 ft3 (capacity in the columns reported) | front-load 880 (2022 current standard), 1,130 (2022 typical); top-load 715 and 715; retail 705 / 930 and 520 / 520 (EIA pp. 101 and 102) | 13.4 years (2024 rule) | no average printed; range 6 to 17 ("span of typical values") | none published |
@@ -36,7 +36,7 @@ The ticket quoted "$750 (top-mount) to $1,130 (side-mount)" next to the gas stor
 
 **Cost.** EIA pp. 56, 62, 65, 71 and 74, 2022 dollars, read from the PDF. Each table prints two rows labelled "Total Installed Cost (2022$)". The table's note says "Ranges represent the span of typical values", so the first row is the low end and the second row the high end of that span (the numbers support this: the second row is always the larger). EIA does not say what the ends are (minimum and maximum, a percentile pair, or something else). Kind: a range of installed cost, not an average.
 
-| Equipment (EIA page, unit) | 2015 installed base, low to high | 2020 installed base, low to high | 2022 current standard, low to high |
+| Equipment (EIA page, unit) | 2015 installed base, low to high | 2020 installed base, low to high | 2022 current standard, low to high (heat pump: 2022 typical) |
 |---|---|---|---|
 | Gas storage (p. 56, 40 gal) | 1,240 to 1,240 (both rows print 1,240) | 1,650 to 2,880 | 740 to 1,690 |
 | Electric resistance storage (p. 62, 36 gal) | 590 to 940 | 710 to 1,290 | 500 to 1,310 |

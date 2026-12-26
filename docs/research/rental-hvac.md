@@ -28,7 +28,7 @@ One row per product. All costs are 2022 dollars for the unit shown.
 - EIA range: **11 to 25 years** on the 3-ton split system tables, same values on both the North and South tables, and for every year column. Source: [EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023](https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf), pp. 27 and 28. EIA's note says ranges "represent the span of typical values". It does not say whether the ends are minimum and maximum, a percentile pair, or something else. EIA gives no average on these two pages.
 - Published Weibull: LBNL fit to RECS and American Housing Survey age data, 29 observations. Median 18.04 years, shape 2.094, delay 0, scale 21.49, mean 19.03. Source: Lutz, Hopkins, Letschert, Franco and Sturges, [Using National Survey Data to Estimate Lifetimes of Residential Appliances](https://www.osti.gov/servlets/purl/1182737), LBNL, Oct 2011, Table 2. Kind of figure: fitted Weibull parameters, with the fit's mean and median. This is a Berkeley Lab research fit, not DOE's regulatory distribution; the 2011 data run to 2007. The 21-year DOE average is higher than this paper's 19.03 mean.
 
-**Installed cost** (EIA pp. 27 and 28, 2022 dollars, 3-ton split system, coil-only, SEER 13.0 to 14.0 at the current standard). Verify the column before use.
+**Installed cost** (EIA pp. 27 and 28, 2022 dollars, 3-ton split system, coil-only, SEER 13.0 to 14.0 at the current standard). **Checked against the PDF on 2026-12-26** (printed p. 27 North and p. 28 South; columns 2015 and 2020 installed base, 2022 current standard, 2022 typical): installed 4,000, 4,300, 5,250, 5,320 (North) and 4,000, 4,390, 5,310, 5,390 (South); life 11 and 25 in every column.
 - 2022 current-standard unit: **$5,250** (North), **$5,310** (South).
 - 2022 typical unit (SEER 14.1 North, 14.6 South): $5,320 (North), $5,390 (South).
 - High-efficiency (SEER 17): $5,980.
@@ -43,7 +43,7 @@ One row per product. All costs are 2022 dollars for the unit shown.
 - Check on that Weibull: a Weibull with delay 1, shape 2 and scale 15.88 has mean 1 + 15.88 × Γ(1.5) = 15.07 years (derived), slightly under the 15.3 EIA prints. The gap is small but unexplained; either the parameters were mis-transcribed by the fetch tool or EIA's average is rounded differently. Verify against p. 39.
 - LBNL fit (Lutz 2011, Table 3): fitted to 2001 to 2007 data only, 12 observations, because no single curve fit all years. Median 14.64, shape 1.525, delay 0, scale 18.62, mean 16.77. Weak: 12 observations, and the paper itself says a single survival function did not fit.
 
-**Installed cost** (EIA p. 39, 2022 dollars, 3-ton split, blower-coil). Verify the column.
+**Installed cost** (EIA p. 39, 2022 dollars, 3-ton split, blower-coil). **Checked against the PDF on 2026-12-26** (printed p. 39; columns 2015 and 2020 installed base, 2022 current standard, 2022 typical): installed 5,790, 6,880, 6,730, 6,880; average life 15.3; the footnote says (scale, shape, delay) = (15.88, 2, 1).
 - 2022 current-standard unit (SEER 14.0, HSPF 8.2): **$6,730**.
 - 2022 typical unit: $6,880. ENERGY STAR level: $6,810. High-efficiency cold-climate unit: $8,620.
 - Also on other pages (read at lower confidence, not checked in detail): ductless mini-split about $2,030 (p. 43), ground-source about $14,900 (p. 45).
@@ -56,7 +56,7 @@ One row per product. All costs are 2022 dollars for the unit shown.
 - EIA range: **17 to 26 years** (North) and **16 to 25 years** (rest of country). EIA says only that the range is "the span of typical values". Because the footnote says the range came from the Weibull, the ends are some quantile pair of that Weibull, but which pair is not stated. Do not treat them as P10 and P90 without saying it is an assumption.
 - Published Weibull: LBNL (Lutz 2011, Table 4), gas furnaces, 29 observations. Median 22.61, shape 2.218, delay 0, scale 26.68, mean 23.63. Fit mean is about two years above DOE's 21.4.
 
-**Installed cost** (EIA pp. 10 and 11, 2022 dollars, 80 kBtu/h input). Verify the column.
+**Installed cost** (EIA pp. 10 and 11, 2022 dollars, 80 kBtu/h input). **Checked against the PDF on 2026-12-26** (printed p. 10 North and p. 11 rest of country; columns 2015 and 2020 installed base, 2022 current standard, 2022 typical, then ENERGY STAR and high): installed 2,880, 2,880, 3,690, 4,130, 4,150, 4,320 (North) and 2,380, 2,380, 3,690, 4,130, 4,130, 4,320 (rest of country); life 17 to 26 (North) and 16 to 25.
 - 2022 current-standard unit (80% AFUE): **$3,690** (both regions). This is the figure quoted in the ticket.
 - 2022 typical unit (90% AFUE): $4,130. ENERGY STAR (95% AFUE, North): $4,150. 99% AFUE: $4,320.
 - Retail equipment alone: $1,080 for the current-standard unit.

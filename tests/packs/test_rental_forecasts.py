@@ -39,6 +39,9 @@ SETTINGS = ForecastSettings(
 # of 10 or a lifetime scale read in the wrong unit. Two blocks catch a lifetime that moves spend
 # from one half of the horizon to the other.
 EXPECTED_SPEND_RANGE: dict[str, tuple[tuple[int, int], tuple[int, int]]] = {
+    "rental.hvac-central-ac": ((1300, 2400), (2200, 4000)),
+    "rental.hvac-heat-pump": ((2700, 4900), (4200, 7500)),
+    "rental.hvac-gas-furnace": ((620, 1200), (1100, 2100)),
     "rental.water-heater-gas-storage": ((570, 1100), (770, 1400)),
     "rental.water-heater-electric-storage": ((420, 760), (540, 970)),
     "rental.water-heater-heat-pump": ((720, 1300), (930, 1700)),

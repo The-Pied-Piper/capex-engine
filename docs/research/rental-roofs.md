@@ -13,8 +13,8 @@ Retrieved: 2026-12-26, through a fetch tool that returns a text summary of a sto
 
 | Item | Figure | Kind | Applies to | Source |
 | --- | --- | --- | --- | --- |
-| Asphalt-shingle roof life, hail-prone states | 15 years | average; "lifespan" is not defined in the report | US hail-prone states | Verisk 2025, p. 13 |
-| Asphalt-shingle roof life, Nevada, Arizona, Utah | 22 years | average, same caveat | NV, AZ, UT | Verisk 2025, p. 13 |
+| Roof life, hail-prone states | 15 years | average; "lifespan" is not defined in the report and names no roof material (the same page discusses asphalt shingles) | US hail-prone states | Verisk 2025, p. 13 |
+| Roof life, Nevada, Arizona, Utah | 22 years | average, same caveats | NV, AZ, UT | Verisk 2025, p. 13 |
 | Share of US asphalt-shingle homes with under 4 years of life left | 29% | share (not a lifetime) | US | Verisk 2025, p. 13 |
 | Roof replacement cost | $17,631 | average of insurance claim estimates (Xactimate), not a price paid; roof type and size not stated | US carriers in Verisk's data, 2025 | Verisk 2025, p. 3 |
 | Roof cost, AHS (owners) | median $10,000 (2021 to 2023); JCHS average $8,207 (appears to be 2019) | median; average | US owners, "added or replaced" | Census 2023 infographic; JCHS 2021 p. 12 |
