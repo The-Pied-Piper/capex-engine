@@ -349,3 +349,85 @@ def test_a_horizon_past_the_last_date_is_refused() -> None:
         forecast(
             portfolio(event()), settings(start=date(9999, 6, 1), horizon=days(4380)), kernels()
         )
+
+
+@pytest.mark.parametrize("step", list(Step))
+@pytest.mark.parametrize("years", [1, 2, 5, 9, 10, 30])
+@pytest.mark.parametrize("report_period", list(Period))
+def test_ordinary_horizons_run_at_every_step_and_report_period(
+    years: int, step: Step, report_period: Period
+) -> None:
+    result = forecast(
+        portfolio(event(lifetime=Dirac(Duration.from_years(2)), cost=100)),
+        settings(horizon=Duration.from_years(years), time_step=step, report_period=report_period),
+        kernels(),
+    )
+    assert result.per_period[0].start == START
+    horizon_end = START + timedelta(days=-(-years * 36525 // 100) - 1)
+    assert result.per_period[-1].end == horizon_end
+    # a replacement every two years, whatever the step: the spend adds up, to within a step
+    expected = float(result.cumulative[-1].expected.amount)
+    assert expected == pytest.approx(100 * (years // 2), abs=100)
+
+
+@pytest.mark.parametrize("step", [Step.WEEK, Step.MONTH])
+def test_a_period_without_a_grid_point_of_its_own_spends_nothing(step: Step) -> None:
+    # a 10-day last period, or a calendar month shorter than the step, can share a point
+    result = forecast(
+        portfolio(event(lifetime=Dirac(days(3)), cost=100)),
+        settings(
+            start=date(2030, 1, 1), horizon=days(65), time_step=step, report_period=Period.MONTH
+        ),
+        kernels(),
+    )
+    assert [d.start for d in result.per_period] == [
+        date(2030, 1, 1),
+        date(2030, 2, 1),
+        date(2030, 3, 1),
+    ]
+    spends = [float(d.expected.amount) for d in result.per_period]
+    cumulative = [float(d.expected.amount) for d in result.cumulative]
+    assert sum(spends) == pytest.approx(cumulative[-1])
+    assert cumulative == sorted(cumulative)
+    assert cumulative[-1] > 0
+
+
+def test_a_fractional_horizon_is_the_same_as_its_whole_day() -> None:
+    whole = forecast(
+        portfolio(event(lifetime=Dirac(days(365)))), settings(horizon=days(365)), kernels()
+    )
+    fraction = Duration(Decimal("364.2"))
+    short = forecast(
+        portfolio(event(lifetime=Dirac(days(365)))), settings(horizon=fraction), kernels()
+    )
+    assert short == whole
+
+
+def test_a_replacement_at_a_period_boundary_belongs_to_the_earlier_period() -> None:
+    # the boundary is 365 days from 1 Jan 2030, so day 365 closes 2030 and day 366 is in 2031
+    on = forecast(
+        portfolio(event(lifetime=Dirac(days(365)))), settings(horizon=days(700)), kernels()
+    )
+    after = forecast(
+        portfolio(event(lifetime=Dirac(days(366)))), settings(horizon=days(700)), kernels()
+    )
+    assert [float(d.expected.amount) for d in on.per_period] == pytest.approx([1000, 0], abs=1e-6)
+    assert [float(d.expected.amount) for d in after.per_period] == pytest.approx(
+        [0, 1000], abs=1e-6
+    )
+
+
+@pytest.mark.parametrize("units", [1, 50])
+def test_a_certain_spend_has_a_table_that_starts_and_ends_on_it(units: int) -> None:
+    result = forecast(portfolio(event(quantity=units)), settings(), kernels())
+    spent = usd(1000 * units)
+    table = result.per_period[4].table
+    assert table[0] == (0.0, spent) and table[-1] == (1.0, spent)
+    assert result.per_period[4].quantile(0.0) == result.per_period[4].quantile(1.0) == spent
+
+
+def test_a_cost_in_another_currency_is_refused() -> None:
+    yen = Money(Decimal(1000), Currency("JPY"))
+    bad = dataclasses.replace(event(), cost=Dirac(yen))
+    with pytest.raises(ValueError, match="JPY"):
+        forecast(portfolio(bad), settings(), kernels())

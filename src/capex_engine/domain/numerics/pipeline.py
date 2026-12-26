@@ -90,10 +90,17 @@ def forecast(
         raise ValueError("event ids must be unique")
     tolerance = settings.tail_tolerance
     step = _STEP_DAYS[settings.time_step]
-    horizon = float(settings.horizon.days)
-    time_grid = Grid(Unit.TIME, step, math.ceil(horizon / step - 1e-9) + 1)
-    periods = _periods(settings.start, settings.horizon.days, settings.report_period)
-    ends = [int(math.floor(period.end_day / step + 0.5)) for period in periods]
+    for e in events:
+        for value in e.cost.params().values():
+            if isinstance(value, Money) and value.currency != settings.currency:
+                raise ValueError(
+                    f"event {e.id!r} has a cost in {value.currency} but the forecast is in "
+                    f"{settings.currency}"
+                )
+    whole = math.ceil(settings.horizon.days)  # the horizon is read as whole days, rounded up
+    time_grid = Grid(Unit.TIME, step, math.ceil(whole / step - 1e-9) + 1)
+    periods = _periods(settings.start, whole, settings.report_period)
+    ends, owner, owned = _period_ends(periods, step, time_grid.size)
 
     lifetimes = [
         discretise_lifetimes(e.lifetime, e.current_age, kernels, time_grid, tolerance)
@@ -130,18 +137,30 @@ def forecast(
     per_period: tuple[PeriodDistribution, ...] = ()
     cumulative: tuple[PeriodDistribution, ...] = ()
     if View.PER_PERIOD in settings.views:
+        nothing = Pmf(money, np.eye(1, money.size)[0])  # a period with no grid point of its own
         per_period = tuple(
-            _distribution(period.first, period, pmf, row, ids, currency)
-            for period, pmf, row in zip(
-                periods, portfolio_spend.per_period, portfolio_spend.drivers, strict=True
+            _distribution(period.first, period, pmf, row, ids, currency, tolerance)
+            for period, pmf, row in (
+                (
+                    period,
+                    portfolio_spend.per_period[k] if has_own else nothing,
+                    portfolio_spend.drivers[k] if has_own else (0.0,) * len(ids),
+                )
+                for period, k, has_own in zip(periods, owner, owned, strict=True)
             )
         )
     if View.CUMULATIVE in settings.views:
         cumulative = tuple(
-            _distribution(settings.start, period, pmf, row, ids, currency)
-            for period, pmf, row in zip(
-                periods, portfolio_spend.cumulative, portfolio_spend.cumulative_drivers, strict=True
+            _distribution(
+                settings.start,
+                period,
+                portfolio_spend.cumulative[k],
+                portfolio_spend.cumulative_drivers[k],
+                ids,
+                currency,
+                tolerance,
             )
+            for period, k in zip(periods, owner, strict=True)
         )
     return ReserveForecast(per_period=per_period, cumulative=cumulative)
 
@@ -191,11 +210,35 @@ def _inflate(
     ]
 
 
-def _periods(start: date, horizon_days: Decimal, period: Period) -> tuple[_Period, ...]:
+def _period_ends(
+    periods: Sequence[_Period], step: float, size: int
+) -> tuple[list[int], list[int], list[bool]]:
+    """Where each period ends on the time grid: `(ends, owner, owned)`.
+
+    A period ends at the grid point nearest its end day, and the last one at the last point, so
+    the whole horizon is counted. A period that would end on the same point as the one before
+    (a short last period, or a month against a month-long step) has no grid point of its own:
+    it is left out of `ends`, so it spends nothing and its cumulative spend is the earlier
+    period's. `owner[j]` is the index in `ends` of the last end at or before period `j`, and
+    `owned[j]` says whether period `j` has an end of its own.
+    """
+    ends: list[int] = []
+    owner: list[int] = []
+    owned: list[bool] = []
+    for j, period in enumerate(periods):
+        point = size - 1 if j == len(periods) - 1 else int(math.floor(period.end_day / step + 0.5))
+        has_own = point > (ends[-1] if ends else -1)
+        if has_own:
+            ends.append(point)
+        owner.append(len(ends) - 1)
+        owned.append(has_own)
+    return ends, owner, owned
+
+
+def _periods(start: date, whole: int, period: Period) -> tuple[_Period, ...]:
     """The reporting periods from `start` up to the horizon: whole calendar months, quarters or
     years counted from `start` (a start on the 31st gives the last day of shorter months), the
     last one cut short where the horizon ends. A horizon is cut at a whole day, rounded up."""
-    whole = math.ceil(horizon_days)
     months = _MONTHS[period]
     found: list[_Period] = []
     try:
@@ -203,7 +246,7 @@ def _periods(start: date, horizon_days: Decimal, period: Period) -> tuple[_Perio
             following = _add_months(start, (len(found) + 1) * months)
             offset = (following - start).days
             if offset >= whole:
-                found.append(_Period(first, start + timedelta(days=whole - 1), float(horizon_days)))
+                found.append(_Period(first, start + timedelta(days=whole - 1), float(whole)))
             else:
                 found.append(_Period(first, following - timedelta(days=1), float(offset)))
     except OverflowError:
@@ -224,11 +267,15 @@ def _distribution(
     drivers: Sequence[float],
     ids: Sequence[str],
     currency: Currency,
+    tolerance: float,
 ) -> PeriodDistribution:
     """A spend `Pmf` as a plain quantile table, with its expectation and each event's share."""
     grid = pmf.grid
     probabilities = pmf.probabilities
-    support = np.flatnonzero(probabilities)
+    # the ends of the table are the smallest and largest spend that is more than FFT noise
+    support = np.flatnonzero(probabilities > tolerance * 1e-3)
+    if support.size == 0:
+        support = np.flatnonzero(probabilities)
     cumulative = np.cumsum(probabilities) / pmf.total  # the cost tail left off the grid is cut
     at = np.clip(np.searchsorted(cumulative, _LEVELS, side="left"), support[0], support[-1])
     amounts = {int(i): _money(grid.start + grid.step * int(i), currency) for i in np.unique(at)}
