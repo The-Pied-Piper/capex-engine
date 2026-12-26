@@ -367,3 +367,58 @@ def compare(result: ReserveForecast, simulation: Simulation, tolerance: Toleranc
                         f"{low:.2f} to {high:.2f} (allowed {floor:.2f} to {ceiling:.2f})"
                     )
     return problems
+
+
+@dataclass(frozen=True, slots=True)
+class Drift:
+    """How far one quantile of `forecast()` is from the simulation: `measure` is the level such as
+    "P95" and `size` a probability (0.01 is one percentage point). `view` is "per period" or
+    "cumulative", `period` the index."""
+
+    view: str
+    period: int
+    measure: str
+    size: float
+    direction: str = ""
+    """For a quantile, "low" if the engine's amount is below the simulation's and "high" if above
+    (a high quantile can only be too high by `1 - level`, so the two need their own bounds)."""
+
+
+def drifts(result: ReserveForecast, simulation: Simulation) -> list[Drift]:
+    """The drift of `result` from `simulation`, for each of `LEVELS` of every period in both
+    views, with the simulation's own noise taken off (four standard errors). The mean is not here:
+    its drift is read against the daily forecast, which has no noise (`test_time_step.py`).
+
+    A quantile drifts by the probability it is off: the engine's amount `g` for the level `p`
+    sits in the simulation at probabilities from `below` (spend under `g`) to `above` (spend at
+    or under `g`), and the drift is how far `p` lies outside that span. A probability and not a
+    share of the amount, because a spend that is discrete (a certain cost) or zero makes a share
+    meaningless. The last period, when the horizon cuts it shorter than 30 days (a stub), is
+    skipped altogether: it holds almost no spend, and the roll-up gives it to a grid point that
+    can be days away.
+    """
+    n = simulation.paths
+    found: list[Drift] = []
+    views = (
+        ("per period", result.per_period, simulation.per_period),
+        ("cumulative", result.cumulative, simulation.cumulative),
+    )
+    for view, periods, samples in views:
+        for j, distribution in enumerate(periods):
+            reported = result.per_period[j]
+            if j == len(periods) - 1 and (reported.end - reported.start).days + 1 < 30:
+                continue
+            draws = np.sort(samples[j])
+            for level in LEVELS:
+                amount = float(distribution.quantile(level).amount)
+                below = float(np.searchsorted(draws, amount - 0.005, side="left")) / n
+                above = float(np.searchsorted(draws, amount + 0.005, side="right")) / n
+                band = 4.0 * math.sqrt(level * (1 - level) / n)
+                low, high = level - above, below - level
+                gap = max(low, high, 0.0) - band
+                found.append(
+                    Drift(
+                        view, j, f"P{level * 100:g}", max(gap, 0.0), "low" if low > high else "high"
+                    )
+                )
+    return found
