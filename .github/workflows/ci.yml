@@ -37,7 +37,7 @@ jobs:
         run: uv python install ${{ matrix.python-version }}
 
       - name: Install dependencies
-        run: uv sync --python ${{ matrix.python-version }} --extra dev --locked
+        run: uv sync --python ${{ matrix.python-version }} --extra dev --locked ${{ matrix.python-version == '3.12' && '--group cross-check' || '' }}
 
       # Static checks do not depend on the interpreter (ruff and mypy target 3.12 in
       # pyproject.toml), so they run once, on the lowest version.
@@ -58,4 +58,4 @@ jobs:
         run: uv run --locked --extra dev lint-imports
 
       - name: Test
-        run: uv run --python ${{ matrix.python-version }} --locked --extra dev python -m pytest
+        run: uv run --python ${{ matrix.python-version }} --locked --extra dev ${{ matrix.python-version == '3.12' && '--group cross-check' || '' }} python -m pytest
