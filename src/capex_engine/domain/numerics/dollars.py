@@ -28,6 +28,9 @@ MAX_MONEY_POINTS = 1 << 22
 """The most points the money grid may have. The automatic step widens to stay within it."""
 
 _PROBE_POINTS = 1 << 16
+_ROUNDING_SLACK = 1e-12
+"""`sum()` and `cumsum()` round differently, so a probe that holds all but the tolerance can
+still look a hair short of it; this is how much shortfall is let through."""
 _MAX_PROBE_DOUBLINGS = 64
 
 
@@ -43,6 +46,21 @@ class SpendBound:
     """A cost that holds all but the tail tolerance of one replacement's probability."""
     replacements: int
     """The most replacements counted, times the quantity."""
+
+    def inflated(self, smallest: float, largest: float) -> SpendBound:
+        """The same bound for a cost that inflation scales by a factor between `smallest` and
+        `largest` (see `factor_bounds`): a mean no lower than the smallest factor allows and a
+        largest cost no lower than the largest one makes it, so the money grid holds the
+        inflated spend of every scenario."""
+        if not 0 < smallest <= largest:
+            raise ValueError(
+                f"factors must satisfy 0 < smallest <= largest, got {smallest}, {largest}"
+            )
+        return SpendBound(
+            mean_cost=self.mean_cost * smallest,
+            max_cost=self.max_cost * largest,
+            replacements=self.replacements,
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,16 +99,15 @@ def spend_bound(
     for _ in range(_MAX_PROBE_DOUBLINGS):
         probe = Grid(Unit.MONEY, step, _PROBE_POINTS)
         pmf = kernel.discretise(cost, probe)
-        if pmf.total >= 1 - tail_tolerance:
+        if pmf.total >= 1 - tail_tolerance - _ROUNDING_SLACK:
             break
         step *= 2
     else:
         raise ValueError(f"the cost has more than {tail_tolerance} of its probability beyond reach")
     probabilities = pmf.probabilities
     mean = float(np.dot(probabilities, probe.points()) / pmf.total)
-    upper = float(
-        probe.points()[int(np.searchsorted(np.cumsum(probabilities), 1 - tail_tolerance))]
-    )
+    reached = int(np.searchsorted(np.cumsum(probabilities), 1 - tail_tolerance))
+    upper = float(probe.points()[min(reached, probe.size - 1)])
     replacements = counts.at_least.shape[0]
     return SpendBound(
         mean_cost=max(mean - step, mean / 2),
@@ -217,8 +234,12 @@ def asset_spend(
         return AssetSpend(per_period=(), cumulative=())
     cumulative = tuple(spend(_exactly(counts.at_least[:, end])) for end in ends)
     # fits[m, x] = P(m later lifetimes fit within x points), for m = 0, 1, ...; shared by periods
-    rest = replacement_counts(Lifetimes(lifetimes.later, lifetimes.later), tail_tolerance)
-    fits = np.vstack((np.ones((1, time_grid.size)), rest.at_least[: max(most - 1, 0)]))
+    # (only `most - 1` rows are used, so counting stops there: the later lifetimes alone can
+    # make more than MAX_REPLACEMENTS rows although the asset's own counts are fine)
+    rest = replacement_counts(
+        Lifetimes(lifetimes.later, lifetimes.later), tail_tolerance, max(most - 1, 0)
+    )
+    fits = np.vstack((np.ones((1, time_grid.size)), rest.at_least))
     per_period = tuple(
         spend(_exactly(_period_at_least(lifetimes, counts, fits, start, end)))
         for start, end in zip((-1, *ends[:-1]), ends, strict=True)

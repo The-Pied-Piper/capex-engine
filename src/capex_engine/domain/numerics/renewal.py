@@ -27,7 +27,9 @@ class ReplacementCounts:
     at_least: NDArray[np.float64]
 
 
-def replacement_counts(lifetimes: Lifetimes, tail_tolerance: float) -> ReplacementCounts:
+def replacement_counts(
+    lifetimes: Lifetimes, tail_tolerance: float, row_limit: int | None = None
+) -> ReplacementCounts:
     """P(at least n replacements by t), for each `n` and each point `t` of the lifetimes' grid.
 
     The time of the n-th replacement is the first lifetime plus `n - 1` later ones, so its
@@ -36,6 +38,8 @@ def replacement_counts(lifetimes: Lifetimes, tail_tolerance: float) -> Replaceme
     convolution is done with an FFT. Counting stops at the first `n` whose probability by the
     end of the grid is below `tail_tolerance`. A lifetime that can end at once (mass on grid
     point 0) can need very many counts; more than `MAX_REPLACEMENTS` raises `ValueError`.
+    With a `row_limit`, counting stops quietly once that many rows are made, for a caller that
+    uses no more; the limit is not checked against `MAX_REPLACEMENTS`.
 
     The lifetimes sit on grid points, so the n-th replacement time is a sum of `n` rounded
     values; the rounding is the `time_step` accuracy knob, and it adds up with `n`.
@@ -51,11 +55,11 @@ def replacement_counts(lifetimes: Lifetimes, tail_tolerance: float) -> Replaceme
 
     current = lifetimes.first.probabilities  # the time of replacement n, as probabilities
     rows: list[NDArray[np.float64]] = []
-    while True:
+    while row_limit is None or len(rows) < row_limit:
         by_time = np.minimum(np.cumsum(current), 1.0)
         if by_time[-1] < tail_tolerance:
             break
-        if len(rows) >= MAX_REPLACEMENTS:
+        if row_limit is None and len(rows) >= MAX_REPLACEMENTS:
             raise ValueError(
                 f"more than {MAX_REPLACEMENTS} replacements are possible inside the grid; "
                 "the lifetime is too short for the time step"

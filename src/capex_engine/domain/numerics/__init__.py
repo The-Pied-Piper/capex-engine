@@ -11,6 +11,13 @@ from capex_engine.domain.numerics.dollars import (
 from capex_engine.domain.numerics.grid import Grid, Unit
 from capex_engine.domain.numerics.kernel import Kernel, KernelRegistry
 from capex_engine.domain.numerics.pmf import Pmf
+from capex_engine.domain.numerics.quadrature import (
+    Scenario,
+    factor_bounds,
+    inflate_spend,
+    inflation_factors,
+    inflation_scenarios,
+)
 from capex_engine.domain.numerics.renewal import ReplacementCounts, replacement_counts
 
 __all__ = [
@@ -21,10 +28,15 @@ __all__ = [
     "Lifetimes",
     "Pmf",
     "ReplacementCounts",
+    "Scenario",
     "SpendBound",
     "Unit",
     "asset_spend",
     "discretise_lifetimes",
+    "factor_bounds",
+    "inflate_spend",
+    "inflation_factors",
+    "inflation_scenarios",
     "money_grid",
     "replacement_counts",
     "spend_bound",

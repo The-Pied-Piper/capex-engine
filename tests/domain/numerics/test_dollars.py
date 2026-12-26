@@ -423,3 +423,44 @@ def test_a_given_step_in_yen_is_in_whole_yen_and_the_automatic_step_is_at_least_
     bounds = [SpendBound(mean_cost=50.0, max_cost=60.0, replacements=3)]
     assert money_grid(bounds, Money(Decimal(5), jpy), jpy).step == 5.0
     assert money_grid(bounds, None, jpy).step == 1.0  # 0.5% of 50 would be below one yen
+
+
+class _RoundingKernel:
+    """A cost whose probe grid holds all but 1e-15 by `sum()` but not by `cumsum()`."""
+
+    def __init__(self, tolerance: float) -> None:
+        rng = np.random.default_rng(1)
+        for _ in range(2):  # the second draw is the first that rounds this way
+            p = rng.random(1 << 16)
+            p = p / p.sum() * (1 - tolerance * rng.random())
+        self.probabilities = p
+        assert p.sum() >= 1 - tolerance > np.cumsum(p)[-1]  # the rounding this test is about
+
+    def discretise(self, dist: Distribution[Money], grid: Grid) -> Pmf:
+        return Pmf(grid, self.probabilities)
+
+
+def test_spend_bound_works_when_sum_and_cumsum_round_differently() -> None:
+    # At a tolerance near 1e-15 the probe is accepted by its sum, but its running total never
+    # reaches 1 - tolerance, and the bound's index used to run one past the last probe point
+    # (a bare IndexError).
+    registry = kernels()
+    registry.register("exponential", _RoundingKernel(1e-15))
+    life = spike(time_grid(101), 10)
+    _, counts = counts_of(life, life)
+    bound = spend_bound(_Exponential(), counts, 1, registry, 1e-15)
+    assert bound.max_cost == (1 << 16) - 1  # the last probe point
+    assert bound.mean_cost > 0
+
+
+def test_an_asset_is_not_rejected_for_the_replacements_of_its_later_lifetimes_alone() -> None:
+    # The first lifetime is long, so the asset has 600 replacements in 1,200 days. Later
+    # lifetimes of one day alone would make 1,199 rows, more than MAX_REPLACEMENTS, though
+    # only 599 of them are used.
+    grid = time_grid(1200)
+    lifetimes, counts = counts_of(spike(grid, 600), spike(grid, 1))
+    assert counts.at_least.shape[0] == 600
+    cost = spike(Grid(Unit.MONEY, 1.0, 601), 1)
+    spend = asset_spend(lifetimes, counts, cost, [1199], TOL)
+    assert mean_of(spend.cumulative[0]) == pytest.approx(600.0)
+    assert mean_of(spend.per_period[0]) == pytest.approx(600.0)
