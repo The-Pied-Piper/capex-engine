@@ -8,7 +8,9 @@ broken packs to prove it fails.
 from __future__ import annotations
 
 import math
+from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -16,13 +18,14 @@ from capex_engine import registrations
 from capex_engine.adapters.outbound.preset_packs import PresetPacks
 from capex_engine.adapters.outbound.yaml_preset_source import PresetFileError, YamlPresetSource
 from capex_engine.domain.model import (
+    Distribution,
     DistributionFamily,
     Duration,
     FamilyRegistry,
     Money,
-    Param,
     Preset,
     Quantiles,
+    Rate,
 )
 from capex_engine.factory import build_families
 from tests.adapters.outbound.test_preset_packs import PACK, make_pack
@@ -31,17 +34,30 @@ MAX_MISFIT = 0.05
 """The largest misfit a fitted preset may have (see architecture.md, Published figures)."""
 
 REL_TOL = 0.01
-"""How far a stored param may be from a fresh fit. A pack rounds what the fitter prints."""
+"""How far the stored curve's P10, P50 and P90 may be from a fresh fit's (architecture.md)."""
 
 
-def _number(value: Param) -> float:
-    if isinstance(value, Money):
-        return float(value.amount)
-    if isinstance(value, float | int):
-        return float(value)
-    if isinstance(value, Duration):
-        return float(value.days)
-    return float(value)  # a Rate
+def _percentile(
+    dist: Distribution[Any], probability: float, like: Duration | Money | Rate
+) -> float:
+    """The value at `probability`, found by bisecting `cdf` (the protocol has no `quantile`).
+
+    `like` says what kind of value to ask `cdf` about: a Duration (in days), Money or a Rate.
+    """
+
+    def ask(x: float) -> float:
+        value = Decimal(repr(x))
+        if isinstance(like, Money):
+            return dist.cdf(Money(value, like.currency))
+        return dist.cdf(Duration(value) if isinstance(like, Duration) else value)
+
+    low, high = 0.0, 1.0
+    while ask(high) < probability and high < 1e12:
+        high *= 2
+    for _ in range(200):
+        mid = (low + high) / 2
+        low, high = (mid, high) if ask(mid) < probability else (low, mid)
+    return high
 
 
 def _fit_problems(preset: Preset, families: FamilyRegistry) -> list[str]:
@@ -60,22 +76,22 @@ def _fit_problems(preset: Preset, families: FamilyRegistry) -> list[str]:
             continue
         if fit.misfit > MAX_MISFIT:
             problems.append(f"{where}: misfit {fit.misfit:.3f} is above {MAX_MISFIT}")
-        fitted, given = fit.distribution.params(), stored.params()
-        if set(fitted) != set(given):
-            problems.append(f"{where}: params {sorted(given)} differ from fit {sorted(fitted)}")
-            continue
-        for key, value in given.items():
-            want = _number(fitted[key])
-            if not math.isclose(_number(value), want, rel_tol=REL_TOL, abs_tol=1e-9):
+        for probability in (0.1, 0.5, 0.9):
+            got = _percentile(stored, probability, quantiles.p50)
+            want = _percentile(fit.distribution, probability, quantiles.p50)
+            if not math.isclose(got, want, rel_tol=REL_TOL):
                 problems.append(
-                    f"{where}: param {key} is {_number(value):g} but fitting fitted_from gives "
-                    f"{want:g}"
+                    f"{where}: P{round(probability * 100)} is {got:g} but fitting fitted_from "
+                    f"gives {want:g}"
                 )
     return problems
 
 
 def check_packs(packs: PresetPacks, families: FamilyRegistry) -> list[str]:
-    """One message per problem in `packs`, each naming the preset. Empty when all is well."""
+    """Every problem in `packs`, each naming the preset. Empty when all is well.
+
+    A pack file that fails to load gives one message, since nothing can be read from it.
+    """
     try:
         source = YamlPresetSource(packs.roots(), families)
     except PresetFileError as exc:  # a missing source or blank estimate note fails to load
@@ -100,6 +116,7 @@ def test_every_shipped_preset_has_a_source_and_reproducible_fits() -> None:
 
 
 def _check(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, yaml_text: str) -> list[str]:
+    tmp_path.mkdir(parents=True, exist_ok=True)
     pack = make_pack(tmp_path, monkeypatch, "broken_pack")
     (Path(pack.__path__[0]) / "presets.yaml").write_text(yaml_text, encoding="utf-8")
     return check_packs(PresetPacks((pack,)), build_families())
@@ -167,7 +184,9 @@ def _right_params() -> str:
     )
     assert fit is not None
     params = fit.distribution.params()
-    return f"{{ shape: {params['shape']}, scale: {_number(params['scale']) / 365.25}y }}"
+    scale = params["scale"]
+    assert isinstance(scale, Duration)
+    return f"{{ shape: {params['shape']}, scale: {scale.days / Decimal('365.25')}y }}"
 
 
 def test_params_that_match_their_fitted_from_pass(
@@ -182,7 +201,7 @@ def test_params_that_do_not_match_fitted_from_fail_and_are_named(
     problems = _check(tmp_path, monkeypatch, _fitted("{ shape: 3.0, scale: 8.0y }"))
     assert problems
     assert all("temp.widget: lifetime" in p for p in problems)
-    assert any("param" in p for p in problems)
+    assert any(" is " in p and "fitting fitted_from gives" in p for p in problems)
 
 
 def test_a_misfit_above_the_limit_fails_and_is_named(
@@ -192,3 +211,46 @@ def test_a_misfit_above_the_limit_fails_and_is_named(
     text = _fitted("{ shape: 3.0, scale: 8.0y }", p10="5y", p50="5.1y", p90="30y")
     problems = _check(tmp_path, monkeypatch, text)
     assert any("temp.widget: lifetime: misfit" in p for p in problems)
+
+
+def _check_fit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, years: tuple[str, str, str], params: str
+) -> list[str]:
+    text = _fitted(params, p10=years[0], p50=years[1], p90=years[2])
+    return _check(tmp_path, monkeypatch, text)
+
+
+def test_the_curves_are_compared_at_their_percentiles_not_their_params(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Fitting 8/9/10y gives shape 13.99. Shape 14.2 is 1.5% off but the curve barely moves.
+    ok = _check_fit(tmp_path, monkeypatch, ("8y", "9y", "10y"), "{ shape: 14.2, scale: 9.35y }")
+    assert ok == []
+
+
+def test_percentiles_just_inside_and_just_outside_one_percent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    years = ("4y", "6y", "9y")
+    # The exact fit is shape 3.86576 and scale 6.99706y; scale moves every percentile equally.
+    inside = _check_fit(tmp_path, monkeypatch, years, "{ shape: 3.86576, scale: 7.03y }")
+    assert inside == []
+    outside = _check_fit(tmp_path / "x", monkeypatch, years, "{ shape: 3.86576, scale: 7.08y }")
+    assert any("P50" in p and "temp.widget: lifetime" in p for p in outside)
+    # Params within 1% of the fit but P10 1.5% off: the percentile rule fails it.
+    assert _check_fit(tmp_path / "y", monkeypatch, years, "{ shape: 3.83, scale: 6.93y }")
+
+
+def test_misfit_just_under_and_just_over_the_limit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Each uses its own fitted params, so the misfit is the only problem.
+    under = _check_fit(
+        tmp_path, monkeypatch, ("4y", "6y", "9.25y"), "{ shape: 3.74846, scale: 7.0953y }"
+    )
+    assert under == []
+    over = _check_fit(
+        tmp_path / "x", monkeypatch, ("4y", "6y", "9.3y"), "{ shape: 3.72621, scale: 7.1148y }"
+    )
+    assert len(over) == 1
+    assert "misfit" in over[0]
