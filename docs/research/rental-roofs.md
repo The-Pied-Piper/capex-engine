@@ -16,18 +16,18 @@ Retrieved: 2026-12-26, through a fetch tool that returns a text summary of a sto
 | Asphalt-shingle roof life, hail-prone states | 15 years | average; "lifespan" is not defined in the report | US hail-prone states | Verisk 2025, p. 13 |
 | Asphalt-shingle roof life, Nevada, Arizona, Utah | 22 years | average, same caveat | NV, AZ, UT | Verisk 2025, p. 13 |
 | Share of US asphalt-shingle homes with under 4 years of life left | 29% | share (not a lifetime) | US | Verisk 2025, p. 13 |
-| Roof replacement cost | $17,631 | average; Verisk calls it "average roof replacement costs" (2025). Whether it covers shingle only, and the unit (whole roof, typical home size), is not stated in the pages read | US, 2025 dollars | Verisk 2025, p. 3 |
-| Roof replacement cost, 2021 to 2024 | $15,867 | average of the years 2021 to 2024 | US, nominal dollars of each year | Verisk 2025, p. 11 |
+| Roof replacement cost | $17,631 | average of insurance claim estimates (Xactimate), not a price paid; roof type and size not stated | US carriers in Verisk's data, 2025 | Verisk 2025, p. 3 |
+| Roof replacement cost, 2021 to 2024 | $15,867 | four-year average of claim estimates | same | Verisk 2025, p. 12 |
 | Swiss roof life (flat and sloping together) | P25 37, median 55, P75 80 years | Kaplan-Meier quartiles, with censoring | Switzerland, owner-occupied, all roof types | Volland et al. 2020, Table 2 |
 | Swiss roof life, literature | sloping roof 40, flat roof 25 to 30 | norm and literature medians/averages | Switzerland | Table 1, p. 94 of the published version (DUREE, SIA 2032, CRB) |
-| Roof, InterNACHI | architectural 30, 3-tab 20 | opinion (from the ticket; not re-read) | US | InterNACHI |
+| Roof, InterNACHI | architectural asphalt 30, 3-tab 20 (other types below) | opinion guideline | US, general | InterNACHI |
 
 ## Verisk, State of America's Roofs (2025)
 
-- **Lifespan.** "Hail-prone states: Average 15-year roof lifespan" and "Western states (Nevada, Arizona, Utah): Average 22-year lifespan" (p. 13). Kind: average. **The report does not define "lifespan" or "remaining useful life"** (the tool found no definition); its only methodology note is for roof age: "Determined by permit data, aerial imagery, assessor records, real estate transactions, and claims history". We cannot say whether a lifespan is time to replacement, time to a claim, or an insurer's useful-life model. A lifespan of 15 years in hail states is far below the Swiss median and below InterNACHI's 20 to 30, which fits either a hail effect or a different definition. No percentile or survival curve is printed.
+- **Lifespan.** "Hail-prone states: Average 15-year roof lifespan" and "Western states (Nevada, Arizona, Utah): Average 22-year lifespan" (p. 13). Kind: average. **The report does not define "lifespan" or "remaining useful life"** (the tool found no definition). Its methodology pages define roof age ("Derived from permit data, aerial imagery, assessor records, real estate transactions, and claims history"), the hail-prone group and the data coverage (carriers using Verisk's statistical services, so not the whole market; percentages reflect roofs in Verisk's property database and "may not represent the full U.S. housing stock"). We cannot say whether a lifespan is time to replacement, time to a claim, or an insurer's useful-life model. A lifespan of 15 years in hail states is far below the Swiss median and below InterNACHI's 20 (3-tab) and 30 (architectural), which fits either a hail effect or a different definition. No percentile or survival curve is printed.
 - **Share near end of life.** "Approximately 29% of U.S. homes with asphalt shingles have less than four years of remaining useful roof life" (p. 13). A share, not a lifetime. It is not usable as a quantile without knowing how "remaining useful life" is computed.
-- **Cost.** "Average roof replacement costs reached $17,631" (p. 3), in 2025; the p. 11 table shows an average of $15,867 for 2021 to 2024 and $17,631 for 2025 (+33.3%). The pages read do not say whether the dollars are of the year, what roof type or size it is, or which region; treat it as a national average, 2025 dollars, for an unspecified roof. The ticket's wording ("average replacement value") is not what the report says; it says "replacement costs". **Gap: unit, roof type and region of this cost are unknown.**
-- **Regions.** Only the two groupings above. The report does not (in the pages read) give a figure for other regions.
+- **Cost.** "Average roof replacement costs reached $17,631" (p. 3), in 2025; the table on p. 12 ("Repair vs. Replace Cost Analysis") shows replace at $15,867 (average of 2021 to 2024) and $17,631 (2025). The report says the data are Xactimate **claim estimates, not the value paid on a claim**, from carriers that use Verisk's statistical services, so this is the average estimated cost of replacement claims, not the price a homeowner pays and not every roof. Roof type, size and region are not stated. The ticket's wording ("average replacement value") is not what the report says. **Gaps: the unit, and the report's printed "+33.3%" beside $15,867 and $17,631, which is only +11.1% (17,631 / 15,867 - 1); the report does not explain it, so do not quote 33.3%.**
+- **Regions.** "Hail-prone states" are, per the methodology pages (Verisk's Risk Analyzer for Homeowners): AR, CO, IL, IN, IA, KS, LA, MN, MO, MT, NE, NM, ND, OK, SD and WI (Texas is not in the list). The western group is NV, AZ and UT. Only these two groupings. The report does not (in the pages read) give a figure for other regions.
 
 ## Swiss Kaplan-Meier study
 
@@ -41,19 +41,19 @@ Retrieved: 2026-12-26, through a fetch tool that returns a text summary of a sto
 
 (Table 2, p. 24 as the tool reported.)
 
-- **The ticket's "37 to 80" is the quartile pair (P25 and P75), not a P10/P90 span.** Reading it as P10 and P90 would be wrong; the paper prints three quantiles, so this is form (b) of #53 with P25, P50 and P75, not P10, P50 and P90. The engine's `fitted_from` takes P10, P50 and P90, so the preset ticket cannot use `fitted_from` as it stands; it can solve a Weibull through two of the quartiles as form (c) (derived above).
-- **Derived: a Weibull through the printed quartiles** (delay 0, `shape = ln(L2/L1)/ln(t2/t1)`, `scale = t1/L1^(1/shape)`, L = -ln(1-p)): P25 with P75 gives shape 2.04, scale 68.2 (P10 22.6, P50 56.9, P90 102.6, mean 60.4); P25 with P50 gives shape 2.22 and scale 64.9; P50 with P75 gives shape 1.85 and scale 67.1. The three pairs agree (shape 1.85 to 2.22), so a Weibull describes the curve well; the P90 of 95 to 105 years is an extrapolation past the printed P75 and no survey home is that old.
+- **The ticket's "37 to 80" is the quartile pair (P25 and P75), not a P10/P90 span.** Reading it as P10 and P90 would be wrong. The paper prints three quantiles at P25, P50 and P75, so it is not form (b) of #53, which is for printed P10, P50 and P90. The engine's `fitted_from` takes P10, P50 and P90, so the preset ticket cannot use `fitted_from` as it stands; two of the quartiles are two stated percentiles, so they fix a Weibull as form (c) (derived below).
+- **Derived: a Weibull through the printed quartiles** (delay 0, `shape = ln(L2/L1)/ln(t2/t1)`, `scale = t1/L1^(1/shape)`, L = -ln(1-p)): P25 with P75 gives shape 2.04, scale 68.2 (P10 22.6, P50 56.9, P90 102.6, mean 60.4); P25 with P50 gives shape 2.22 and scale 64.9; P50 with P75 gives shape 1.85 and scale 67.1. The three pairs agree (shape 1.85 to 2.22), so a Weibull describes the curve well; the P90 of 94 to 105 years is an extrapolation past the printed P75, so it is not a result of the survey.
 - **Not for a US asphalt-shingle preset.** Roofs here are Swiss, flat and sloping together (many are tile, slate or metal, which last longer), and the lives are to *replacement or major renovation*, a definition close to what a reserve needs. The study's own literature table (SIA 2032 norm, CRB, DUREE database) gives sloping roofs 40 years and flat roofs 25 to 30, so even the Swiss survey's median (55) is well above the Swiss norms. The paper notes that "facades and roofs remain much longer in use than they should be according to norms" (p. 19, as reported).
-- Use: the shape (about 2) is a sourced shape for a roof's wear-out, and the method shows survey data can give a survival curve. Nothing more.
+- Use: the shape (derived: 1.85 to 2.22 depending on which two quartiles are used, 2.04 from P25 and P75) is a roof wear-out shape, and the method shows survey data can give a survival curve. Nothing more.
 
 ## Can AHS or city permits give P10, P50 and P90?
 
 ### American Housing Survey (AHS) public-use file
 
-- The AHS asks about home improvement since 2011 ([Census FAQ](https://www.census.gov/help/topics/faq.does-the-ahs-collect-data-on-remodeling.html)): owner-occupied households, projects in the past two years. In the 2015 items booklet, **roofing is a job type**: ROOF ("Have you added or replaced any of the following: roofing?"), ROOFAM (cost of the whole job, "including your costs and any amount covered by insurance"), ROOFCMP (job complete), ROOFYR (year completed, in the survey year or one of the two before). Variables ROOFWK (did the household do the work) and ROOFB (same job as before) also exist.
-- **No roof age and no year the roof was last replaced** appear in the items booklet (only the building's year built: YRBUILT, BUILTQ, DECADEQ) or in the 2021 PUF mini codebook (roof type WFRROOF and condition flags only: holes, sagging, missing shingles, leaks). The booklet text was cut off at its end and the mini codebook lists only a part of the variables, so "not asked" is not proven; check the full codebook.
-- What that gives: an **annual rate of re-roofing against home age** (replacements in the last two years among homes of a given year built), not a survival curve. Because the roof's age at replacement is unknown (it is not necessarily the home's age: a roof may have been replaced before), the data cannot give an age at replacement for each event. A survival curve would need the age of the roof at replacement; with only year built, the first replacement in a home's life is the only event with a known age, and any home with an earlier replacement (unobserved) biases it. What it could give well: the **cost** distribution (ROOFAM has a number for each job, across the country, for jobs since 2011), which is a P10/P50/P90 of cost.
-- Verdict: **average rate only for lifetime, a real distribution for cost.** Work: about half a day to confirm in the full codebook, one to two days to build the cost distribution (weights, inflation to one year, owner-occupied only).
+- The AHS asks about home improvement since 2011 ([Census FAQ](https://www.census.gov/help/topics/faq.does-the-ahs-collect-data-on-remodeling.html)): owner-occupied households, projects in the past two years. In the **2015 questionnaire items booklet**, roofing is a job type: ROOF ("Have you added or replaced any of the following: roofing?"), ROOFAM (cost of the whole job, "including your costs and any amount covered by insurance"), ROOFCMP (job complete), ROOFYR (year completed, in the survey year or one of the two before). Variables ROOFWK (did the household do the work) and ROOFB (same job as before) also exist.
+- **No roof age and no year the roof was last replaced** appear in the items booklet (only the building's year built: YRBUILT, BUILTQ, DECADEQ) or in the 2021 PUF mini codebook (roof type WFRROOF and condition flags only: holes, sagging, missing shingles, leaks). The booklet text was cut off at its end and the mini codebook lists only a part of the variables, so "not asked" is not proven; check the full codebook. **The questionnaire items above are not public-use-file fields.** The 2021 PUF mini codebook lists generic job variables, JOBTYPE ("Type of home improvement job"), JOBCOST, JOBCOMP, JOBCOMPYR, JOBWORKYR, JOBDIY and JOBFUNDS, with no value lists, so we could **not confirm that JOBTYPE has a roofing code**; if it does, JOBCOST for roofing jobs is the cost field.
+- What that gives: an **annual rate of re-roofing against home age** (replacements in the last two years among homes of a given year built), not a survival curve. Because the roof's age at replacement is unknown (it is not necessarily the home's age: a roof may have been replaced before), the data cannot give an age at replacement for each event. A survival curve would need the age of the roof at replacement; with only year built, the first replacement in a home's life is the only event with a known age, and any home with an earlier replacement (unobserved) biases it. If JOBTYPE codes roofing, the **cost** per job (JOBCOST) would give a national cost distribution; this is conditional on that code, and the cost fields may have special entry codes to handle.
+- Verdict: **average rate only for lifetime; a cost distribution only if JOBTYPE codes roofing.** Work: about half a day to confirm in the full codebook, then one to two days to build the cost distribution (weights, inflation to one year, owner-occupied only).
 
 ### City permit data (Chicago example)
 
@@ -64,8 +64,8 @@ Retrieved: 2026-12-26, through a fetch tool that returns a text summary of a sto
 ### Recommendation
 
 1. Ship the asphalt-shingle presets as estimates from the Verisk averages (table below), so the pack is not held up.
-2. Open a follow-up ticket for the AHS cost distribution (ROOFAM), a small, bounded job that fixes the cost gap. This needs the AHS microdata file, which was not downloaded here.
-3. Do not start the permit survival analysis until someone has the assessor join in hand; it is the larger job with the weaker national relevance. If it is done, its output is a curve with its own censoring, which becomes a (b) figure.
+2. If the full codebook shows a roofing JOBTYPE code, open a follow-up ticket for the AHS cost distribution (JOBCOST). It needs the AHS microdata file, which was not downloaded here. The engine's cost accepts only a `Dirac` `Money` today, so a cost distribution also needs a new or extended cost family.
+3. Do not start the permit survival analysis until someone has the assessor join in hand; it is the larger job with the weaker national relevance. If it is done, its output is a curve with its own censoring, which is form (c) (two stated percentiles), or (b) only if it reaches P90.
 
 ## What the preset ticket (#38) has to work with
 
@@ -73,10 +73,15 @@ Retrieved: 2026-12-26, through a fetch tool that returns a text summary of a sto
 | --- | --- | --- | --- |
 | Asphalt-shingle roof, hail-prone states | average 15 | (d) single average | estimate |
 | Asphalt-shingle roof, NV/AZ/UT | average 22 | (d) single average | estimate |
-| Roof (Swiss, all types) | P25 37, P50 55, P75 80 | quartiles (not P10/P90) | sourced but not US shingle |
-| InterNACHI 20 (3-tab), 30 (architectural) | opinion | not a range | estimate |
+| Roof (Swiss, all types) | P25 37, P50 55, P75 80 | (c) two stated percentiles | sourced but not US shingle |
+| InterNACHI 20 (3-tab), 30 (architectural) | opinion guideline | (d), if used | estimate |
+| Replacement cost | Verisk $17,631 (2025, claim estimates) | a point value (`Dirac`) | estimate: not a price paid |
 
-For (d) the shape is borrowed from a sourced Weibull of a similar product, named in the preset note. The only sourced roof shape here is the Swiss one (about 2, derived above), which is for a different roof; a preset that borrows it must say so. **A single average is all the US asphalt-shingle data gives.** Verisk's two averages (15 and 22) are also not comparable with InterNACHI's 20 and 30 because the definitions differ (unknown for Verisk).
+For (d) the shape is borrowed from a sourced Weibull of a similar product, named in the preset note. The only roof shape here is the Swiss one (derived: 1.85 to 2.22, 2.04 from P25 and P75), which is for a different roof; a preset that borrows it must say so. **A single average is all the US asphalt-shingle data gives.** Verisk's two averages (15 and 22) are also not comparable with InterNACHI's 20 and 30 because the definitions differ (unknown for Verisk).
+
+## InterNACHI roof figures (opinion)
+
+[InterNACHI life expectancy chart](https://nachi.org/life-expectancy), years: asphalt architectural 30; asphalt 3-tab 20; built-up roofing 30; clay/concrete 100+; copper 70+; EPDM 15 to 25; fiber cement 25; metal 40 to 80; modified bitumen 20; simulated slate 10 to 35; slate 60 to 150; TPO 7 to 20; wood 25. Kind: a trade-association guideline; the page says the figures come from research and testing under regular maintenance and normal wear, that hot climates greatly shorten asphalt shingle life, and that hail or hurricanes can shorten roof life. Reading a range here as P10 and P90 would be our assumption (an estimate).
 
 ## Regions
 
@@ -84,11 +89,11 @@ Verisk gives hail-prone states 15 and NV/AZ/UT 22; no figure covers other region
 
 ## Gaps
 
-- The original Verisk PDF, the Swiss working paper, and InterNACHI were not opened by us; figures are from the fetch tool's reading.
+- The original Verisk PDF, the Swiss working paper and InterNACHI were not opened by us; figures are from the fetch tool's reading.
 - Verisk's definition of "lifespan" and its cost unit (roof size, type) are not in the pages read.
 - No US asphalt-shingle distribution, minimum, maximum or percentile exists in what we found.
 - The Swiss paper's survival-curve confidence interval for P25 (32 to 37) has an upper bound equal to the estimate; this is as reported and should be checked in the paper.
-- Other roof types (metal, tile, slate, flat): only the Swiss norms/literature; no US source found.
+- Other roof types: InterNACHI gives US opinion figures (below); no US measured source was found.
 - No dollar-year-adjusted cost series; cost per square (100 sq ft) was not found in a primary source (the cost-guide sites found are opinion, from contractor quotes, and were not used).
 
 ## Sources
@@ -102,4 +107,4 @@ Verisk gives hail-prone states 15 and NV/AZ/UT 22; no figure covers other region
 | AHS 2021 PUF mini codebook | https://www.census.gov/data-tools/demo/data/uccb/ahsdict/minicodebooks/ahs_mini_2021National.pdf | 2026-12-26, stored copy 2026-12-04 10:11 UTC |
 | Census FAQ on remodeling | https://www.census.gov/help/topics/faq.does-the-ahs-collect-data-on-remodeling.html | 2026-12-26, unknown |
 | Chicago building permits | https://chicago.gov/city/en/depts/bldgs/dataset/building_permits.html | 2026-12-26, unknown |
-| InterNACHI life chart (from the ticket, not re-read) | https://nachi.org/life-expectancy | not retrieved |
+| InterNACHI life chart | https://nachi.org/life-expectancy | 2026-12-26, unknown |
