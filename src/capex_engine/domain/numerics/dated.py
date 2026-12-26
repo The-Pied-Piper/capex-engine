@@ -17,9 +17,10 @@ and the asset's spend `R[h]` is the same with the first lifetime in place of `la
 factor measured from the cost's own date. That is exact for a rate that does not change over a
 path (every scenario of step 4's quadrature has one): no count, no average factor, no
 assumption about how the dates go together. What it costs is a scaling for each pair of times,
-so it runs on bins of a quarter or a month and on a coarse money grid of its own (`MONEY_POINTS`
-for the biggest spend, the result is resampled onto the portfolio's grid). Both are errors of
-the same kind as the money step's.
+so it runs on time bins (a quarter at most, `bin_width`) and on a coarse money grid of its own
+(`MONEY_POINTS` for the biggest spend, the result is resampled onto the portfolio's grid). Both
+are errors of the same kind as the money step's. An asset whose lifetimes are as good as certain
+(`is_narrow`) is left to the one factor, which is exact for it, and never comes here.
 """
 
 from __future__ import annotations
@@ -38,9 +39,10 @@ from capex_engine.domain.numerics.window import SpendWindow
 MONEY_POINTS = 4096
 """The points of the private money grid the biggest spend of one asset is put on."""
 
-_AT_ONCE = 1e-2
+_AT_ONCE = 0.1
 """The most probability of a later lifetime that may end in the first bin, the bin of a
-replacement at once. The recursion cannot step over it, so it is counted one bin later."""
+replacement at once, before the bins are made finer. The recursion cannot step over it, so it is
+counted one bin later (a replacement that comes up to a bin late, and its followers with it)."""
 
 SCALINGS = 10_000
 """About how many scalings the recursion may make for one asset and one scenario: it decides how
@@ -99,22 +101,44 @@ def bin_width(lifetimes: Lifetimes, widest: int) -> int:
     return min(max(1, widest), max(1, for_scalings, math.ceil(size / MAX_BINS)))
 
 
+def is_narrow(lifetimes: Lifetimes, widest: int) -> bool:
+    """Whether both lifetimes lie within `widest` points (all but 1e-6 of each), so that their
+    dates are as good as certain. The one factor of step 4 is exact for such an asset, and bins
+    would only blur its dates, so `forecast()` prices it by count whatever the setting."""
+    return all(_spread(pmf.probabilities) <= widest for pmf in (lifetimes.first, lifetimes.later))
+
+
+def _spread(pmf: NDArray[np.float64]) -> int:
+    """The points that hold all but 1e-6 of `pmf`'s probability at each end."""
+    total = float(pmf.sum())
+    if total <= 0.0:
+        return 0
+    by = np.cumsum(pmf)
+    low = int(np.searchsorted(by, 1e-6 * total))
+    high = int(np.searchsorted(by, (1.0 - 1e-6) * total))
+    return max(0, high - low)
+
+
 def bin_lifetimes(lifetimes: Lifetimes, width: int) -> BinnedLifetimes:
     """`lifetimes` on bins of at most `width` points. A later lifetime that ends in the bin of
     point 0 would be a replacement at once, which the recursion cannot step over: its
-    probability is counted in the next bin, and the bins are halved until it is at most
-    `_AT_ONCE`. `ValueError` if even single points cannot do that."""
+    probability is counted in the next bin (a replacement that much later, and so are its
+    followers), and the bins are halved while it is more than `_AT_ONCE`, down to the finest bin
+    that keeps to `MAX_BINS` bins (so at most about `MAX_BINS ** 2 / 2` scalings). `ValueError`
+    if more than half of it ends at once."""
     first = lifetimes.first.probabilities
     later = lifetimes.later.probabilities
     points = np.arange(first.size)
+    finest = max(1, math.ceil(first.size / MAX_BINS))
     while True:
         bin_of = np.rint(points / width).astype(np.intp)
         bins = int(bin_of[-1]) + 1
-        if np.bincount(bin_of, weights=later, minlength=bins)[0] <= _AT_ONCE:
+        at_once = float(np.bincount(bin_of, weights=later, minlength=bins)[0])
+        if at_once <= _AT_ONCE or width <= finest:
             break
-        if width == 1:
-            raise ValueError("a later lifetime ends at once, which pricing by date cannot do")
-        width = max(1, width // 2)
+        width = max(finest, width // 2)
+    if at_once > 0.5:
+        raise ValueError("a later lifetime ends at once, which pricing by date cannot do")
 
     def binned(pmf: NDArray[np.float64], at_once: bool) -> _Binned:
         mass = np.bincount(bin_of, weights=pmf, minlength=bins)

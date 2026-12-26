@@ -286,9 +286,33 @@ BY_DATE_GAP = 0.03
 the cumulative view's pricing does not touch."""
 
 
-@pytest.mark.parametrize("name", list(INFLATION))
+BY_DATE_ONLY: dict[str, tuple[Portfolio, int, float, float]] = {
+    # the other cases of issue #80's table, where the default reads P95 and P99 10% to 26% low;
+    # the gaps are those of the default, which this pricing does not touch (per period only)
+    "uniform 15 to 30 years, 3%": (
+        portfolio(event("a", UniformLifetime(days(15 * 365), days(30 * 365))), rate="0.03"),
+        30,
+        0.0,
+        PERIOD_GAP,
+    ),
+    "uniform 15 to 30 years, 5%": (
+        portfolio(event("a", UniformLifetime(days(15 * 365), days(30 * 365))), rate="0.05"),
+        30,
+        0.0,
+        PERIOD_GAP,
+    ),
+    "uniform 2000 to 2600 days, 5%": (
+        portfolio(event("a", UniformLifetime(days(2000), days(2600))), rate="0.05"),
+        30,
+        0.0,
+        PERIOD_GAP,
+    ),
+}
+
+
+@pytest.mark.parametrize("name", [*INFLATION, *BY_DATE_ONLY])
 def test_priced_by_date_matches_the_simulation_with_inflation(name: str) -> None:
-    p, horizon, _, period_gap = INFLATION[name]
+    p, horizon, _, period_gap = (INFLATION | BY_DATE_ONLY)[name]
     tolerance = Tolerance(period_gap=period_gap, cumulative_gap=BY_DATE_GAP)
     assert problems(p, horizon, tolerance, pricing=InflationPricing.BY_DATE) == []
 

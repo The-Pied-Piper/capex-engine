@@ -30,9 +30,11 @@ from capex_engine.domain.model import (
 )
 from capex_engine.domain.numerics.dated import (
     MONEY_POINTS,
+    BinnedLifetimes,
     bin_lifetimes,
     bin_width,
     dated_cumulative,
+    is_narrow,
 )
 from capex_engine.domain.numerics.discretiser import Lifetimes, discretise_lifetimes
 from capex_engine.domain.numerics.dollars import (
@@ -247,8 +249,7 @@ def _blend_scenarios(
     every period's and every scenario's. The result is what `combine_spend` gives for every
     scenario's `inflate_spend` of `asset_spend` (up to `trim`, architecture.md step 3).
 
-    Pricing a replacement at its own date (issue #80) would change how the factors and the
-    scaling are made here and `_inflated_bound`, and what `forecast()` passes them."""
+    With `InflationPricing.BY_DATE` the cumulative view is not built here: `_blend_dated` does."""
     quantities = [e.quantity for e in events]
     tolerance = settings.tail_tolerance
     size = money.size
@@ -320,6 +321,21 @@ def _blend_scenarios(
     )
 
 
+@dataclass(frozen=True, slots=True)
+class _DatedEvent:
+    """What `_blend_dated` prepares once for an event: its binned lifetimes and its cost on the
+    private money grid (`private` points, `ratio` fine steps to a private one), or, for a
+    narrow lifetime, its cumulative spend built by count (`by_count`, one window per period end).
+    """
+
+    binned: BinnedLifetimes | None
+    cost: SpendWindow
+    private: int
+    ratio: float
+    loss: float
+    by_count: list[SpendWindow | None] | None
+
+
 def _blend_dated(
     events: Sequence[CapexEvent],
     lifetimes: Sequence[Lifetimes],
@@ -344,43 +360,76 @@ def _blend_dated(
     quantities = [e.quantity for e in events]
     widest = max(1, round(_BIN_DAYS / _STEP_DAYS[settings.time_step]))
     # what is the same in every scenario, found once for each event
-    prepared = []
+    prepared: list[_DatedEvent] = []
     for e, one, c, bound in zip(events, lifetimes, counts, bounds, strict=True):
-        binned = bin_lifetimes(one, bin_width(one, widest))
         cost = kernels.get(e.cost.family).discretise(e.cost, money)
-        cost_window = SpendWindow.of(cost)
+        if is_narrow(one, widest):
+            # A lifetime that is certain, or as good as, has no gap to close: one factor is
+            # exact there, and the bins would only blur it. Its cumulative spend is built by
+            # count, as `AVERAGE` does.
+            by_count = [
+                period.cumulative
+                for period in asset_spend_by_period(
+                    one, c, cost, ends, tolerance, frozenset({View.CUMULATIVE}), trim
+                )
+            ]
+            prepared.append(_DatedEvent(None, SpendWindow(0, np.ones(1)), 0, 1.0, 0.0, by_count))
+            continue
+        binned = bin_lifetimes(one, bin_width(one, widest))
+        # The spends found on the way are priced from the start, so the biggest factor is that
+        # of a cost dated at the start as well as the bound's; and the bins can fit one more
+        # replacement than step 2 counted.
+        pure_largest = factor_bounds(
+            (s.rate(e.category) for s in scenarios), time_grid, settings.start, settings.start
+        )[1]
+        replacements = max(1, c.at_least.shape[0]) + 2
         fine = (
-            math.ceil(bound.max_cost / money.step) * max(1, c.at_least.shape[0]) * bound.inflation
+            math.ceil(bound.max_cost / money.step)
+            * replacements
+            * max(bound.inflation, pure_largest)
         )
         ratio = max(1.0, math.ceil(fine / MONEY_POINTS))  # fine steps in a private step
         private = math.ceil(fine / ratio) + 2
+        cost_window = SpendWindow.of(cost)
         coarse_cost = (
             scale_window(cost_window, 1.0 / ratio, private, 1.0) if ratio > 1.0 else cost_window
         )
-        loss = tolerance * (max(1, c.at_least.shape[0]) + 2) + 1e-12
-        prepared.append((binned, coarse_cost, private, ratio, loss))
+        loss = tolerance * replacements + 1e-12
+        prepared.append(_DatedEvent(binned, coarse_cost, private, ratio, loss, None))
     totals = [np.zeros(size) for _ in ends]
     shares = [np.zeros(len(events)) for _ in ends]
     for scenario in scenarios:
         spends: list[list[SpendWindow]] = []
-        for e, one, (binned, coarse_cost, private, ratio, loss) in zip(
-            events, lifetimes, prepared, strict=True
-        ):
+        for e, one, c, ready in zip(events, lifetimes, counts, prepared, strict=True):
             rate = scenario.rate(e.category)
             own = inflation_factors(rate, time_grid, e.cost_as_of, settings.start)
+            if ready.by_count is not None:
+                factors = period_factors(c, own, ends)[1]
+                spends.append(
+                    [
+                        scale_window(w, f, size, tolerance)
+                        for w, f in zip(ready.by_count, factors, strict=True)
+                        if w is not None
+                    ]
+                )
+                continue
+            assert ready.binned is not None
             pure = inflation_factors(rate, time_grid, settings.start, settings.start)
             windows = dated_cumulative(
-                binned,
-                binned.mean_factors(one.first.probabilities, own),
-                binned.mean_factors(one.later.probabilities, pure),
-                coarse_cost,
-                private,
+                ready.binned,
+                ready.binned.mean_factors(one.first.probabilities, own),
+                ready.binned.mean_factors(one.later.probabilities, pure),
+                ready.cost,
+                ready.private,
                 ends,
-                loss,
+                ready.loss,
                 trim,
             )
             spends.append(
-                [scale_window(w, ratio, size, tolerance) if ratio > 1.0 else w for w in windows]
+                [
+                    scale_window(w, ready.ratio, size, tolerance) if ready.ratio > 1.0 else w
+                    for w in windows
+                ]
             )
         for j in range(len(ends)):
             joined = convolve_windows([per_end[j] for per_end in spends], quantities, size, trim)

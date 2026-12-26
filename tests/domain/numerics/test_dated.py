@@ -35,6 +35,7 @@ from capex_engine.domain.numerics.dated import (
     bin_lifetimes,
     bin_width,
     dated_cumulative,
+    is_narrow,
 )
 from capex_engine.domain.numerics.discretiser import Lifetimes
 from capex_engine.domain.numerics.window import SpendWindow
@@ -180,17 +181,27 @@ def test_a_later_lifetime_that_ends_at_once_is_counted_one_bin_later() -> None:
     assert binned.later.mass.sum() == pytest.approx(1.0)
 
 
-def test_bins_are_halved_until_little_ends_at_once_and_refused_if_that_is_not_enough() -> None:
+def test_bins_are_halved_while_much_ends_at_once_and_refused_if_most_does() -> None:
     size = 1000
     later = np.zeros(size)
-    later[1] = 0.05
-    later[500] = 0.95
+    later[1] = 0.2
+    later[500] = 0.8
     assert bin_lifetimes(lifetimes(list(later), list(later)), 100).width < 100
     at_once = np.zeros(size)
-    at_once[0] = 0.5
-    at_once[500] = 0.5
+    at_once[0] = 0.6
+    at_once[500] = 0.4
     with pytest.raises(ValueError, match="ends at once"):
         bin_lifetimes(lifetimes(list(at_once), list(at_once)), 100)
+
+
+def test_narrow_lifetimes_are_found() -> None:
+    size = 1000
+    certain = np.zeros(size)
+    certain[300] = 1.0
+    spread = np.full(size, 1.0 / size)
+    assert is_narrow(lifetimes(list(certain), list(certain)), 91)
+    assert not is_narrow(lifetimes(list(certain), list(spread)), 91)
+    assert not is_narrow(lifetimes(list(spread), list(certain)), 91)
 
 
 # --- the recursion ----------------------------------------------------------------------------
@@ -247,3 +258,45 @@ def test_settings_are_frozen_with_the_pricing() -> None:
     assert dataclasses.replace(s, inflation_pricing=InflationPricing.AVERAGE).inflation_pricing is (
         InflationPricing.AVERAGE
     )
+
+
+def days(count: int) -> Duration:
+    return Duration(Decimal(count))
+
+
+@pytest.mark.parametrize(
+    "lifetime",
+    [Dirac(days(3652)), Dirac(days(1826)), Dirac(years(15)), Dirac(days(3650))],
+)
+def test_a_certain_lifetime_is_priced_as_by_average_is(lifetime: object) -> None:
+    """Whole-year lives meet the period ends, where bins would blur a replacement: the one factor
+    is exact for them, so the two pricings give the same forecast."""
+    p = portfolio(event(lifetime))
+    assert forecast(p, settings(InflationPricing.BY_DATE), kernels()) == forecast(
+        p, settings(InflationPricing.AVERAGE), kernels()
+    )
+
+
+def test_lifetimes_that_fit_one_more_replacement_than_counted_are_not_refused() -> None:
+    """Uniform 5,479 to 10,957 days: the bins can place one replacement more than step 2 counted."""
+    p = portfolio(event(UniformLifetime(days(5479), days(10957))))
+    average = forecast(p, settings(InflationPricing.AVERAGE), kernels()).cumulative[-1]
+    by_date = forecast(p, settings(InflationPricing.BY_DATE), kernels()).cumulative[-1]
+    assert float(by_date.expected.amount) == pytest.approx(float(average.expected.amount), rel=0.01)
+    assert float(by_date.quantile(0.95).amount) > float(average.quantile(0.95).amount)
+
+
+def test_a_cost_dated_after_the_start_is_not_refused() -> None:
+    """The spends found on the way are priced from the start, not from the cost's date."""
+    late = dataclasses.replace(event(SPREAD), cost_as_of=date(2048, 1, 1))
+    p = portfolio(late, rate=Dirac(Rate("0.05")))
+    average = forecast(p, settings(InflationPricing.AVERAGE), kernels()).cumulative[-1]
+    by_date = forecast(p, settings(InflationPricing.BY_DATE), kernels()).cumulative[-1]
+    assert float(by_date.expected.amount) == pytest.approx(float(average.expected.amount), rel=0.01)
+
+
+def test_an_event_that_fails_early_often_keeps_to_the_bins_and_scalings_it_is_given() -> None:
+    p = portfolio(event(Weibull(0.9, years(8))))
+    by_date = forecast(p, settings(InflationPricing.BY_DATE), kernels()).cumulative[-1]
+    average = forecast(p, settings(InflationPricing.AVERAGE), kernels()).cumulative[-1]
+    assert float(by_date.expected.amount) == pytest.approx(float(average.expected.amount), rel=0.01)
