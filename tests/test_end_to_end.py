@@ -19,7 +19,6 @@ import dataclasses
 from collections.abc import Iterator, Mapping
 from datetime import date
 from decimal import Decimal
-from typing import Any
 
 import numpy as np
 import pytest
@@ -237,7 +236,7 @@ def test_the_walk_names_the_path_of_a_numpy_object() -> None:
     bad = dataclasses.replace(
         result, cumulative=(*result.cumulative[:2], bad_expected, bad_drivers)
     )
-    found: list[Any] = list(numpy_fields(bad, "forecast"))
+    found = list(numpy_fields(bad, "forecast"))
     assert found == [
         "forecast.cumulative[2].table[1][0] (numpy.float64)",
         "forecast.cumulative[3].drivers['roof'] (numpy.ndarray)",
