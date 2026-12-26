@@ -38,7 +38,7 @@ from capex_engine.domain.numerics.discretiser import Lifetimes
 from capex_engine.domain.numerics.portfolio import convolve_windows
 from capex_engine.domain.numerics.window import SpendWindow
 
-MONEY_POINTS = 16384
+MONEY_POINTS = 65536
 """The points of the private money grid the biggest spend of one asset is put on."""
 
 _AT_ONCE = 0.3

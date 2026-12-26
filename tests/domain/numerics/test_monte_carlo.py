@@ -286,6 +286,16 @@ INFLATION |= {
         30,
         0.05,  # the 16-point rule matches the rate's moments, not its quantiles
     ),
+    "very long horizon (Weibull shape 2, scale 2 years, 80 years, 5%)": (
+        portfolio(event("a", Weibull(2.0, years(2))), rate="0.05"),
+        80,
+        PERIOD_GAP,
+    ),
+    "high uncertain rate, 40 years (Weibull shape 3, scale 8 years, uniform 0% to 15%)": (
+        portfolio(event("a", Weibull(3.0, years(8))), rate=UniformRate(Rate("0"), Rate("0.15"))),
+        40,
+        0.05,  # the 16-point rule matches the rate's moments, not its quantiles
+    ),
     "early failures (Weibull shape 0.5, scale 8 years, 5%)": (
         portfolio(event("a", Weibull(0.5, years(8))), rate="0.05"),
         30,
