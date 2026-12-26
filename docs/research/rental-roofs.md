@@ -19,7 +19,7 @@ Retrieved: 2026-12-26, through a fetch tool that returns a text summary of a sto
 | Roof replacement cost | $17,631 | average of insurance claim estimates (Xactimate), not a price paid; roof type and size not stated | US carriers in Verisk's data, 2025 | Verisk 2025, p. 3 |
 | Roof replacement cost, 2021 to 2024 | $15,867 | four-year average of claim estimates | same | Verisk 2025, p. 12 |
 | Swiss roof life (flat and sloping together) | P25 37, median 55, P75 80 years | Kaplan-Meier quartiles, with censoring | Switzerland, owner-occupied, all roof types | Volland et al. 2020, Table 2 |
-| Swiss roof life, literature | sloping roof 40, flat roof 25 to 30 | norm and literature medians/averages | Switzerland | Table 1, p. 94 of the published version (DUREE, SIA 2032, CRB) |
+| Swiss roof life, literature | sloping roof 40, flat roof 25 to 30 (SIA 2032, CRB, DUREE database); CRB roofs minimum 20, average 35, maximum 100 (no percentile stated for the ends) | norm and literature medians/averages | Switzerland | Lasvaux et al. 2020, Table 1, p. 94; Volland et al., Table 1, p. 23 (CRB row) |
 | Roof, InterNACHI | architectural asphalt 30, 3-tab 20 (other types below) | opinion guideline | US, general | InterNACHI |
 
 ## Verisk, State of America's Roofs (2025)
@@ -43,8 +43,8 @@ Retrieved: 2026-12-26, through a fetch tool that returns a text summary of a sto
 
 - **The ticket's "37 to 80" is the quartile pair (P25 and P75), not a P10/P90 span.** Reading it as P10 and P90 would be wrong. The paper prints three quantiles at P25, P50 and P75, so it is not form (b) of #53, which is for printed P10, P50 and P90. The engine's `fitted_from` takes P10, P50 and P90, so the preset ticket cannot use `fitted_from` as it stands; two of the quartiles are two stated percentiles, so they fix a Weibull as form (c) (derived below).
 - **Derived: a Weibull through the printed quartiles** (delay 0, `shape = ln(L2/L1)/ln(t2/t1)`, `scale = t1/L1^(1/shape)`, L = -ln(1-p)): P25 with P75 gives shape 2.04, scale 68.2 (P10 22.6, P50 56.9, P90 102.6, mean 60.4); P25 with P50 gives shape 2.22 and scale 64.9; P50 with P75 gives shape 1.85 and scale 67.1. The three pairs agree (shape 1.85 to 2.22), so a Weibull describes the curve well; the P90 of 94 to 105 years is an extrapolation past the printed P75, so it is not a result of the survey.
-- **Not for a US asphalt-shingle preset.** Roofs here are Swiss, flat and sloping together (many are tile, slate or metal, which last longer), and the lives are to *replacement or major renovation*, a definition close to what a reserve needs. The study's own literature table (SIA 2032 norm, CRB, DUREE database) gives sloping roofs 40 years and flat roofs 25 to 30, so even the Swiss survey's median (55) is well above the Swiss norms. The paper notes that "facades and roofs remain much longer in use than they should be according to norms" (p. 19, as reported).
-- Use: the shape (derived: 1.85 to 2.22 depending on which two quartiles are used, 2.04 from P25 and P75) is a roof wear-out shape, and the method shows survey data can give a survival curve. Nothing more.
+- **Not for a US asphalt-shingle preset.** Roofs here are Swiss, flat and sloping together (many are tile, slate or metal, which last longer), and the lives are to *replacement or major renovation*, a definition close to what a reserve needs. A separate conference paper on the same survey data (Lasvaux et al., "Analysis of lifetimes of building elements in the literature and in renovation practices and sensitivity analyses on building LCA & LCC", Status-Seminar, September 2020; its Table 1, p. 94) gives from the SIA 2032 norm, CRB and the DUREE database sloping roofs 40 years and flat roofs 25 to 30, and Volland et al.'s own Table 1 (p. 23) gives CRB roofs a minimum of 20, an average of 35 and a maximum of 100 years (the source states no percentile for the two ends, so they are not P-anything), so even the Swiss survey's median (55) is well above the Swiss norms. The paper notes that "facades and roofs remain much longer in use than they should be according to norms" (p. 19, as reported).
+- Use: the shape (derived: 1.85 to 2.22 depending on which two quartiles are used, 2.04 from P25 and P75) is a roof wear-out shape; use 2.04 (from P25 and P75) if a preset borrows it, and the method shows survey data can give a survival curve. Nothing more.
 
 ## Can AHS or city permits give P10, P50 and P90?
 
@@ -85,7 +85,7 @@ For (d) the shape is borrowed from a sourced Weibull of a similar product, named
 
 ## Regions
 
-Verisk gives hail-prone states 15 and NV/AZ/UT 22; no figure covers other regions. The Swiss figures apply to Switzerland. No regional cost figure was found; the $17,631 is national.
+Verisk gives hail-prone states 15 and NV/AZ/UT 22; no figure covers other regions. The Swiss figures apply to Switzerland. No regional cost figure was found; the $17,631 has no stated region (carriers in Verisk's data).
 
 ## Gaps
 
@@ -93,7 +93,7 @@ Verisk gives hail-prone states 15 and NV/AZ/UT 22; no figure covers other region
 - Verisk's definition of "lifespan" and its cost unit (roof size, type) are not in the pages read.
 - No US asphalt-shingle distribution, minimum, maximum or percentile exists in what we found.
 - The Swiss paper's survival-curve confidence interval for P25 (32 to 37) has an upper bound equal to the estimate; this is as reported and should be checked in the paper.
-- Other roof types: InterNACHI gives US opinion figures (below); no US measured source was found.
+- Other roof types: InterNACHI gives US opinion figures (above); no US measured source was found.
 - No dollar-year-adjusted cost series; cost per square (100 sq ft) was not found in a primary source (the cost-guide sites found are opinion, from contractor quotes, and were not used).
 
 ## Sources
@@ -102,7 +102,7 @@ Verisk gives hail-prone states 15 and NV/AZ/UT 22; no figure covers other region
 | --- | --- | --- |
 | Verisk, State of America's Roofs 2025 | https://www.verisk.com/49be6d/siteassets/media/campaigns/gated/underwriting/the-state-of-americas-roofs.pdf | 2026-12-26, stored copy 2026-12-24 11:49 UTC |
 | Volland et al., IRENE WP 20-02 | https://arodes.hes-so.ch/record/6431/files/published%20version.pdf?version=1 | 2026-12-26, unknown |
-| Swiss study, later published paper (literature table) | https://arodes.hes-so.ch/record/6719/files/published%20version.pdf?version=1 | 2026-12-26, unknown |
+| Lasvaux et al. 2020, Status-Seminar paper (literature table) | https://arodes.hes-so.ch/record/6719/files/published%20version.pdf?version=1 | 2026-12-26, unknown |
 | AHS 2015 items booklet | https://www.census.gov/content/dam/Census/programs-surveys/ahs/tech-documentation/2015/2015%20AHS%20Items%20Booklet.pdf | 2026-12-26, unknown |
 | AHS 2021 PUF mini codebook | https://www.census.gov/data-tools/demo/data/uccb/ahsdict/minicodebooks/ahs_mini_2021National.pdf | 2026-12-26, stored copy 2026-12-04 10:11 UTC |
 | Census FAQ on remodeling | https://www.census.gov/help/topics/faq.does-the-ahs-collect-data-on-remodeling.html | 2026-12-26, unknown |
