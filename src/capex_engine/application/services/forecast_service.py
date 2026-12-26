@@ -27,12 +27,17 @@ class ForecastService:
     def forecast(self, draft: PortfolioDraft, settings: ForecastSettings) -> ReserveForecast:
         """The spend distribution of `draft` per period and cumulatively.
 
-        Raises `ValueError` for whatever the domain rejects (a portfolio without events, two
-        events with one id, a grid too big).
+        Raises `ValueError` naming the event id and field for a repeated id, and for whatever
+        the domain rejects (a portfolio without events, a grid too big).
         """
         return forecast(self._resolve(draft), settings, self._kernels)
 
     def _resolve(self, draft: PortfolioDraft) -> Portfolio:
+        seen: set[str] = set()
+        for event in draft.events:
+            if event.id in seen:
+                raise ValueError(f"event {event.id!r}: id is used by more than one event")
+            seen.add(event.id)
         events = tuple(self._resolve_event(event) for event in draft.events)
         return Portfolio(events=events, inflation=self._resolve_inflation(draft.inflation, events))
 

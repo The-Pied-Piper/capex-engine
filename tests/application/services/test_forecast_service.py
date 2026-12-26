@@ -16,8 +16,10 @@ from capex_engine.domain.model import (
     ForecastSettings,
     Money,
     Portfolio,
+    PresetOrigin,
     Rate,
     Renewal,
+    Source,
 )
 from capex_engine.domain.numerics import KernelRegistry
 
@@ -90,6 +92,35 @@ def test_other_fields_pass_through(seen: list[Portfolio]) -> None:
     )
     assert event.category == "roofing"
     assert event.origin is None
+
+
+def test_origin_passes_through(seen: list[Portfolio]) -> None:
+    origin = PresetOrigin("roof", {}, Source("Example", "https://example.com", date(2026, 1, 1)))
+    assert resolve(seen, PortfolioDraft((draft_event(origin=origin),))).events[0].origin == origin
+
+
+def test_a_repeated_event_id_is_named() -> None:
+    draft = PortfolioDraft((draft_event("roof"), draft_event("hvac"), draft_event("roof")))
+    with pytest.raises(ValueError, match=r"event 'roof'.*\bid\b"):
+        ForecastService(KernelRegistry(), DEFAULTS).forecast(draft, SETTINGS)
+
+
+def test_a_bad_quantity_names_the_event_and_field() -> None:
+    with pytest.raises(ValueError, match=r"event 'roof'.*quantity"):
+        draft_event("roof", quantity=0)
+
+
+def test_settings_reach_the_domain(monkeypatch: pytest.MonkeyPatch) -> None:
+    got: list[ForecastSettings] = []
+    monkeypatch.setattr(module, "forecast", lambda p, s, k: got.append(s))
+    ForecastService(KernelRegistry(), DEFAULTS).forecast(PortfolioDraft((draft_event(),)), SETTINGS)
+    assert got == [SETTINGS]
+
+
+def test_categories_no_event_uses_are_kept(seen: list[Portfolio]) -> None:
+    offset = Dirac(Rate(Decimal("0.03")))
+    draft = PortfolioDraft((draft_event(),), InflationDraft(categories={"unused": offset}))
+    assert resolve(seen, draft).inflation.categories == {"unused": CategoryInflation(offset)}
 
 
 def test_economy_inflation_falls_back_to_the_default(seen: list[Portfolio]) -> None:
