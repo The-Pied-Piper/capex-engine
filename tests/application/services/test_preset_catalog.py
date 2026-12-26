@@ -91,6 +91,16 @@ def test_event_from_fills_the_preset_fields() -> None:
     assert draft.origin is ROOF.origin
 
 
+def test_event_from_carries_the_estimates_to_the_draft() -> None:
+    note = {"lifetime": "range read as P10 and P90"}
+    origin = PresetOrigin("trucking.engine", {}, SOURCE, note)
+    engine = make_preset("trucking.engine", origin=origin)
+    catalog = PresetCatalog(FakeSource({TRUCKING: (engine,)}))
+    draft = catalog.event_from("trucking.engine")
+    assert draft.origin is not None
+    assert draft.origin.estimates == note
+
+
 def test_event_from_leaves_current_age_and_quantity_empty() -> None:
     draft = make_catalog().event_from("trucking.engine")
     assert draft.current_age is None

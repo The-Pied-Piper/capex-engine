@@ -155,3 +155,25 @@ def test_a_preset_cost_and_its_fit_share_a_currency() -> None:
     origin = PresetOrigin("p", {"cost": Quantiles(eur, eur, eur)}, SOURCE)
     with pytest.raises(ValueError, match="one currency"):
         make_preset(cost=_WithParams({"value": usd(25000)}), origin=origin)
+
+
+def test_estimates_default_to_empty_and_are_read_only() -> None:
+    assert PresetOrigin("p", {}, SOURCE).estimates == {}
+    given = {"lifetime": "range read as P10 and P90"}
+    origin = PresetOrigin("p", {}, SOURCE, given)
+    given.clear()
+    assert origin.estimates == {"lifetime": "range read as P10 and P90"}
+    with pytest.raises(TypeError):
+        origin.estimates["cost"] = "x"  # type: ignore[index]
+
+
+def test_an_estimate_needs_a_note() -> None:
+    for note in ("", "   "):
+        with pytest.raises(ValueError, match="needs a note"):
+            PresetOrigin("p", {}, SOURCE, {"lifetime": note})
+
+
+def test_an_estimate_must_name_lifetime_or_cost() -> None:
+    PresetOrigin("p", {}, SOURCE, {"lifetime": "a", "cost": "b"})
+    with pytest.raises(ValueError, match="'price'"):
+        PresetOrigin("p", {}, SOURCE, {"price": "a"})
