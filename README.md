@@ -10,6 +10,10 @@
 
 The engine assumes nothing about its caller: a web service, a CLI or a notebook all use the same entry points.
 
+## Examples
+
+[Worked examples of the rental and homeowner pack](docs/rental-examples.md): a landlord with two units and an owner-occupied house, from presets to a P50, P90 and P95 reserve.
+
 ## Development
 
 Requires Python 3.12 or newer and [uv](https://docs.astral.sh/uv/getting-started/installation/).
