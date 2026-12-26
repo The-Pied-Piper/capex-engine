@@ -158,15 +158,6 @@ def forecast(
         for e, c in zip(events, counts, strict=True)
     ]
     dated = settings.inflation_pricing is InflationPricing.BY_DATE
-    if dated and View.CUMULATIVE in settings.views:
-        # the time bins can place a replacement more than step 2 counted (`_blend_dated`), so the
-        # money grid has room for two more of every event that is binned
-        bounds = [
-            b
-            if is_narrow(one)
-            else dataclasses.replace(b, replacements=b.replacements + 2 * e.quantity)
-            for b, e, one in zip(bounds, events, lifetimes, strict=True)
-        ]
     money = money_grid(bounds, settings.money_step, settings.currency)
     trim = min(tolerance * _TRIM, _MAX_TRIM)
     # priced by date, the cumulative view comes from `_blend_dated`, not from the counts
@@ -345,6 +336,24 @@ class _DatedEvent:
     by_count: list[SpendWindow | None] | None
 
 
+def _onto(window: SpendWindow, ratio: float, size: int, tolerance: float) -> SpendWindow:
+    """A window of an event's private money grid on the portfolio's grid of `size` points. The
+    bins can place a replacement more than step 2 counted, which the grid may have no room for:
+    probability past its end, beyond `tolerance`, is kept on its last point, so it still counts
+    (that point reads as the most the grid holds)."""
+    scaled = scale_window(window, ratio, size, 1.0) if ratio > 1.0 else window
+    lost = window.total - scaled.total
+    if scaled.start + scaled.probabilities.size > size:  # the private grid is the grid's size
+        scaled = SpendWindow(scaled.start, scaled.probabilities[: size - scaled.start])
+        lost = window.total - scaled.total
+    if lost <= tolerance:
+        return scaled
+    top = np.zeros(size - scaled.start)
+    top[: scaled.probabilities.size] = scaled.probabilities
+    top[-1] += lost
+    return SpendWindow(scaled.start, top)
+
+
 def _blend_dated(
     events: Sequence[CapexEvent],
     lifetimes: Sequence[Lifetimes],
@@ -372,10 +381,11 @@ def _blend_dated(
     prepared: list[_DatedEvent] = []
     for e, one, c, bound in zip(events, lifetimes, counts, bounds, strict=True):
         cost = kernels.get(e.cost.family).discretise(e.cost, money)
-        if is_narrow(one):
-            # A lifetime that is certain has no gap to close: one factor is
-            # exact there, and the bins would only blur it. Its cumulative spend is built by
-            # count, as `AVERAGE` does.
+        binned = None if is_narrow(one) else bin_lifetimes(one, bin_width(one, widest))
+        if binned is None:
+            # A lifetime that is certain has no gap to close (one factor is exact for it), and
+            # one that fails early and often cannot be binned: both are priced by count, as
+            # `AVERAGE` does.
             by_count = [
                 period.cumulative
                 for period in asset_spend_by_period(
@@ -384,7 +394,6 @@ def _blend_dated(
             ]
             prepared.append(_DatedEvent(None, SpendWindow(0, np.ones(1)), 0, 1.0, 0.0, by_count))
             continue
-        binned = bin_lifetimes(one, bin_width(one, widest))
         # The spends found on the way are priced from the start, so the biggest factor is that
         # of a cost dated at the start as well as the bound's; and the bins can fit one more
         # replacement than step 2 counted.
@@ -434,12 +443,7 @@ def _blend_dated(
                 ready.loss,
                 trim,
             )
-            spends.append(
-                [
-                    scale_window(w, ready.ratio, size, tolerance) if ready.ratio > 1.0 else w
-                    for w in windows
-                ]
-            )
+            spends.append([_onto(w, ready.ratio, size, tolerance) for w in windows])
         for j in range(len(ends)):
             joined = convolve_windows([per_end[j] for per_end in spends], quantities, size, trim)
             totals[j][joined.start : joined.start + joined.probabilities.size] += (

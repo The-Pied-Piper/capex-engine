@@ -1,16 +1,19 @@
 """Pricing the cumulative view by date (`InflationPricing.BY_DATE`, `dated.py`, issue #80).
 
 The accuracy against the Monte Carlo oracle is in `test_monte_carlo.py`. Here: the default is
-untouched, the per-period view and the expected spend do not depend on the setting, the time bins
-and the private money grid behave, and the errors are raised.
+untouched, the per-period view does not depend on the setting and the expected spend only to the
+tolerances stated in architecture.md (step 4), the time bins and the private money grid behave,
+and the errors are raised.
 """
 
 import dataclasses
 from datetime import date
 from decimal import Decimal
+from typing import Any
 
 import numpy as np
 import pytest
+from numpy.typing import NDArray
 
 from capex_engine.distributions.dirac.model import Dirac
 from capex_engine.distributions.weibull.model import Weibull
@@ -32,6 +35,7 @@ from capex_engine.domain.model import (
 from capex_engine.domain.numerics import Grid, Pmf, Unit, forecast
 from capex_engine.domain.numerics.dated import (
     MAX_BINS,
+    BinnedLifetimes,
     bin_lifetimes,
     bin_width,
     dated_cumulative,
@@ -69,13 +73,13 @@ def portfolio(item: CapexEvent, rate: object = None) -> Portfolio:
     return Portfolio((item,), InflationModel(economy=economy, categories={}))  # type: ignore[arg-type]
 
 
-def settings(pricing: InflationPricing, **changes: object) -> ForecastSettings:
+def settings(pricing: InflationPricing, horizon: int = 30, **changes: Any) -> ForecastSettings:
     return ForecastSettings(
         start=START,
-        horizon=years(30),
+        horizon=years(horizon),
         currency=USD,
         inflation_pricing=pricing,
-        **changes,  # type: ignore[arg-type]
+        **changes,
     )
 
 
@@ -147,7 +151,7 @@ def test_an_uncertain_rate_is_priced_by_date_in_every_scenario() -> None:
     "changes",
     [{"time_step": Step.WEEK}, {"time_step": Step.MONTH}, {"report_period": Period.MONTH}],
 )
-def test_the_weekly_and_monthly_steps_and_monthly_periods_work(changes: dict[str, object]) -> None:
+def test_the_weekly_and_monthly_steps_and_monthly_periods_work(changes: dict[str, Any]) -> None:
     p = portfolio(event(SPREAD))
     daily = forecast(p, settings(InflationPricing.BY_DATE), kernels()).cumulative[-1]
     result = forecast(p, settings(InflationPricing.BY_DATE, **changes), kernels())
@@ -166,7 +170,7 @@ def test_a_certain_lifetime_gets_fine_bins_and_a_spread_one_the_widest() -> None
     spread = np.full(size, 1.0 / size)
     assert bin_width(lifetimes(list(certain), list(certain)), 91) == 1
     wide_enough = np.zeros(size)
-    wide_enough[3000:3100] = 0.01  # a hundred days: well over four of the finest bins
+    wide_enough[3000:3100] = 0.01  # a hundred days: well over eight of the finest bins
     assert bin_width(lifetimes(list(wide_enough), list(wide_enough)), 91) >= -(-size // MAX_BINS)
     assert bin_width(lifetimes(list(spread), list(spread)), 91) == 91
     assert bin_width(lifetimes(list(spread), list(spread)), 1) == 1  # a coarse time step
@@ -178,23 +182,22 @@ def test_a_later_lifetime_that_ends_at_once_is_counted_one_bin_later() -> None:
     later[0:3] = 0.001  # 0.3% ends within the first bin
     later[500] = 1.0 - later.sum()
     binned = bin_lifetimes(lifetimes(list(later), list(later)), 100)
-    assert binned.width == 100
+    assert binned is not None and binned.width == 100
     assert binned.later.mass[0] == 0.0
     assert binned.later.mass[1] == pytest.approx(0.003)
     assert binned.later.mass.sum() == pytest.approx(1.0)
 
 
-def test_bins_are_halved_while_much_ends_at_once_and_refused_if_most_does() -> None:
+def test_a_lifetime_that_fails_early_and_often_is_not_binned() -> None:
     size = 1000
     later = np.zeros(size)
-    later[1] = 0.2
-    later[500] = 0.8
-    assert bin_lifetimes(lifetimes(list(later), list(later)), 100).width < 100
-    at_once = np.zeros(size)
-    at_once[0] = 0.6
-    at_once[500] = 0.4
-    with pytest.raises(ValueError, match="ends at once"):
-        bin_lifetimes(lifetimes(list(at_once), list(at_once)), 100)
+    later[1] = 0.05
+    later[500] = 0.95
+    assert bin_lifetimes(lifetimes(list(later), list(later)), 100) is not None
+    often = np.zeros(size)
+    often[1] = 0.2
+    often[500] = 0.8
+    assert bin_lifetimes(lifetimes(list(often), list(often)), 100) is None
 
 
 def test_narrow_lifetimes_are_found() -> None:
@@ -216,13 +219,19 @@ def test_narrow_lifetimes_are_found() -> None:
 # --- the recursion ----------------------------------------------------------------------------
 
 
+def binned_at_one(pmf: NDArray[np.float64]) -> BinnedLifetimes:
+    found = bin_lifetimes(lifetimes(list(pmf), list(pmf)), 1)
+    assert found is not None
+    return found
+
+
 def test_a_certain_lifetime_and_no_inflation_is_a_count_of_costs() -> None:
     """Lifetime 100 points, cost 3 money points, horizon 350: three replacements at 100, 200, 300,
     every one priced at 1."""
     size = 400
     certain = np.zeros(size)
     certain[100] = 1.0
-    binned = bin_lifetimes(lifetimes(list(certain), list(certain)), 1)
+    binned = binned_at_one(certain)
     ones = np.ones(size)
     cost = SpendWindow(3, np.ones(1))
     found = dated_cumulative(binned, ones, ones, cost, 20, [99, 100, 199, 200, 350], 1e-9, 0.0)
@@ -236,7 +245,7 @@ def test_inflation_prices_each_replacement_at_its_own_date() -> None:
     size = 400
     certain = np.zeros(size)
     certain[100] = 1.0
-    binned = bin_lifetimes(lifetimes(list(certain), list(certain)), 1)
+    binned = binned_at_one(certain)
     first = np.full(size, 2.0)
     later = np.full(size, 2.0)
     found = dated_cumulative(binned, first, later, SpendWindow(1, np.ones(1)), 40, [250], 1e-9, 0.0)
@@ -247,7 +256,7 @@ def test_the_money_grid_too_small_for_the_spend_is_refused() -> None:
     size = 400
     certain = np.zeros(size)
     certain[10] = 1.0
-    binned = bin_lifetimes(lifetimes(list(certain), list(certain)), 1)
+    binned = binned_at_one(certain)
     ones = np.ones(size)
     with pytest.raises(ValueError, match="passes the end of the money grid"):
         dated_cumulative(binned, ones, ones, SpendWindow(5, np.ones(1)), 20, [390], 1e-9, 0.0)
@@ -366,3 +375,40 @@ def test_the_per_period_view_alone_does_not_depend_on_the_pricing() -> None:
     assert forecast(p, settings(InflationPricing.BY_DATE, views=only), kernels()) == forecast(
         p, settings(InflationPricing.AVERAGE, views=only), kernels()
     )
+
+
+def test_a_thin_tailed_lifetime_on_a_few_days_is_binned_at_single_points() -> None:
+    """Weibull(2000, 1826 days) holds all but 1e-6 of its probability on a few days: its tail
+    must not make it look wide, or bins blur it across a period end (mean 16% off)."""
+    p = portfolio(event(Weibull(2000.0, days(1826))), rate=Dirac(Rate("0.05")))
+    average = forecast(p, settings(InflationPricing.AVERAGE, 12), kernels())
+    by_date = forecast(p, settings(InflationPricing.BY_DATE, 12), kernels())
+    for a, b in zip(average.cumulative, by_date.cumulative, strict=True):
+        assert float(b.expected.amount) == pytest.approx(float(a.expected.amount), rel=0.005, abs=2)
+
+
+def test_a_lifetime_that_fails_early_and_often_is_priced_as_by_average_is() -> None:
+    p = portfolio(event(Weibull(1.0, days(182))))
+    assert forecast(p, settings(InflationPricing.BY_DATE), kernels()) == forecast(
+        p, settings(InflationPricing.AVERAGE), kernels()
+    )
+
+
+def test_pricing_by_date_refuses_nothing_the_default_accepts_and_leaves_per_period_alone() -> None:
+    """A $200 asset beside five $1,000,000 ones, and a $1,000,000 one at a money step of $2:
+    the money grid is the default's, so what the default accepts is accepted and the per-period
+    view is identical."""
+    cheap = dataclasses.replace(event(SPREAD), id="c", cost=Dirac(Money(Decimal(200), USD)))
+    dear = [
+        dataclasses.replace(event(SPREAD), id=f"d{i}", cost=Dirac(Money(Decimal(1_000_000), USD)))
+        for i in range(5)
+    ]
+    big = Portfolio((cheap, *dear), InflationModel(economy=Dirac(Rate("0.03")), categories={}))
+    average = forecast(big, settings(InflationPricing.AVERAGE), kernels())
+    by_date = forecast(big, settings(InflationPricing.BY_DATE), kernels())
+    assert by_date.per_period == average.per_period
+    one = portfolio(dataclasses.replace(event(SPREAD), cost=Dirac(Money(Decimal(1_000_000), USD))))
+    step = Money(Decimal(2), USD)
+    average = forecast(one, settings(InflationPricing.AVERAGE, money_step=step), kernels())
+    by_date = forecast(one, settings(InflationPricing.BY_DATE, money_step=step), kernels())
+    assert by_date.per_period == average.per_period

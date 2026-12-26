@@ -41,8 +41,9 @@ MONEY_POINTS = 4096
 
 _AT_ONCE = 0.1
 """The most probability of a later lifetime that may end in the first bin, the bin of a
-replacement at once, before the bins are made finer. The recursion cannot step over it, so it is
-counted one bin later (a replacement that comes up to a bin late, and its followers with it)."""
+replacement at once. The recursion cannot step over it, so it is counted one bin later (a
+replacement that comes up to a bin late, and its followers with it); with more than this the
+asset is priced by count instead."""
 
 SCALINGS = 10_000
 """About how many scalings the recursion may make for one asset and one scenario: it decides how
@@ -51,7 +52,7 @@ fine the time bins can be (`bin_width`)."""
 MAX_BINS = 2000
 """The most time bins: each one costs a convolution of the cost with the spend so far."""
 
-_SKIP = 1e-14
+_SKIP = 1e-12
 """A lifetime bin with less probability than this adds no term to the recursion."""
 
 
@@ -94,13 +95,13 @@ def bin_width(lifetimes: Lifetimes, widest: int) -> int:
     and `MAX_BINS` bins, but at most `widest`. It makes one or two scalings for each time `h` and
     each bin a later lifetime can end in up to `h`, so about `size * support / width ** 2`: a
     lifetime spread over the horizon gets `widest`, a narrow one a finer bin, down to the
-    `MAX_BINS` the horizon allows, and one spread over less than four of those bins single
+    `MAX_BINS` the horizon allows, and one spread over less than eight of those bins single
     points (about a convolution of the cost for each point of the horizon, seconds for one asset
     and scenario)."""
     size = lifetimes.later.grid.size
     support = int(np.count_nonzero(lifetimes.later.probabilities > _SKIP))
     finest = math.ceil(size / MAX_BINS)
-    if support < 4 * finest:
+    if _spread(lifetimes.later.probabilities) < 8 * finest:
         return 1  # spread over less than a few bins, which would blur it: single points
     for_scalings = math.ceil(math.sqrt(size * support / SCALINGS))
     return min(max(1, widest), max(1, for_scalings, finest))
@@ -125,26 +126,18 @@ def _spread(pmf: NDArray[np.float64]) -> int:
     return max(0, high - low)
 
 
-def bin_lifetimes(lifetimes: Lifetimes, width: int) -> BinnedLifetimes:
-    """`lifetimes` on bins of at most `width` points. A later lifetime that ends in the bin of
-    point 0 would be a replacement at once, which the recursion cannot step over: its
-    probability is counted in the next bin (a replacement that much later, and so are its
-    followers), and the bins are halved while it is more than `_AT_ONCE`, down to the finest bin
-    that `bin_width` allows. `ValueError`
-    if more than half of it ends at once."""
+def bin_lifetimes(lifetimes: Lifetimes, width: int) -> BinnedLifetimes | None:
+    """`lifetimes` on bins of `width` time points, or `None` if they cannot be binned: a later
+    lifetime that ends in the bin of point 0 would be a replacement at once, which the recursion
+    cannot step over, and more than `_AT_ONCE` of it (a lifetime that fails early and often)
+    would be moved one bin later too often. The caller prices such an asset by count."""
     first = lifetimes.first.probabilities
     later = lifetimes.later.probabilities
     points = np.arange(first.size)
-    finest = 1 if width == 1 else max(1, math.ceil(first.size / MAX_BINS))
-    while True:
-        bin_of = np.rint(points / width).astype(np.intp)
-        bins = int(bin_of[-1]) + 1
-        at_once = float(np.bincount(bin_of, weights=later, minlength=bins)[0])
-        if at_once <= _AT_ONCE or width <= finest:
-            break
-        width = max(finest, width // 2)
-    if at_once > 0.5:
-        raise ValueError("a later lifetime ends at once, which pricing by date cannot do")
+    bin_of = np.rint(points / width).astype(np.intp)
+    bins = int(bin_of[-1]) + 1
+    if float(np.bincount(bin_of, weights=later, minlength=bins)[0]) > _AT_ONCE:
+        return None
 
     def binned(pmf: NDArray[np.float64], at_once: bool) -> _Binned:
         mass = np.bincount(bin_of, weights=pmf, minlength=bins)
