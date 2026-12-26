@@ -363,6 +363,16 @@ presets:
 - `PresetCatalog.event_from()` gives an `EventDraft` with those values and `origin` set. The caller can change any field, and anything still empty is filled from `Defaults` at forecast time.
 - Every number needs a `source`. CI fails if one is missing, like the tax-engine rule that datasets are copied as printed.
 
+### Lifetimes are time only
+
+The engine takes lifetimes as `Duration` and has no miles input: miles only apply to some assets (trucks), and time is the unit every asset shares. No `Defaults` or settings field for miles exists. A caller whose life is in miles converts it with their own expected miles per year:
+
+```
+years = miles / miles per year
+```
+
+and enters the result as a normal `Duration` lifetime. For example, a 600,000-mile engine life at 100,000 miles per year is 6 years. A pack that builds presets from sources published in miles (such as the trucking pack's engine B10 and B50 figures) does the same conversion when it builds the preset, and records the annual-miles figure it assumed, with the source of that figure, in the preset's YAML comment and its research note. The assumption is an estimate (below), because the source does not publish it.
+
 ### Published figures become lifetimes
 
 Sources publish lifetimes in different forms, and the preset records which form it started from. Reading the two ends of a published range as P10 and P90 is our assumption, not something a source says, so a figure that needs it is an estimate (below). A published delay is a fitted parameter of a stock model, such as EIA's or Berkeley Lab's, and is stored as printed; it is not a warranty or a measured minimum life.
@@ -425,6 +435,7 @@ Do not build this until a source gives warranty lengths for an item that has a p
 | Plugin wiring | Only `registrations` imports plugins. Registries (families, kernels) are built fresh there; `PACKS` is an immutable module-level list. The factory injects them, as in tax-engine. No global registries |
 | Cost | A distribution; presets use Dirac until there is data for a range |
 | Published lifetimes | Weibull parameters as printed; P10/P50/P90 fitted (misfit at most 0.05); two stated percentiles solved exactly; an average or an opinion range is an estimate. A range's ends are never silently read as P10 and P90 (see Preset packs) |
+| Lifetimes are time only | The engine has no miles input. A caller converts a mileage-based life with their own miles per year (years = miles / miles per year). A pack that converts source miles states the annual-miles assumption it used (see Preset packs) |
 | Weibull delay | Optional `delay` on the Weibull plugin, default 0, so published fits are stored as printed. The fitter stays two-parameter and returns delay 0. A delay is not a warranty |
 | Warranties | Not modelled in v1: no field, no preset warranty. A warranty is not the Weibull delay. The design to build when a source gives lengths is recorded under Warranties |
 | Estimates | `PresetOrigin.estimates` maps an assumption to a required note; a blank note raises `ValueError` at construction, and the CI source check also covers the YAML |
