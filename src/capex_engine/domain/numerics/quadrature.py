@@ -308,7 +308,8 @@ def inflate_spend(
     size = counts.grid.size
     if factors.shape != (size,):
         raise ValueError(f"expected {size} factors, got shape {factors.shape}")
-    if len(ends) != len(spend.per_period) or len(ends) != len(spend.cumulative):
+    # a view that was not built is empty, and stays empty
+    if any(len(built) not in (0, len(ends)) for built in (spend.per_period, spend.cumulative)):
         raise ValueError("ends must be the period ends the spend was built with")
     density = np.maximum(np.diff(counts.at_least.sum(axis=0), prepend=0.0), 0.0)
 
@@ -323,11 +324,11 @@ def inflate_spend(
     return AssetSpend(
         per_period=tuple(
             _scale(pmf, average(first, last), tail_tolerance)
-            for pmf, first, last in zip(spend.per_period, starts, ends, strict=True)
+            for pmf, first, last in zip(spend.per_period, starts, ends, strict=False)
         ),
         cumulative=tuple(
             _scale(pmf, average(0, last), tail_tolerance)
-            for pmf, last in zip(spend.cumulative, ends, strict=True)
+            for pmf, last in zip(spend.cumulative, ends, strict=False)
         ),
     )
 

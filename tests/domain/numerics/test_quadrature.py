@@ -19,6 +19,7 @@ from capex_engine.domain.model import (
     Rate,
 )
 from capex_engine.domain.numerics import (
+    AssetSpend,
     Grid,
     KernelRegistry,
     Lifetimes,
@@ -453,3 +454,23 @@ def test_the_grid_still_holds_the_uninflated_spend_when_every_factor_is_below_on
     counts, spend = built_spend(life, 100_000, [3650], (0.5, 0.9))
     scaled = inflate_spend(spend, counts, np.full(time.size, 0.7), [3650], TOL)
     assert mean_of(scaled.cumulative[0]) == pytest.approx(70_000)
+
+
+def test_a_view_that_was_not_built_stays_empty() -> None:
+    time = Grid(Unit.TIME, 1.0, 3651)
+    life = spike(time, 365)
+    ends = [364, 729, 3650]
+    (only,) = scenarios(model(certain("0.02")))
+    factors = inflation_factors(only.economy, time, START, START)
+    counts, spend = built_spend(
+        life, 100_000, ends, factor_bounds([only.economy], time, START, START)
+    )
+    both = inflate_spend(spend, counts, factors, ends, TOL)
+    for kept, dropped in (("per_period", "cumulative"), ("cumulative", "per_period")):
+        half = AssetSpend(
+            per_period=spend.per_period if kept == "per_period" else (),
+            cumulative=spend.cumulative if kept == "cumulative" else (),
+        )
+        scaled = inflate_spend(half, counts, factors, ends, TOL)
+        assert getattr(scaled, dropped) == ()
+        assert getattr(scaled, kept) == getattr(both, kept)

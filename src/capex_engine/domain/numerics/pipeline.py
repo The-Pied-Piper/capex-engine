@@ -1,0 +1,252 @@
+"""The forecast pipeline: `forecast()` runs steps 1 to 6 and rolls the result up to the report
+period, as plain Python.
+"""
+
+from __future__ import annotations
+
+import calendar
+import math
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import date, timedelta
+from decimal import Decimal
+
+import numpy as np
+
+from capex_engine.domain.model import (
+    CapexEvent,
+    Currency,
+    ForecastSettings,
+    Money,
+    Period,
+    PeriodDistribution,
+    Portfolio,
+    ReserveForecast,
+    Step,
+    View,
+)
+from capex_engine.domain.numerics.discretiser import discretise_lifetimes
+from capex_engine.domain.numerics.dollars import (
+    AssetSpend,
+    SpendBound,
+    asset_spend,
+    money_grid,
+    spend_bound,
+)
+from capex_engine.domain.numerics.grid import Grid, Unit
+from capex_engine.domain.numerics.kernel import Kernel, KernelRegistry
+from capex_engine.domain.numerics.pmf import Pmf
+from capex_engine.domain.numerics.portfolio import ScenarioSpend, combine_spend
+from capex_engine.domain.numerics.quadrature import (
+    Scenario,
+    factor_bounds,
+    inflate_spend,
+    inflation_factors,
+    inflation_scenarios,
+)
+from capex_engine.domain.numerics.renewal import ReplacementCounts, replacement_counts
+
+_STEP_DAYS: dict[Step, float] = {Step.DAY: 1.0, Step.WEEK: 7.0, Step.MONTH: 365.25 / 12}
+"""The length of one time step in days (a month step is a twelfth of a Julian year)."""
+
+_MONTHS: dict[Period, int] = {Period.MONTH: 1, Period.QUARTER: 3, Period.YEAR: 12}
+
+_TAIL_LEVELS = [m * 10.0**-k for k in range(3, 10) for m in (1, 2, 5)]
+_LEVELS = np.unique(
+    np.concatenate((np.linspace(0.0, 1.0, 1001), 1.0 - np.array(_TAIL_LEVELS, dtype=np.float64)))
+)
+"""The cumulative probabilities a quantile table is read at: every 0.1%, and finer in the upper
+tail (99.9%, 99.95%, 99.98%, 99.99% and so on to 1 - 1e-9), where reserves are read."""
+
+
+@dataclass(frozen=True, slots=True)
+class _Period:
+    """One reporting period: its first and last date (inclusive) and the day, counted from
+    the forecast start, at which it ends."""
+
+    first: date
+    last: date
+    end_day: float
+
+
+def forecast(
+    portfolio: Portfolio, settings: ForecastSettings, kernels: KernelRegistry
+) -> ReserveForecast:
+    """The spend distribution of `portfolio` per reporting period and cumulatively.
+
+    Runs the six steps of architecture.md ("How the calculation works") on the time grid of
+    `settings.time_step`, and rolls the results up to `settings.report_period`. Only the
+    `settings.views` are built. Every field of the result is plain Python: no array escapes.
+
+    Identical units (`quantity`) share one computation of steps 1 to 4: `replacement_counts` is
+    called once per event. `ValueError` is raised for a portfolio without events, two events
+    with one id, and for whatever the steps raise (a grid too big, a rate of -100%).
+    """
+    events = portfolio.events
+    if not events:
+        raise ValueError("the portfolio has no events")
+    ids = [event.id for event in events]
+    if len(set(ids)) != len(ids):
+        raise ValueError("event ids must be unique")
+    tolerance = settings.tail_tolerance
+    step = _STEP_DAYS[settings.time_step]
+    horizon = float(settings.horizon.days)
+    time_grid = Grid(Unit.TIME, step, math.ceil(horizon / step - 1e-9) + 1)
+    periods = _periods(settings.start, settings.horizon.days, settings.report_period)
+    ends = [int(math.floor(period.end_day / step + 0.5)) for period in periods]
+
+    lifetimes = [
+        discretise_lifetimes(e.lifetime, e.current_age, kernels, time_grid, tolerance)
+        for e in events
+    ]
+    counts = [replacement_counts(one, tolerance) for one in lifetimes]
+    scenarios = inflation_scenarios(
+        portfolio.inflation,
+        {e.category for e in events},
+        kernels,
+        settings.inflation_points,
+        tolerance,
+    )
+    bounds = [
+        _inflated_bound(
+            spend_bound(e.cost, c, e.quantity, kernels, tolerance),
+            e,
+            scenarios,
+            time_grid,
+            settings,
+        )
+        for e, c in zip(events, counts, strict=True)
+    ]
+    money = money_grid(bounds, settings.money_step, settings.currency)
+    spends: list[AssetSpend] = []
+    for e, one, c in zip(events, lifetimes, counts, strict=True):
+        cost_kernel: Kernel[Money] = kernels.get(e.cost.family)
+        cost = cost_kernel.discretise(e.cost, money)
+        spends.append(asset_spend(one, c, cost, ends, tolerance, settings.views))
+    inflated = _inflate(events, spends, counts, scenarios, time_grid, ends, settings)
+    portfolio_spend = combine_spend(inflated, [e.quantity for e in events])
+
+    currency = settings.currency
+    per_period: tuple[PeriodDistribution, ...] = ()
+    cumulative: tuple[PeriodDistribution, ...] = ()
+    if View.PER_PERIOD in settings.views:
+        per_period = tuple(
+            _distribution(period.first, period, pmf, row, ids, currency)
+            for period, pmf, row in zip(
+                periods, portfolio_spend.per_period, portfolio_spend.drivers, strict=True
+            )
+        )
+    if View.CUMULATIVE in settings.views:
+        cumulative = tuple(
+            _distribution(settings.start, period, pmf, row, ids, currency)
+            for period, pmf, row in zip(
+                periods, portfolio_spend.cumulative, portfolio_spend.cumulative_drivers, strict=True
+            )
+        )
+    return ReserveForecast(per_period=per_period, cumulative=cumulative)
+
+
+def _inflated_bound(
+    bound: SpendBound,
+    event: CapexEvent,
+    scenarios: Sequence[Scenario],
+    time_grid: Grid,
+    settings: ForecastSettings,
+) -> SpendBound:
+    """Step 4, sizing: the bound with room for the largest inflation of any scenario."""
+    smallest, largest = factor_bounds(
+        (s.rate(event.category) for s in scenarios), time_grid, event.cost_as_of, settings.start
+    )
+    return bound.inflated(smallest, largest)
+
+
+def _inflate(
+    events: Sequence[CapexEvent],
+    spends: Sequence[AssetSpend],
+    counts: Sequence[ReplacementCounts],
+    scenarios: Sequence[Scenario],
+    time_grid: Grid,
+    ends: Sequence[int],
+    settings: ForecastSettings,
+) -> list[ScenarioSpend]:
+    """Step 4, scaling: each event's spend in each scenario. Pricing a replacement at its own
+    date (issue #80) would change this function and `_inflated_bound` only."""
+    return [
+        ScenarioSpend(
+            scenario.weight,
+            tuple(
+                inflate_spend(
+                    spend,
+                    event_counts,
+                    inflation_factors(
+                        scenario.rate(event.category), time_grid, event.cost_as_of, settings.start
+                    ),
+                    ends,
+                    settings.tail_tolerance,
+                )
+                for event, spend, event_counts in zip(events, spends, counts, strict=True)
+            ),
+        )
+        for scenario in scenarios
+    ]
+
+
+def _periods(start: date, horizon_days: Decimal, period: Period) -> tuple[_Period, ...]:
+    """The reporting periods from `start` up to the horizon: whole calendar months, quarters or
+    years counted from `start` (a start on the 31st gives the last day of shorter months), the
+    last one cut short where the horizon ends. A horizon is cut at a whole day, rounded up."""
+    whole = math.ceil(horizon_days)
+    months = _MONTHS[period]
+    found: list[_Period] = []
+    try:
+        while (first := _add_months(start, len(found) * months)) < start + timedelta(days=whole):
+            following = _add_months(start, (len(found) + 1) * months)
+            offset = (following - start).days
+            if offset >= whole:
+                found.append(_Period(first, start + timedelta(days=whole - 1), float(horizon_days)))
+            else:
+                found.append(_Period(first, following - timedelta(days=1), float(offset)))
+    except OverflowError:
+        raise ValueError("the horizon runs past the last date that can be represented") from None
+    return tuple(found)
+
+
+def _add_months(start: date, months: int) -> date:
+    """`start` moved on by `months`, to the last day of a month that is too short."""
+    year, month = divmod(start.year * 12 + start.month - 1 + months, 12)
+    return date(year, month + 1, min(start.day, calendar.monthrange(year, month + 1)[1]))
+
+
+def _distribution(
+    first: date,
+    period: _Period,
+    pmf: Pmf,
+    drivers: Sequence[float],
+    ids: Sequence[str],
+    currency: Currency,
+) -> PeriodDistribution:
+    """A spend `Pmf` as a plain quantile table, with its expectation and each event's share."""
+    grid = pmf.grid
+    probabilities = pmf.probabilities
+    support = np.flatnonzero(probabilities)
+    cumulative = np.cumsum(probabilities) / pmf.total  # the cost tail left off the grid is cut
+    at = np.clip(np.searchsorted(cumulative, _LEVELS, side="left"), support[0], support[-1])
+    amounts = {int(i): _money(grid.start + grid.step * int(i), currency) for i in np.unique(at)}
+    table = tuple(
+        (float(p), amounts[int(i)]) for p, i in zip(_LEVELS.tolist(), at.tolist(), strict=True)
+    )
+    return PeriodDistribution(
+        start=first,
+        end=period.last,
+        table=table,
+        expected=_money(float(np.dot(probabilities, grid.points())), currency),
+        drivers={
+            id_: _money(float(share), currency) for id_, share in zip(ids, drivers, strict=True)
+        },
+    )
+
+
+def _money(units: float, currency: Currency) -> Money:
+    """`units` of the currency's smallest unit (cents, whole yen) as `Money`, to 12 significant
+    digits: the FFTs leave rounding noise below that (1000.0000000000001 for a certain 1000)."""
+    return Money(Decimal(f"{units:.12g}").scaleb(-currency.decimals), currency)

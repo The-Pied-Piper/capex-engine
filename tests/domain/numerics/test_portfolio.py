@@ -192,3 +192,40 @@ def test_a_very_large_quantity_does_not_add_up_to_more_than_one() -> None:
     assert result.cumulative[0].total <= 1.0 + 1e-9
     spent = float(np.dot(result.cumulative[0].probabilities, grid.points()))
     assert spent == pytest.approx(7.0, rel=1e-3)  # 10 million units at 1e-7 each cost 7 in all
+
+
+@pytest.mark.parametrize("keep", ["per_period", "cumulative"])
+def test_a_single_view_gives_that_view_and_its_drivers_only(keep: str) -> None:
+    a = AssetSpend(
+        per_period=(pmf({0: 0.5, 10: 0.5}), pmf({3: 1.0})), cumulative=(pmf({10: 1.0}),) * 2
+    )
+    full = combine_spend([one(a)], [3])
+    only_a = AssetSpend(
+        per_period=a.per_period if keep == "per_period" else (),
+        cumulative=a.cumulative if keep == "cumulative" else (),
+    )
+    result = combine_spend([one(only_a)], [3])
+    other = "cumulative" if keep == "per_period" else "per_period"
+    assert getattr(result, other) == ()
+    assert getattr(result, keep) == getattr(full, keep)
+    drivers = "drivers" if keep == "per_period" else "cumulative_drivers"
+    other_drivers = "cumulative_drivers" if keep == "per_period" else "drivers"
+    assert getattr(result, drivers) == getattr(full, drivers)
+    assert getattr(result, other_drivers) == ()
+
+
+def test_cumulative_drivers_are_the_mean_of_each_events_cumulative_spend() -> None:
+    a = AssetSpend(
+        per_period=(pmf({0: 0.5, 10: 0.5}), pmf({3: 1.0})),
+        cumulative=(pmf({0: 0.5, 10: 0.5}), pmf({3: 0.5, 13: 0.5})),
+    )
+    result = combine_spend([one(a)], [2])
+    assert result.cumulative_drivers == ((10.0,), (16.0,))
+    assert [sum(row) for row in result.drivers] == [10.0, 6.0]  # running totals agree
+
+
+def test_views_that_differ_between_events_are_refused() -> None:
+    full = same(pmf({1: 1.0}))
+    only = AssetSpend(per_period=full.per_period, cumulative=())
+    with pytest.raises(ValueError, match="periods"):
+        combine_spend([one(full, only)], [1, 1])

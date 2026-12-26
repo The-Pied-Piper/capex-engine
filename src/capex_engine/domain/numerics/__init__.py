@@ -10,6 +10,7 @@ from capex_engine.domain.numerics.dollars import (
 )
 from capex_engine.domain.numerics.grid import Grid, Unit
 from capex_engine.domain.numerics.kernel import Kernel, KernelRegistry
+from capex_engine.domain.numerics.pipeline import forecast
 from capex_engine.domain.numerics.pmf import Pmf
 from capex_engine.domain.numerics.portfolio import PortfolioSpend, ScenarioSpend, combine_spend
 from capex_engine.domain.numerics.quadrature import (
@@ -38,6 +39,7 @@ __all__ = [
     "combine_spend",
     "discretise_lifetimes",
     "factor_bounds",
+    "forecast",
     "inflate_spend",
     "inflation_factors",
     "inflation_scenarios",
