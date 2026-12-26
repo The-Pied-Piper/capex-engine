@@ -213,8 +213,8 @@ def money_grid(bounds: Sequence[SpendBound], money_step: Money | None, currency:
                     f"inflation of up to {largest:.4g} times needs a money step of "
                     f"{step / 10**currency.decimals:.6g} {currency} (a `money_step` is in "
                     f"{currency}), more than {MAX_INFLATED_STEP:.0%} of the smallest mean cost "
-                    "and over twice the step without inflation; use fewer inflation_points, a larger "
-                    "tail_tolerance, a narrower inflation assumption, or give a money_step"
+                    "and over twice the step without inflation; use fewer inflation_points, "
+                    "a larger tail_tolerance, a narrower inflation assumption, or give a money_step"
                 )
     return Grid(Unit.MONEY, step, size)
 
