@@ -67,7 +67,7 @@ One row per item. "Verdict" is what this note recommends to #38 and is explained
 
 ## Costs
 
-Replacement costs found. Each is the price of a defined job, in the dollars of the year the source labels. None is for a single component in isolation unless the unit says so. The engine inflates from the stated cost date (`cost_as_of`, architecture.md), so presets must not pre-inflate these. The job definitions behind the Cost vs. Value rows come from its project-descriptions page, which appears to be dated October 2006, so the 2025 job may be defined differently (for example, whether it is "upscale"); the 2025 window rows link to "upscale" project pages, so the two window costs are for the upscale job (low-E, simulated-divided-light windows) and may overstate a basic rental replacement; the page behind them could not be opened here, so their definitions below come from the 2006-dated description.
+Replacement costs found. Each is the price of a defined job, in the dollars of the year the source labels. None is for a single component in isolation unless the unit says so. The engine inflates from the stated cost date (`cost_as_of`, architecture.md), so presets must not pre-inflate these. The job definitions behind the Cost vs. Value rows come from its project-descriptions page, which appears to be dated October 2006, so the 2025 job may be defined differently; the 2025 window rows link to "upscale" project pages, so the two window costs are for the upscale job (low-E, simulated-divided-light windows) and may overstate a basic rental replacement; the page behind them could not be opened here, so their definitions below come from the 2006-dated description.
 
 | Item | Cost | Unit | Dollar year | Kind | Source |
 | --- | --- | --- | --- | --- | --- |
@@ -77,11 +77,11 @@ Replacement costs found. Each is the price of a defined job, in the dollars of t
 | Siding, fiber cement | 21,485 | 1,250 sq ft replaced, factory pre-primed and pre-painted, fiber-cement or cellular PVC trim | 2025 | National average job cost | Cost vs. Value 2025 |
 | Deck, wood | 18,263 | a new deck addition (the page does not give its size or say it covers replacing an old deck) | 2025 | National average job cost | Cost vs. Value 2025 |
 | Deck, composite | 25,096 | a new deck addition, as above | 2025 | National average job cost | Cost vs. Value 2025 |
-| Carpet, installed | 3 to 11 per sq ft (a 330 sq ft living room averages 1,780, about 5.40 per sq ft, our division) | per square foot | 2025 | Range of customer prices; the page gives no average per sq ft | Angi |
+| Carpet, installed | 3 to 11 per sq ft (a 330 sq ft living room averages 1,780, about 5.40 per sq ft, our division; a later read of the page, headed 2026 and updated 9 Sep 2026, shows an average of 1,776 with no area stated, so treat the average as approximate) | per square foot | 2025 | Range of customer prices; the page gives no average per sq ft | Angi |
 | Interior paint | 2 to 6 per sq ft (4,000 to 12,000 for a 2,000 sq ft home; Angi does not define the area its rate applies to) | professional, whole interior | 2025 | Range | Angi |
 | Exterior paint | 1.50 to 4 per sq ft (3,000 to 8,000 for a 2,000 sq ft home; area basis undefined) | professional, whole exterior | 2025 | Range | Angi |
 | Supply pipes, whole-house repipe | average 7,500; range 1,500 to 15,000 (a mobile home 1,500 to 4,000). Materials per linear foot: PEX 0.40 to 2, CPVC 0.50 to 1, copper 2 to 8 | whole house; the page gives no house size | page headed 2026 | Average and range of customer prices; names no pipe material, so serving both copper and PEX is our assumption | Angi |
-| Electrical service panel | average 1,344; range 518 to 2,190, up to 4,500 with moving the panel or raising the amperage | one panel replacement | the page gives no year | Average and range | Angi |
+| Electrical service panel | average 1,344; range 518 to 2,190 (a later read of the page, headed 2026 and updated 22 Oct 2026, shows a range of 518 to 2,194 and no single average, so the average is unconfirmed), up to 4,500 with moving the panel or raising the amperage | one panel replacement | the first read gave no year; a later read shows 2026 and no price year | Average and range | Angi |
 
 
 Paint costs are only a range, so #38 must pick one value for the `Dirac` and say so in an `estimate` note. Carpet (1,780 for 330 sq ft) and the repipe (7,500) have a published average, which the `Dirac` can use; using the repipe average for copper or PEX is our assumption, so that cost needs its own `estimate` note.
