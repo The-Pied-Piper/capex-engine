@@ -1,12 +1,14 @@
 """The one module that imports plugins: lists them and builds registries and defaults.
 
-Every function builds a fresh value, so nothing is shared between callers.
+Every function builds a fresh value, so nothing is shared between callers. The one exception is
+`PACKS`, which is immutable.
 """
 
 from __future__ import annotations
 
 from decimal import Decimal
 
+from capex_engine.adapters.outbound.preset_packs import PresetPacks
 from capex_engine.application.inputs import Defaults
 from capex_engine.distributions.dirac.kernel import DiracKernel
 from capex_engine.distributions.dirac.model import FAMILY as DIRAC
@@ -19,6 +21,14 @@ from capex_engine.distributions.weibull.model import FAMILY as WEIBULL
 from capex_engine.distributions.weibull.model import WeibullFamily
 from capex_engine.domain.model import Duration, FamilyRegistry, Rate, Renewal
 from capex_engine.domain.numerics import KernelRegistry
+
+PACKS = PresetPacks(())
+"""The preset packs on offer, immutable.
+
+Adding a pack is one more name in this tuple (`PresetPacks((packs.general,))`), its folder, and its
+name in the `packs-independent` contract of `pyproject.toml`. A pack is listed once it ships its
+first `presets.yaml`.
+"""
 
 
 def families() -> FamilyRegistry:
