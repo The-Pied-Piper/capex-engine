@@ -47,7 +47,7 @@ One row per item. "Verdict" is what this note recommends to #38 and is explained
 | Supply pipes, PEX | NACHI 40 | Opinion, single figure | Keep, estimate (form (d)); one source |
 | Faucets and fixtures | NACHI faucets 15 to 20, hose bibs 20 to 30; NAHB kitchen faucet 15, lavatory and tub faucets 20+, toilet-supply faucets 10; Fannie bathroom fixtures and faucets 15 to 20 (20+ for seniors); DCA bath fixtures 15 and 20 | Opinion range | Life kept as estimate (15 to 20); no preset until a cost is sourced |
 | Toilets, cast iron tubs, showerheads | NACHI 100+; NAHB lifetime | Open-ended | Leave out |
-| Electrical service panel | NACHI 60; Fannie 50+; DCA 50+; Angi: "panels older than 25 years likely require replacement" | Opinion; "50+" is open-ended | Life kept as estimate (form (d), NACHI's 60; spread flagged); no preset until a dated cost is sourced |
+| Electrical service panel | NACHI 60; Fannie 50+; DCA 50+ (its separate "Electric Panel 20" row is not used; the table does not say what it covers); Angi: "panels older than 25 years likely require replacement" | Opinion; "50+" is open-ended | Life kept as estimate (form (d), NACHI's 60; spread flagged); no preset until a dated cost is sourced |
 | Electrical wiring | NACHI copper 100+; NAHB lifetime; Fannie and DCA "unit wiring" 30 | Conflict between 30 and "lifetime" | **Leave out** |
 | Wood deck | NACHI structural 10 to 30, planks 15; NAHB 20 (dry areas 20 to 25, South 10 to 15, North 20 to 30), planks 25; Fannie and DCA 20 | Opinion range | Life kept as estimate (10 to 30); no preset until a replacement cost is sourced (the only deck cost is a new deck addition) |
 | Composite deck | NACHI 8 to 25 | Opinion range | Leave out (one source, spans 3x, and no replacement cost; the deck addition cost of 25,096 is not one) |
@@ -84,7 +84,7 @@ Replacement costs found. Each is the price of a defined job, in the dollars of t
 | Electrical service panel | average 1,344; range 518 to 2,190, up to 4,500 with moving the panel or raising the amperage | one panel replacement | the page gives no year | Average and range | Angi |
 
 
-Paint costs are only a range, so #38 must pick one value for the `Dirac` and say so in an `estimate` note. Carpet (1,780 for 330 sq ft) and the repipe (7,500) have a published average, which the `Dirac` can use; using the repipe average for copper or PEX is our assumption.
+Paint costs are only a range, so #38 must pick one value for the `Dirac` and say so in an `estimate` note. Carpet (1,780 for 330 sq ft) and the repipe (7,500) have a published average, which the `Dirac` can use; using the repipe average for copper or PEX is our assumption, so that cost needs its own `estimate` note.
 Costs the sources do not give for a component: a per-window price (the Cost vs. Value job is ten windows; dividing by ten gives 2,207 for the vinyl and 2,678 for the wood, our division; both are for the upscale job and may overstate a basic window), a cost for aluminum windows, and the other items under "No usable source".
 
 ## No usable source
