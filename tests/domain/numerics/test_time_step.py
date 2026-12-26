@@ -11,26 +11,31 @@ the simulation's noise taken off.
 Only the error of the time step is measured here. Inflation is left out on purpose: its known gap
 in the quantiles (issue #80) is a different error and would hide this one.
 
-The bounds are the measured worst drift (comment above `BOUNDS`) with a margin of about 1.5 to 2,
-set per step, per level and per direction: a quantile that is too high can only drift by
-`1 - level` (1 pp at P99), so a single bound for both directions would let a high P95 or P99 be
-far too high unseen. Two classes of case have bounds of their own, because the error of rounding
-lifetimes up to a grid point grows with the number of replacements (architecture.md, step 2):
-"typical" cases replace each unit up to about five times in the horizon; "many replacements"
-cases replace each unit about ten times (a lifetime of two years over twenty). A quantile of a
-spend that many replacements pin down tightly shows a small shift of the mean as a large number
-of percentage points, which is why that class has the larger bounds in probability and not in the
-mean. The ages of the typical cases include 731 and 1,100 days, not whole months or weeks: an
-age is rounded up to the next grid point too (step 1), which brings the first replacement
-forward, against the lifetimes' rounding, which puts the later ones late.
+The bounds are the measured worst drift (comment above `BOUNDS`) with a margin of 1.5 to 2, set
+per step, per level and per direction: a quantile that is too high can only drift by `1 - level`
+(1 pp at P99), so a single bound for both directions would let a high P95 or P99 be far too high
+unseen. Two classes of case have bounds of their own, because the error of rounding lifetimes up
+to a grid point grows with the number of replacements (architecture.md, step 2): "typical" cases
+replace each unit up to about five times in the horizon, with at most three units; "many
+replacements" cases replace each unit about ten times, with four or ten units (a lifetime of two
+years over twenty). The drift keeps growing with the total number of replacements, so these are
+measurements for the listed cases, not ceilings. A quantile of a spend that many replacements pin
+down tightly shows a small shift of the mean as a large number of percentage points, which is
+why that class has the larger bounds in probability and not in the mean. The ages of the typical
+cases include 1, 731 and 1,100 days, not whole months or weeks: an age is rounded up to the next
+grid point too (step 1), which brings the first replacement forward, against the lifetimes'
+rounding, which puts the later ones late; the younger the age, the larger the drift.
 
-Reading them: at the weekly step a period ends at the grid point nearest its end day, up to three
-days from it, so a replacement near the end can fall in the neighbouring period (architecture
-.md, "The entry point and the roll-up"); at the monthly step the period ends are within a day of
-a grid point and the per-period figures are the rounded lifetimes and ages. The last step can
-also run past the horizon and count a replacement there. A certain lifetime puts a whole
-replacement across a boundary, which makes any share of it 100%: those cases are left out of the
-bounds and shown by the last test.
+Scope: annual reporting periods, the default. With monthly periods the weekly step drifts much
+more in the per-period mean (12% to 14% in two cases measured), because a period end is then up
+to three days from its grid point in a period of about 30. With annual periods at the weekly
+step a period ends at the grid point nearest its end day, up to three days from it, so a
+replacement near the end can fall in the neighbouring period (architecture.md, "The entry point
+and the roll-up"); at the monthly step the period ends are within a day of a grid point and the
+per-period figures are the rounded lifetimes and ages. The last step can also run past the
+horizon and count a replacement there. A certain lifetime puts a whole replacement across a
+boundary, which makes any share of it 100%: those cases are left out of the bounds and shown by
+the last test.
 """
 
 from dataclasses import dataclass
@@ -72,6 +77,7 @@ TYPICAL: dict[str, tuple[Portfolio, int]] = {
     # (step 1), which brings the first replacement forward; 730 days of the cases above is
     # almost exactly 24 months and hides it
     "aged 731 days": (portfolio(event("a", Weibull(2.5, years(6)), age=Dirac(days(731)))), 20),
+    "aged 1 day": (portfolio(event("a", Weibull(2.5, years(6)), age=Dirac(days(1)))), 20),
     "aged 1100 days, three units": (
         portfolio(event("a", Weibull(2.5, years(6)), age=Dirac(days(1100)), quantity=3)),
         20,
@@ -112,10 +118,12 @@ class Bound:
 
 # Measured worst drift over the cases of each class (seed and paths of test_monte_carlo.py), in
 # percentage points for the quantiles P50, P90, P95, P99, always the engine below the simulation
-# unless said; every drift above is 0 or under 0.04 pp, except where listed:
+# unless said; every other drift is 0 or under 0.04 pp. The bounds are 1.5 to 2 times the
+# measurement, and where it is 0 or a few hundredths of a pp, 0.1 to 0.2 pp (0.5 pp for the
+# per-period P50 of `many`, `WEEK`):
 #   typical,  WEEK:  mean 0.49%, per period mean 1.5%; quantiles 0; engine above: P50 0.03 pp
-#   typical,  MONTH: mean 1.74%, per period mean 4.7%; cumulative 0.22, 0.28, 0.23, 0.02 pp;
-#                    per period 0; engine above: P99 0.88 pp
+#   typical,  MONTH: mean 6.4%, per period mean 11.8% (both from the age of 1 day); cumulative
+#                    0.22, 0.28, 0.23, 0.02 pp; per period 0
 #   many,     WEEK:  mean 0.47%, per period mean 1.0%; cumulative 4.1, 1.85, 0.84, 0.11 pp;
 #                    per period 0.31, 0, 0, 0 pp
 #   many,     MONTH: mean 2.09%, per period mean 3.3%; cumulative 19.2, 12.5, 8.5, 3.1 pp;
@@ -125,14 +133,7 @@ _NONE = (0.001, 0.001, 0.001, 0.001)
 _FLAT = (0.002, 0.002, 0.002, 0.002)
 BOUNDS: dict[tuple[str, Step], Bound] = {
     ("typical", Step.WEEK): Bound(0.01, 0.025, _FLAT, (0.001, 0.001, 0.001, 0.001), _FLAT, _FLAT),
-    ("typical", Step.MONTH): Bound(
-        0.027,
-        0.07,
-        (0.004, 0.005, 0.004, 0.001),
-        _NONE,
-        _FLAT,
-        (0.002, 0.002, 0.002, 0.015),
-    ),
+    ("typical", Step.MONTH): Bound(0.10, 0.18, (0.004, 0.005, 0.004, 0.001), _NONE, _FLAT, _FLAT),
     ("many", Step.WEEK): Bound(
         0.01, 0.02, (0.06, 0.03, 0.015, 0.003), _NONE, (0.005, 0.002, 0.002, 0.002), _FLAT
     ),
