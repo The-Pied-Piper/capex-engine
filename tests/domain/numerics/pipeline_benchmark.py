@@ -9,6 +9,8 @@ repository root, one case per process, so the peak memory it prints belongs to t
         --uncertain-inflation --inflation-points 4
     uv run python -m tests.domain.numerics.pipeline_benchmark --assets 100 --uncertain-inflation
     uv run python -m tests.domain.numerics.pipeline_benchmark --assets 10
+    uv run python -m tests.domain.numerics.pipeline_benchmark --assets 100 --views cumulative \\
+        --priced-by-date
 
 Without `--money-step` the step is the automatic one. `--views` builds one view only. It prints
 the money grid's size, the time `forecast()` took, the expected spend and the 50%, 95% and 99%
@@ -45,6 +47,7 @@ from capex_engine.domain.model import (
     Duration,
     ForecastSettings,
     InflationModel,
+    InflationPricing,
     Money,
     Param,
     Portfolio,
@@ -140,6 +143,7 @@ def run_portfolio(
     inflation_points: int,
     views: frozenset[View] = frozenset(View),
     shape: str = "mixed",
+    pricing: InflationPricing = InflationPricing.AVERAGE,
 ) -> dict[str, float]:
     """Run `forecast()` for `assets` events over 30 years, daily, in annual periods; return
     the seconds it took, the money grid's size, the scenarios' number and, for the last
@@ -154,6 +158,7 @@ def run_portfolio(
         tail_tolerance=TOLERANCE,
         inflation_points=inflation_points,
         views=views,
+        inflation_pricing=pricing,
     )
     # the money grid's size, found the way `forecast()` finds it (about a second for 100 events)
     time_grid = Grid(Unit.TIME, 1.0, math.ceil(settings.horizon.days) + 1)
@@ -208,6 +213,11 @@ def main() -> None:
     parser.add_argument("--uncertain-inflation", action="store_true")
     parser.add_argument("--inflation-points", type=int, default=16)
     parser.add_argument("--shape", choices=SHAPES, default="mixed")
+    parser.add_argument(
+        "--priced-by-date",
+        action="store_true",
+        help="InflationPricing.BY_DATE for the cumulative view (architecture.md, step 4)",
+    )
     parser.add_argument("--views", choices=["both", "per-period", "cumulative"], default="both")
     args = parser.parse_args()
     views = {
@@ -216,10 +226,17 @@ def main() -> None:
         "cumulative": frozenset({View.CUMULATIVE}),
     }[args.views]
 
+    pricing = InflationPricing.BY_DATE if args.priced_by_date else InflationPricing.AVERAGE
     print(f"machine: {machine()}")
     step = None if args.money_step is None else Money(args.money_step, USD)
     result = run_portfolio(
-        args.assets, step, args.uncertain_inflation, args.inflation_points, views, args.shape
+        args.assets,
+        step,
+        args.uncertain_inflation,
+        args.inflation_points,
+        views,
+        args.shape,
+        pricing,
     )
     print(f"money grid {result['money points']:.0f} points, {result['scenarios']:.0f} scenarios")
     print(f"forecast() took {result['seconds']:.1f} s")

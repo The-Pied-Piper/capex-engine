@@ -8,7 +8,7 @@ from capex_engine.domain.model.distribution import (
     Param,
     Quantiles,
 )
-from capex_engine.domain.model.enums import Period, Renewal, Step, View
+from capex_engine.domain.model.enums import InflationPricing, Period, Renewal, Step, View
 from capex_engine.domain.model.events import CapexEvent
 from capex_engine.domain.model.forecast import PeriodDistribution, ReserveForecast
 from capex_engine.domain.model.inflation import CategoryInflation, InflationModel
@@ -45,6 +45,7 @@ __all__ = [
     "FamilyRegistry",
     "Fit",
     "InflationModel",
+    "InflationPricing",
     "FittedFrom",
     "Money",
     "PackInfo",

@@ -5,6 +5,7 @@ period, as plain Python.
 from __future__ import annotations
 
 import calendar
+import dataclasses
 import math
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
@@ -18,6 +19,7 @@ from capex_engine.domain.model import (
     CapexEvent,
     Currency,
     ForecastSettings,
+    InflationPricing,
     Money,
     Period,
     PeriodDistribution,
@@ -26,7 +28,13 @@ from capex_engine.domain.model import (
     Step,
     View,
 )
-from capex_engine.domain.numerics.discretiser import discretise_lifetimes
+from capex_engine.domain.numerics.dated import (
+    MONEY_POINTS,
+    bin_lifetimes,
+    bin_width,
+    dated_cumulative,
+)
+from capex_engine.domain.numerics.discretiser import Lifetimes, discretise_lifetimes
 from capex_engine.domain.numerics.dollars import (
     PeriodSpend,
     SpendBound,
@@ -47,6 +55,7 @@ from capex_engine.domain.numerics.quadrature import (
     scale_window,
 )
 from capex_engine.domain.numerics.renewal import ReplacementCounts, replacement_counts
+from capex_engine.domain.numerics.window import SpendWindow
 
 _STEP_DAYS: dict[Step, float] = {Step.DAY: 1.0, Step.WEEK: 7.0, Step.MONTH: 365.25 / 12}
 """The length of one time step in days (a month step is a twelfth of a Julian year)."""
@@ -67,6 +76,9 @@ _TRIM = 1e-3
 
 _MAX_TRIM = 1e-12
 """The most that is cut, however large `tail_tolerance` is."""
+
+_BIN_DAYS = 365.25 / 4
+"""The widest time bin of the recursion that prices by date (`dated.py`): a quarter."""
 
 _MONTHS: dict[Period, int] = {Period.MONTH: 1, Period.QUARTER: 3, Period.YEAR: 12}
 
@@ -145,14 +157,29 @@ def forecast(
     ]
     money = money_grid(bounds, settings.money_step, settings.currency)
     trim = min(tolerance * _TRIM, _MAX_TRIM)
+    dated = settings.inflation_pricing is InflationPricing.BY_DATE
+    # priced by date, the cumulative view comes from `_blend_dated`, not from the counts
+    by_count_views = settings.views - {View.CUMULATIVE} if dated else settings.views
     by_period = []
     for e, one, c in zip(events, lifetimes, counts, strict=True):
         cost_kernel: Kernel[Money] = kernels.get(e.cost.family)
         cost = cost_kernel.discretise(e.cost, money)
-        by_period.append(asset_spend_by_period(one, c, cost, ends, tolerance, settings.views, trim))
-    portfolio_spend = _blend_scenarios(
-        events, by_period, counts, scenarios, time_grid, money, ends, settings, trim
+        by_period.append(asset_spend_by_period(one, c, cost, ends, tolerance, by_count_views, trim))
+    portfolio_spend = (
+        _blend_scenarios(
+            events, by_period, counts, scenarios, time_grid, money, ends, settings, trim
+        )
+        if by_count_views
+        else PortfolioSpend((), (), (), ())
     )
+    if dated and View.CUMULATIVE in settings.views:
+        cumulative_pmfs, cumulative_shares = _blend_dated(
+            events, lifetimes, counts, bounds, scenarios, time_grid, money, ends, settings,
+            kernels, trim,
+        )  # fmt: skip
+        portfolio_spend = dataclasses.replace(
+            portfolio_spend, cumulative=cumulative_pmfs, cumulative_drivers=cumulative_shares
+        )
 
     currency = settings.currency
     replacements = sum(b.replacements for b in bounds)  # counted for every unit
@@ -226,7 +253,11 @@ def _blend_scenarios(
     tolerance = settings.tail_tolerance
     size = money.size
     per_period = View.PER_PERIOD in settings.views
-    cumulative = View.CUMULATIVE in settings.views
+    # priced by date, the cumulative view is `_blend_dated`'s, and `by_period` has none
+    cumulative = (
+        View.CUMULATIVE in settings.views
+        and settings.inflation_pricing is not InflationPricing.BY_DATE
+    )
     # the factor that scales each event's spend in each period, for each scenario
     factors = [
         [
@@ -287,6 +318,82 @@ def _blend_scenarios(
         drivers=tuple(shares["per_period"]),
         cumulative_drivers=tuple(shares["cumulative"]),
     )
+
+
+def _blend_dated(
+    events: Sequence[CapexEvent],
+    lifetimes: Sequence[Lifetimes],
+    counts: Sequence[ReplacementCounts],
+    bounds: Sequence[SpendBound],
+    scenarios: Sequence[Scenario],
+    time_grid: Grid,
+    money: Grid,
+    ends: Sequence[int],
+    settings: ForecastSettings,
+    kernels: KernelRegistry,
+    trim: float,
+) -> tuple[tuple[Pmf, ...], tuple[tuple[float, ...], ...]]:
+    """The cumulative view priced by date (`InflationPricing.BY_DATE`, `dated.py`): the cumulative
+    spend of every period end, blended over the scenarios, and each event's expected share.
+
+    One scenario at a time: each event's cumulative spends at all the period ends are found
+    (on a money grid of its own, then resampled onto `money`), convolved over the events and
+    added into the period's blend by the scenario's weight, and let go."""
+    tolerance = settings.tail_tolerance
+    size = money.size
+    quantities = [e.quantity for e in events]
+    widest = max(1, round(_BIN_DAYS / _STEP_DAYS[settings.time_step]))
+    # what is the same in every scenario, found once for each event
+    prepared = []
+    for e, one, c, bound in zip(events, lifetimes, counts, bounds, strict=True):
+        binned = bin_lifetimes(one, bin_width(one, widest))
+        cost = kernels.get(e.cost.family).discretise(e.cost, money)
+        cost_window = SpendWindow.of(cost)
+        fine = (
+            math.ceil(bound.max_cost / money.step) * max(1, c.at_least.shape[0]) * bound.inflation
+        )
+        ratio = max(1.0, math.ceil(fine / MONEY_POINTS))  # fine steps in a private step
+        private = math.ceil(fine / ratio) + 2
+        coarse_cost = (
+            scale_window(cost_window, 1.0 / ratio, private, 1.0) if ratio > 1.0 else cost_window
+        )
+        loss = tolerance * (max(1, c.at_least.shape[0]) + 2) + 1e-12
+        prepared.append((binned, coarse_cost, private, ratio, loss))
+    totals = [np.zeros(size) for _ in ends]
+    shares = [np.zeros(len(events)) for _ in ends]
+    for scenario in scenarios:
+        spends: list[list[SpendWindow]] = []
+        for e, one, (binned, coarse_cost, private, ratio, loss) in zip(
+            events, lifetimes, prepared, strict=True
+        ):
+            rate = scenario.rate(e.category)
+            own = inflation_factors(rate, time_grid, e.cost_as_of, settings.start)
+            pure = inflation_factors(rate, time_grid, settings.start, settings.start)
+            windows = dated_cumulative(
+                binned,
+                binned.mean_factors(one.first.probabilities, own),
+                binned.mean_factors(one.later.probabilities, pure),
+                coarse_cost,
+                private,
+                ends,
+                loss,
+                trim,
+            )
+            spends.append(
+                [scale_window(w, ratio, size, tolerance) if ratio > 1.0 else w for w in windows]
+            )
+        for j in range(len(ends)):
+            joined = convolve_windows([per_end[j] for per_end in spends], quantities, size, trim)
+            totals[j][joined.start : joined.start + joined.probabilities.size] += (
+                scenario.weight * joined.probabilities
+            )
+            shares[j] += scenario.weight * np.array([per_end[j].mean_index() for per_end in spends])
+    pmfs = tuple(Pmf(money, np.clip(t / max(1.0, float(t.sum())), 0.0, 1.0)) for t in totals)
+    drivers = tuple(
+        tuple(float(m * q * money.step) for m, q in zip(row, quantities, strict=True))
+        for row in shares
+    )
+    return pmfs, drivers
 
 
 def _period_ends(
