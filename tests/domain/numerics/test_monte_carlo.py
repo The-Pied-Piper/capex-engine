@@ -26,7 +26,8 @@ out") widen the quantiles, never the expected spend, which stays exact:
   middle ones either way: in that case P95 reads up to 12% low in a late period (year 28), and
   no checked quantile reads more than about 5% high. Each case that uses it states its own
   figure, the measured gap with a margin. When #80 is fixed, set these to 0:
-  `test_the_gap_of_80_is_still_there` then passes unexpectedly and fails the run, which is the reminder.
+  `test_the_gap_of_80_is_still_there` then passes unexpectedly and fails the run, which is
+  the reminder.
 
 Findings are not hidden: a disagreement beyond these tolerances in any other case is a failure.
 """
