@@ -333,7 +333,7 @@ All six steps live in the domain, in `domain.numerics.forecast()`. `ForecastServ
 
 **Measured in prototyping** (throwaway scripts): step 2 for 100 assets over 30 years took about 0.2 s, and matched a 2-million-path Monte Carlo within sampling noise at daily steps. Monthly steps were off by up to about 1 percentage point. Steps 3 to 5 are not benchmarked yet.
 
-**Tests:** the pipeline is tested directly in the domain, without the application layer. At a fine time step it must match a large Monte Carlo run on the same model, within tolerance. Distribution fits get round-trip tests, and known closed forms (an exponential lifetime gives a Poisson process) give exact checks. The `aggregate` library is a dev-only cross-check of the replacement counts at age 0, where its iid waits match ours (it has no delayed first lifetime, and it is heavy and pre-1.0 with a private-module API). It sits in the `cross-check` dependency group, never in the runtime dependencies, and its test is skipped when it is missing.
+**Tests:** the pipeline is tested directly in the domain, without the application layer. At a fine time step it must match a large Monte Carlo run on the same model, within tolerance. Distribution fits get round-trip tests, and known closed forms (an exponential lifetime gives a Poisson process) give exact checks. The `aggregate` library is a dev-only cross-check of the replacement counts at age 0, where its iid waits match ours (it has no delayed first lifetime, and it is heavy and fast moving, and its renewal function is in a private module). It sits in the `cross-check` dependency group, never in the runtime dependencies, and its test is skipped when it is missing.
 
 ## Preset packs
 
