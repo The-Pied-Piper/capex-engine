@@ -43,7 +43,7 @@ class EventDraft:
 
     def __post_init__(self) -> None:
         if self.quantity is not None and self.quantity < 1:
-            raise ValueError(f"EventDraft.quantity must be at least 1, got {self.quantity}")
+            raise ValueError(f"event {self.id!r}: quantity must be at least 1, got {self.quantity}")
 
 
 @dataclass(frozen=True, slots=True)
