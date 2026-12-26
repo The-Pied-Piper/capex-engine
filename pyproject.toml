@@ -55,6 +55,11 @@ Documentation = "https://github.com/The-Pied-Piper/capex-engine#readme"
 Repository = "https://github.com/The-Pied-Piper/capex-engine"
 Issues = "https://github.com/The-Pied-Piper/capex-engine/issues"
 
+# Not part of the package: a PEP 735 group stays out of the wheel metadata (an extra would not).
+# Only the cross-check test uses it. See tests/domain/numerics/test_aggregate_cross_check.py.
+[dependency-groups]
+cross-check = ["aggregate>=2.1"]
+
 [tool.setuptools.packages.find]
 where = ["src"]
 
@@ -66,6 +71,7 @@ testpaths = ["tests"]
 # Run in parallel by default, locally and in CI: one worker per usable CPU. Pass `-n 0` to run
 # in a single process (for a debugger).
 addopts = "-n auto --dist worksteal"
+markers = ["cross_check: compares against the dev-only `aggregate` library; skipped if it is not installed"]
 
 [tool.ruff]
 line-length = 100
