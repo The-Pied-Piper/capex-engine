@@ -7,7 +7,7 @@ the expected spend of every period, per period and cumulatively, and the P50, P9
 of every period.
 
 Budget and seed: every case plays `PATHS` (200,000) paths from `SEED`. A case takes about 0.2 to
-10 s for the pipeline and under a second to a few seconds for the simulator on one core, so the
+30 s for the pipeline and under a second to a few seconds for the simulator on one core, so the
 file takes a few minutes of CPU time (about 80 s on 4 cores); the pytest `-n auto` of the
 repository spreads the cases further.
 The simulator draws only `Generator.random()` uniforms (a stream NumPy does not promise to keep,
@@ -22,8 +22,9 @@ level. With inflation the expected spend stays exact, and the quantiles are held
 - `PERIOD_GAP` (2%): per-period quantiles. One factor per period, though the factor moves by
   about 3% across a year at 3%: measured up to 1.4% either way, 2.0% in the 4% case.
 - `CUMULATIVE_GAP` (3%): cumulative quantiles, which are priced by date (issue #80; measured
-  within 3% in every case). Before that, one factor read the upper quantiles of cumulative spend
-  7% to 29% low for the cases of issue #80.
+  at most 0.6% in most cases and 3.4% in the worst, 80 years at 5%, beyond the simulation's
+  noise band). Before that, one factor read the upper quantiles of cumulative spend 7% to 29%
+  low for the cases of issue #80.
 
 Findings are not hidden: a disagreement beyond these tolerances in any other case is a failure.
 """
@@ -258,7 +259,8 @@ INFLATION: dict[str, tuple[Portfolio, int, float]] = {
 
 
 CUMULATIVE_GAP = 0.03
-"""Cumulative quantiles, priced by date (issue #80): measured within 3% in every case below."""
+"""Cumulative quantiles, priced by date (issue #80): measured at most 0.6% beyond the
+simulation's noise band in most cases, 3.4% in the worst (80 years at 5%)."""
 
 INFLATION |= {
     # the other cases of issue #80's table, where one factor reads P95 and P99 10% to 26% low
