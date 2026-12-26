@@ -176,3 +176,64 @@ def test_fit_rejects_quantiles_a_float_cannot_hold_apart(days: tuple[str, str, s
     q = Quantiles(*(Duration(Decimal(d)) for d in days))
     with pytest.raises(ValueError, match="P10 < P50 < P90"):
         WeibullFamily().fit_quantiles(q)
+
+
+def _dishwasher() -> Weibull:
+    return Weibull(1.8, YEARS(Decimal("15.9")), YEARS(1))  # EIA: scale 15.9, shape 1.8, delay 1
+
+
+def test_delay_defaults_to_zero() -> None:
+    w = Weibull(2.0, YEARS(10))
+    assert w.delay == Duration(Decimal(0))
+    assert w == Weibull(2.0, YEARS(10), Duration(Decimal(0)))
+
+
+def test_cdf_is_zero_up_to_the_delay_then_the_plain_cdf_shifted() -> None:
+    w = _dishwasher()
+    plain = Weibull(1.8, YEARS(Decimal("15.9")))
+    assert w.cdf(YEARS(1)) == 0.0
+    assert w.cdf(Duration(Decimal(100))) == 0.0
+    assert w.cdf(YEARS(6)) == pytest.approx(plain.cdf(YEARS(5)))
+
+
+def test_eia_dishwasher_figures() -> None:
+    w = _dishwasher()
+    assert float(w.quantile(0.1).years) == pytest.approx(5.6, abs=0.05)
+    assert float(w.quantile(0.5).years) == pytest.approx(14.0, abs=0.05)
+    assert float(w.quantile(0.9).years) == pytest.approx(26.3, abs=0.05)
+    assert w.cdf(YEARS(3)) == pytest.approx(0.024, abs=0.0005)
+
+
+def test_quantile_inverts_cdf_with_a_delay() -> None:
+    w = _dishwasher()
+    assert w.quantile(0.0) == w.delay
+    for p in (0.01, 0.3, 0.5, 0.99):
+        assert w.cdf(w.quantile(p)) == pytest.approx(p)
+
+
+def test_delay_params_round_trip_and_are_optional_in_from_params() -> None:
+    f = WeibullFamily()
+    w = _dishwasher()
+    assert w.params()["delay"] == YEARS(1)
+    assert f.from_params(w.params()) == w
+    assert f.from_params({"shape": 2.0, "scale": YEARS(5)}) == Weibull(2.0, YEARS(5))
+
+
+def test_rejects_bad_delay() -> None:
+    with pytest.raises(ValueError, match="delay must not be negative"):
+        Weibull(2.0, YEARS(10), Duration(Decimal(-1)))
+    with pytest.raises(ValueError, match="delay must be finite"):
+        Weibull(2.0, YEARS(10), Duration(Decimal("Infinity")))
+    with pytest.raises(TypeError, match="delay"):
+        Weibull(2.0, YEARS(10), 1.0)  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="delay must be a Duration"):
+        WeibullFamily().from_params({"shape": 2.0, "scale": YEARS(1), "delay": 1.0})
+    with pytest.raises(ValueError, match="delay must not be negative"):
+        WeibullFamily().from_params(
+            {"shape": 2.0, "scale": YEARS(1), "delay": Duration(Decimal(-1))}
+        )
+
+
+def test_fit_quantiles_returns_delay_zero() -> None:
+    fit = WeibullFamily().fit_quantiles(_quantiles(_dishwasher()))
+    assert fit.distribution.delay == Duration(Decimal(0))
