@@ -614,3 +614,19 @@ def test_each_event_ages_from_its_own_current_age() -> None:
     assert by_year[2] == {"new": 0, "old": 1000}  # day 825 is in 2032
     assert by_year[4] == {"new": 1000, "old": 0}
     assert by_year[7] == {"new": 0, "old": 1000}  # day 2650 is in 2037
+
+
+def test_table_ends_ignore_the_noise_of_many_units() -> None:
+    from capex_engine.domain.numerics import Grid, Pmf, Unit
+
+    grid = Grid(Unit.MONEY, 1.0, 5000)
+    probabilities = np.full(
+        5000, 1e-13
+    )  # 5e-10 of noise spread over the grid, as 3,000 units leave
+    probabilities[1000] = 1.0 - probabilities.sum() + 1e-13  # the spend is a certain 1,000 units
+    pmf = Pmf(grid, probabilities)
+    period = pipeline._Period(START, START, 1.0)
+    noisy = pipeline._distribution(START, period, pmf, [], [], USD)
+    assert noisy.quantile(1.0) != noisy.quantile(0.0)  # the default cut keeps this noise
+    cut = pipeline._distribution(START, period, pmf, [], [], USD, 1e-9)
+    assert cut.quantile(0.0) == cut.quantile(1.0) == Money(Decimal("10"), USD)

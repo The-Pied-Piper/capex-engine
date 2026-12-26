@@ -51,9 +51,12 @@ _STEP_DAYS: dict[Step, float] = {Step.DAY: 1.0, Step.WEEK: 7.0, Step.MONTH: 365.
 """The length of one time step in days (a month step is a twelfth of a Julian year)."""
 
 _NOISE = 1e-10
-"""The probability cut from each end of a spend when the ends of its quantile table are chosen:
-FFT rounding leaves up to about 1e-12 of noise in all (1e-16 a point), and this is a hundred
-times more, and a tenth of the smallest `tail_tolerance` level the table reads (1 - 1e-9)."""
+"""The probability cut from each end of a spend when the ends of its quantile table are chosen,
+for a portfolio of one unit. FFT rounding leaves noise in the far ends of a spend that grows
+with the number of units convolved (about 1e-13 for one unit, 2.4e-10 for 3,000 and 4.8e-9 for
+50,000), so the cut is `max(_NOISE, _NOISE_PER_UNIT * units)`."""
+
+_NOISE_PER_UNIT = 2e-13
 
 _MONTHS: dict[Period, int] = {Period.MONTH: 1, Period.QUARTER: 3, Period.YEAR: 12}
 
@@ -139,12 +142,13 @@ def forecast(
     portfolio_spend = _blend_scenarios(events, spends, counts, scenarios, time_grid, ends, settings)
 
     currency = settings.currency
+    noise = max(_NOISE, _NOISE_PER_UNIT * sum(e.quantity for e in events))
     per_period: tuple[PeriodDistribution, ...] = ()
     cumulative: tuple[PeriodDistribution, ...] = ()
     if View.PER_PERIOD in settings.views:
         nothing = Pmf(money, np.eye(1, money.size)[0])  # a period with no grid point of its own
         per_period = tuple(
-            _distribution(period.first, period, pmf, row, ids, currency)
+            _distribution(period.first, period, pmf, row, ids, currency, noise)
             for period, pmf, row in (
                 (
                     period,
@@ -163,6 +167,7 @@ def forecast(
                 portfolio_spend.cumulative_drivers[k],
                 ids,
                 currency,
+                noise,
             )
             for period, k in zip(periods, owner, strict=True)
         )
@@ -324,15 +329,15 @@ def _distribution(
     drivers: Sequence[float],
     ids: Sequence[str],
     currency: Currency,
+    noise: float = _NOISE,
 ) -> PeriodDistribution:
     """A spend `Pmf` as a plain quantile table, with its expectation and each event's share."""
     grid = pmf.grid
     probabilities = pmf.probabilities
-    # the ends of the table are the smallest and largest spend that is more than FFT noise
-    # the table ends are where the spend starts and stops mattering: cut `_NOISE` of probability
+    # the table ends are where the spend starts and stops mattering: cut `noise` of probability
     # from each end, not a floor per grid point, which would drop a long thin tail point by point
     support = np.flatnonzero(
-        (np.cumsum(probabilities) > _NOISE) & (np.cumsum(probabilities[::-1])[::-1] > _NOISE)
+        (np.cumsum(probabilities) > noise) & (np.cumsum(probabilities[::-1])[::-1] > noise)
     )
     if support.size == 0:
         support = np.flatnonzero(probabilities)
