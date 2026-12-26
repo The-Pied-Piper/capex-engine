@@ -226,9 +226,35 @@ def test_cost_must_be_on_a_money_grid_from_zero() -> None:
 def test_cost_tail_stays_in_the_missing_mass() -> None:
     life = spike(time_grid(21), 10)  # replaced at 10 and 20
     lifetimes, counts = counts_of(life, life)
-    cost = Pmf(Grid(Unit.MONEY, 1.0, 50), np.r_[0.0, 0.8, np.zeros(48)])  # 20% of cost is off grid
+    cost = Pmf(
+        Grid(Unit.MONEY, 1.0, 50), np.r_[0.0, 1 - 1e-10, np.zeros(48)]
+    )  # a tiny tail is off grid
     spend = asset_spend(lifetimes, counts, cost, [20], TOL)
-    assert spend.cumulative[0].total == pytest.approx(0.64)  # both replacements on the grid
+    assert spend.cumulative[0].total == pytest.approx((1 - 1e-10) ** 2)  # both replacements counted
+
+
+def test_cost_past_the_end_of_the_money_grid_raises() -> None:
+    life = spike(time_grid(101), 10)  # ten replacements
+    lifetimes, counts = counts_of(life, life)
+    for cost_at, share in ((10, 1.0), (20, 1.0), (5, 0.99)):
+        probabilities = np.zeros(50)
+        probabilities[cost_at] = (
+            share  # a cost at 20 or 10 needs 200 or 100 points; the rest is off grid
+        )
+        with pytest.raises(ValueError, match="too short"):
+            asset_spend(
+                lifetimes, counts, Pmf(Grid(Unit.MONEY, 1.0, 50), probabilities), [100], TOL
+            )
+
+
+def test_a_replacement_at_time_zero_belongs_to_the_first_period() -> None:
+    grid = time_grid(21)
+    first = spike(grid, 0)  # overdue: replaced at once
+    later = spike(grid, 10)
+    lifetimes, counts = counts_of(first, later)  # replaced at 0, 10, 20
+    spend = asset_spend(lifetimes, counts, spike(Grid(Unit.MONEY, 1.0, 10), 1), [9, 20], TOL)
+    assert [mean_of(p) for p in spend.per_period] == pytest.approx([1.0, 2.0])
+    assert [mean_of(p) for p in spend.cumulative] == pytest.approx([1.0, 3.0])
 
 
 # --- the money grid ----------------------------------------------------------------------------

@@ -51,7 +51,8 @@ class AssetSpend:
 
     `per_period[j]` is the spend from replacements inside period `j`; `cumulative[j]` is the
     spend from the start up to the end of period `j`. Each sums to at most 1: the rest is the
-    tail beyond the lifetime grid or the cost tail, not dropped silently.
+    cost tail left out of the money grid (within the tail tolerance). A replacement beyond the
+    lifetime grid is not counted and costs nothing.
     """
 
     per_period: tuple[Pmf, ...]
@@ -213,8 +214,8 @@ def asset_spend(
     cost_probabilities = cost.probabilities
     if most:
         fits_up_to = (cost.grid.size - 1) // most
-        dropped = float(cost_probabilities[fits_up_to + 1 :].sum())
-        if dropped > tail_tolerance:
+        dropped = 1.0 - float(cost_probabilities[: fits_up_to + 1].sum())  # incl. off the grid
+        if dropped > tail_tolerance + 1e-12:
             raise ValueError(
                 f"the money grid of {cost.grid.size} points is too short for {most} "
                 f"replacements: {dropped:.3g} of the cost lies beyond point {fits_up_to}; widen it"
