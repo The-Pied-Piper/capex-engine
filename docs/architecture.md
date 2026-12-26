@@ -119,7 +119,7 @@ capex_engine/
 | Contract | import-linter type | Rule |
 | --- | --- | --- |
 | Layers point inward | `layers` | `factory → registrations → adapters → application → domain`, as in tax-engine |
-| Adapters use ports only | `forbidden` | `adapters` never import `application`, except `application.ports` (`ignore_imports`, with `unmatched_ignore_imports_alerting = "none"` until the first adapter, YamlPresetSource, exists). Adapters implement ports and build domain types; they never call services or touch drafts. This narrows the `layers` rule, which on its own would let adapters import any of `application` |
+| Adapters use ports only | `forbidden` | `adapters` never import `application`, except `application.ports` (`ignore_imports`). Adapters implement ports and build domain types; they never call services or touch drafts. This narrows the `layers` rule, which on its own would let adapters import any of `application` |
 | Model stays plain | `layers` (inside domain) | `domain.numerics` above `domain.model`: numerics may use the model, never the reverse |
 | Plugins stay plugins | `forbidden` | `distributions` and `packs` never import `application`, `adapters`, `registrations` or `factory` |
 | Plugins are independent | `independence` | Distribution plugins never import each other (`capex_engine.distributions.*`) |
@@ -196,6 +196,8 @@ class Kernel[T](Protocol):
     def discretise(self, dist: Distribution[T], grid: Grid) -> Pmf: ...  # vectorised CDF
     # one method for every grid: lifetimes on the time grid, costs on the money
     # grid, shared rates at the quadrature points
+Lifetimes(first: Pmf, later: Pmf)   # a lifetime on the time grid: first is the remaining life given
+                 # the current age, later a new one. Made by discretise_lifetimes (step 1)
 KernelRegistry   # family name -> Kernel, built in registrations, injected by the factory
                  # register(family, kernel), get(family); ValueError on a duplicate or unknown
                  # family. Like FamilyRegistry, the caller states T on get()
@@ -319,7 +321,7 @@ The table runs from probability 0 to 1, and neither probabilities nor amounts de
 
 All six steps live in the domain, in `domain.numerics.forecast()`. `ForecastService` only resolves the draft and calls it. The engine computes the distributions deterministically, by weighing probabilities with FFT convolutions. Nothing is sampled. Monte Carlo is kept as the test oracle, and as the route to assets that affect each other, should that ever be modelled.
 
-1. **Lifetimes onto a grid.** Each lifetime distribution is discretised on the time grid (daily by default) using its family's kernel from the `KernelRegistry`. The first lifetime is conditioned on the asset's current age; later ones start new.
+1. **Lifetimes onto a grid.** Each lifetime distribution is discretised on the time grid (daily by default) using its family's kernel from the `KernelRegistry`. The first lifetime is conditioned on the asset's current age; later ones start new. `discretise_lifetimes(lifetime, current_age, kernels, grid, tail_tolerance) -> Lifetimes` returns `Lifetimes(first, later)`, two `Pmf`s on the time grid; `grid` must be a `TIME` grid starting at 0, else `ValueError`. `current_age` is a distribution, discretised with its kernel on the same step. The age is therefore rounded up to the next grid point, so an off-grid age is off by less than one step (the `time_step` accuracy knob); an on-grid age is exact. Each age point `k` with probability `w` gets the remaining life given survival past it (cell `i >= 1` holds `P(L in cell k+i) / P(L > age)`, cell 0 holds nothing), and the results are mixed by `w`. The age grid grows from the horizon by doubling until `1 - tail_tolerance` of the age is on it, up to 2^22 points, beyond which it raises `ValueError`; the age mass still off the grid (within tolerance) is spread over the other ages by renormalising. Age 0 is a new asset, so `first` equals `later`. An age with survival below `tail_tolerance` (older than essentially all the mass) fails at once: all its mass goes on the first grid point, never a division by zero. Lifetime mass beyond the horizon stays in each `Pmf` as its missing tail.
 2. **Replacement counts per asset (renewal).** The time of the n-th replacement is a sum of lifetimes, so its distribution is a convolution, done with FFT. P(at least n replacements by t) is the CDF of that sum. This needs no age state. Identical units share one computation.
 3. **Counts into dollars per asset.** Combine the count distribution with the cost distribution for each reporting period, per period and cumulatively.
 4. **Shared assumptions on the outside.** Shared assumptions (inflation's economy and category layers) are integrated at a handful of weighted quadrature points. Within each point, assets are independent.
@@ -354,7 +356,7 @@ presets:
     source: { title: "<cited source>", url: "<url>", retrieved: 2026-11-20 }
 ```
 
-- Every assumption has the same shape: `family`, `params`, an optional `fitted_from` and an optional `estimate` note (below). The adapter parses unit strings (`7.0y`, `25000 USD`), looks up `family` in the injected `FamilyRegistry` and calls `from_params(params)`, so no YAML reaches the domain. The adapter rejects a non-string `version`.
+- Every assumption has the same shape: `family`, `params`, an optional `fitted_from` and an optional `estimate` note (below; until #65 lands the adapter rejects `estimate` as an unknown field, and this parenthesis goes in that PR). The adapter parses unit strings (`7.0y`, `25000 USD`), looks up `family` in the injected `FamilyRegistry` and calls `from_params(params)`, so no YAML reaches the domain. The adapter reads `presets.yaml` in each root it is given (a root is an `importlib.resources` folder, so packs work from an installed wheel). It checks everything when it is created and raises `PresetFileError`, which names the file, the preset id and the field, for a non-string `version`, a missing `source`, an unknown family, a malformed unit string or an unknown field. It also rejects a repeated YAML key, a duplicate pack name and a duplicate preset id within a pack. Rules about the values themselves live in the domain, not the adapter: `Preset` rejects a lifetime in money, a cost in time, or a cost whose `fitted_from` is in another currency than its params, and `PresetOrigin` rejects a `fitted_from` that is out of order or mixes currencies; the adapter turns those `ValueError`s into `PresetFileError`. `PresetCatalog.event_from()` raises `ValueError` if two packs offer the same preset id. `presets(pack)` raises `LookupError` for a pack it doesn't have.
 - `PresetCatalog.event_from()` gives an `EventDraft` with those values and `origin` set. The caller can change any field, and anything still empty is filled from `Defaults` at forecast time.
 - Every number needs a `source`. CI fails if one is missing, like the tax-engine rule that datasets are copied as printed.
 

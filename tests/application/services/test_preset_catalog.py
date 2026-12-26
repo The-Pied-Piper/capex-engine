@@ -101,3 +101,11 @@ def test_event_from_leaves_current_age_and_quantity_empty() -> None:
 def test_an_unknown_preset_id_raises_a_clear_error() -> None:
     with pytest.raises(UnknownPresetError, match="unknown preset id: 'nope'"):
         make_catalog().event_from("nope")
+
+
+def test_an_id_offered_by_two_packs_is_ambiguous() -> None:
+    catalog = PresetCatalog(
+        FakeSource({GENERAL: (make_preset("x.same"),), TRUCKING: (make_preset("x.same"),)})
+    )
+    with pytest.raises(ValueError, match="more than one pack"):
+        catalog.event_from("x.same")
