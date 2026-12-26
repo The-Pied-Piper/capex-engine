@@ -282,3 +282,39 @@ def test_impossible_date_and_undecodable_file(tmp_path: Path, families: FamilyRe
     (root / "presets.yaml").write_bytes(b"\xff\xfe\x00")
     with pytest.raises(PresetFileError, match=r"bin/presets.yaml"):
         YamlPresetSource([root], families)
+
+
+def test_estimates_load_for_lifetime_and_cost(tmp_path: Path, families: FamilyRegistry) -> None:
+    text = GOOD.replace(
+        "      fitted_from: { p10: 4y, p50: 6y, p90: 9y }\n",
+        "      fitted_from: { p10: 4y, p50: 6y, p90: 9y }\n"
+        '      estimate: "Range read as P10 and P90."\n',
+    ).replace(
+        "      params: { value: 25000 USD }\n",
+        '      params: { value: 25000 USD }\n      estimate: "Quote from one dealer."\n',
+    )
+    (preset,) = YamlPresetSource([write(tmp_path, text)], families).presets("trucking")
+    assert preset.origin.estimates == {
+        "lifetime": "Range read as P10 and P90.",
+        "cost": "Quote from one dealer.",
+    }
+
+
+def test_a_preset_without_estimates_has_none(tmp_path: Path, families: FamilyRegistry) -> None:
+    (preset,) = YamlPresetSource([write(tmp_path, GOOD)], families).presets("trucking")
+    assert preset.origin.estimates == {}
+
+
+def test_a_blank_or_malformed_estimate_names_the_preset(
+    tmp_path: Path, families: FamilyRegistry
+) -> None:
+    old = "      params: { value: 25000 USD }\n"
+    for bad in ('""', '"   "', "5"):
+        rejects(
+            tmp_path,
+            families,
+            old,
+            f"{old}      estimate: {bad}\n",
+            "field 'cost.estimate'",
+            "'trucking.engine-overhaul'",
+        )
