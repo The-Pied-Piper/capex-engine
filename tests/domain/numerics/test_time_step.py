@@ -11,7 +11,7 @@ step instead (`mean_gaps()`), which has no noise, so it does not depend on the s
 Only the error of the time step is measured here. Inflation is left out on purpose: its known gap
 in the quantiles (issue #80) is a different error and would hide this one.
 
-The bounds are the measured worst drift (comment above `BOUNDS`) with a margin of about 1.4 to 2,
+The bounds are the measured worst drift (comment above `BOUNDS`) with a margin of about 1.4 to 2.3,
 set per step, per level and per direction: a quantile that is too high can only drift by `1 -
 level` (1 pp at P99), so a single bound for both directions would let a high P95 or P99 be far too
 high unseen. Two classes of case have bounds of their own, because the error of rounding lifetimes
@@ -128,13 +128,14 @@ class Bound:
 # can move a figure by up to about 0.25 pp where it is under 1 pp, a few tenths where several pp).
 #   typical, WEEK:   mean 4.9%, per period 4.9% (a Weibull with a delay, aged inside it);
 #                    quantiles 0; engine above: P50 0.03 pp
-#   typical, MONTH:  mean 10.2%, per period 21.2% (both from the age of 1 day); cumulative
+#   typical, MONTH:  mean 10.2%, per period 21.2% (both from the age of 1 day, `YOUNG_MEAN`; the
+#                    other cases 4.7% and 8.1%, bounds 7% and 12%); cumulative
 #                    0.22, 0.28, 0.23, 0.02 pp; per period 0
 #   many,    WEEK:   mean 0.81%, per period 1.2%; cumulative 4.1, 1.85, 0.84, 0.11 pp;
 #                    per period 0.31, 0, 0, 0 pp
 #   many,    MONTH:  mean 2.1%, per period 3.7%; cumulative 19.2, 12.5, 8.5, 3.1 pp;
 #                    per period 2.2, 0.67, 0.17, 0.15 pp
-# The bounds are 1.4 to 2 times the measurement, and where it is 0 or a few hundredths of a pp,
+# The bounds are 1.4 to 2.3 times the measurement, and where it is 0 or a few hundredths of a pp,
 # 0.1 to 0.2 pp (0.5 pp for the per-period P50 of `many`, `WEEK`). The daily step is held to the
 # oracle's tolerance (0.04 pp at most).
 _NONE = (0.001, 0.001, 0.001, 0.001)
