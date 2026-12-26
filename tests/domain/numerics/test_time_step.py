@@ -131,10 +131,12 @@ class Bound:
 #   typical, MONTH:  mean 10.2%, per period 21.2% (both from the age of 1 day, `YOUNG_MEAN`; the
 #                    other cases 4.7% and 8.1%, bounds 7% and 12%); cumulative
 #                    0.22, 0.28, 0.23, 0.02 pp; per period 0
-#   many,    WEEK:   mean 0.81%, per period 1.2%; cumulative 4.1, 1.85, 0.84, 0.11 pp;
-#                    per period 0.31, 0, 0, 0 pp
-#   many,    MONTH:  mean 2.1%, per period 3.7%; cumulative 19.2, 12.5, 8.5, 3.1 pp;
-#                    per period 2.2, 0.67, 0.17, 0.15 pp
+#   many,    WEEK:   mean 0.81%, per period 1.2%; cumulative, below 18.3, 4.6, 4.2, 0.62 pp and
+#                    above 16.3, 4.6, 3.1, 0.91 pp (priced by date, the cumulative view errs
+#                    both ways: a spend that many replacements pin down tightly shows a bin's
+#                    blur as many pp); per period 0.31, 0, 0, 0 pp
+#   many,    MONTH:  mean 2.1%, per period 3.7%; cumulative, below 23.4, 15.3, 10.8, 3.65 pp
+#                    and above 16.3, 3.4, 3.1, 0.91 pp; per period 2.2, 0.67, 0.17, 0.15 pp
 # The bounds are 1.4 to 2.3 times the measurement, and where it is 0 or a few hundredths of a pp,
 # 0.1 to 0.2 pp (0.5 pp for the per-period P50 of `many`, `WEEK`). The daily step is held to the
 # oracle's tolerance (0.04 pp at most).
@@ -144,13 +146,18 @@ BOUNDS: dict[tuple[str, Step], Bound] = {
     ("typical", Step.WEEK): Bound(0.07, 0.07, _FLAT, (0.001, 0.001, 0.001, 0.001), _FLAT, _FLAT),
     ("typical", Step.MONTH): Bound(0.07, 0.12, (0.005, 0.005, 0.004, 0.002), _NONE, _FLAT, _FLAT),
     ("many", Step.WEEK): Bound(
-        0.015, 0.02, (0.06, 0.03, 0.015, 0.002), _NONE, (0.005, 0.002, 0.002, 0.002), _FLAT
+        0.015,
+        0.02,
+        (0.26, 0.07, 0.06, 0.01),
+        (0.23, 0.065, 0.045, 0.013),
+        (0.005, 0.002, 0.002, 0.002),
+        _FLAT,
     ),
     ("many", Step.MONTH): Bound(
         0.032,
         0.055,
-        (0.28, 0.18, 0.125, 0.05),
-        _NONE,
+        (0.33, 0.22, 0.15, 0.05),
+        (0.23, 0.05, 0.045, 0.013),
         (0.035, 0.01, 0.003, 0.003),
         _FLAT,
     ),

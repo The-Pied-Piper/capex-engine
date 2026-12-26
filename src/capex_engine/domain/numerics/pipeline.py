@@ -19,7 +19,6 @@ from capex_engine.domain.model import (
     CapexEvent,
     Currency,
     ForecastSettings,
-    InflationPricing,
     Money,
     Period,
     PeriodDistribution,
@@ -157,11 +156,10 @@ def forecast(
         )
         for e, c in zip(events, counts, strict=True)
     ]
-    dated = settings.inflation_pricing is InflationPricing.BY_DATE
     money = money_grid(bounds, settings.money_step, settings.currency)
     trim = min(tolerance * _TRIM, _MAX_TRIM)
-    # priced by date, the cumulative view comes from `_blend_dated`, not from the counts
-    by_count_views = settings.views - {View.CUMULATIVE} if dated else settings.views
+    # the cumulative view is priced by date: it comes from `_blend_dated`, not from the counts
+    by_count_views = settings.views - {View.CUMULATIVE}
     by_period = []
     for e, one, c in zip(events, lifetimes, counts, strict=True):
         cost_kernel: Kernel[Money] = kernels.get(e.cost.family)
@@ -174,7 +172,7 @@ def forecast(
         if by_count_views
         else PortfolioSpend((), (), (), ())
     )
-    if dated and View.CUMULATIVE in settings.views:
+    if View.CUMULATIVE in settings.views:
         cumulative_pmfs, cumulative_shares = _blend_dated(
             events, lifetimes, counts, bounds, scenarios, time_grid, money, ends, settings,
             kernels, trim,
@@ -249,16 +247,12 @@ def _blend_scenarios(
     every period's and every scenario's. The result is what `combine_spend` gives for every
     scenario's `inflate_spend` of `asset_spend` (up to `trim`, architecture.md step 3).
 
-    With `InflationPricing.BY_DATE` the cumulative view is not built here: `_blend_dated` does."""
+    Only the per-period view is built here: the cumulative view is `_blend_dated`'s."""
     quantities = [e.quantity for e in events]
     tolerance = settings.tail_tolerance
     size = money.size
-    per_period = View.PER_PERIOD in settings.views
-    # priced by date, the cumulative view is `_blend_dated`'s, and `by_period` has none
-    cumulative = (
-        View.CUMULATIVE in settings.views
-        and settings.inflation_pricing is not InflationPricing.BY_DATE
-    )
+    if View.PER_PERIOD not in settings.views:
+        return PortfolioSpend((), (), (), ())
     # the factor that scales each event's spend in each period, for each scenario
     factors = [
         [
@@ -268,56 +262,41 @@ def _blend_scenarios(
                     scenario.rate(e.category), time_grid, e.cost_as_of, settings.start
                 ),
                 ends,
-            )
+            )[0]
             for e, c in zip(events, counts, strict=True)
         ]
         for scenario in scenarios
     ]
-    totals: dict[str, list[NDArray[np.float64]]] = {"per_period": [], "cumulative": []}
-    shares: dict[str, list[tuple[float, ...]]] = {"per_period": [], "cumulative": []}
+    totals: list[NDArray[np.float64]] = []
+    shares: list[tuple[float, ...]] = []
     for j in range(len(ends)):
-        built = [next(spends) for spends in by_period]
-        for name, wanted in (("per_period", per_period), ("cumulative", cumulative)):
-            if not wanted:
-                continue
-            total = np.zeros(size)
-            mean = np.zeros(len(events))
-            for s, scenario in enumerate(scenarios):
-                scaled = [
-                    scale_window(
-                        getattr(spend, name),
-                        factors[s][i][0 if name == "per_period" else 1][j],
-                        size,
-                        tolerance,
-                    )
-                    for i, spend in enumerate(built)
-                ]
-                joined = convolve_windows(scaled, quantities, size, trim)
-                total[joined.start : joined.start + joined.probabilities.size] += (
-                    scenario.weight * joined.probabilities
-                )
-                mean += scenario.weight * np.array([w.mean_index() for w in scaled])
-            totals[name].append(total)
-            shares[name].append(
-                tuple(float(m * q * money.step) for m, q in zip(mean, quantities, strict=True))
+        built = [w for w in (next(spends).per_period for spends in by_period) if w is not None]
+        total = np.zeros(size)
+        mean = np.zeros(len(events))
+        for s, scenario in enumerate(scenarios):
+            scaled = [
+                scale_window(window, factors[s][i][j], size, tolerance)
+                for i, window in enumerate(built)
+            ]
+            joined = convolve_windows(scaled, quantities, size, trim)
+            total[joined.start : joined.start + joined.probabilities.size] += (
+                scenario.weight * joined.probabilities
             )
+            mean += scenario.weight * np.array([w.mean_index() for w in scaled])
+        totals.append(total)
+        shares.append(
+            tuple(float(m * q * money.step) for m, q in zip(mean, quantities, strict=True))
+        )
 
-    def pmfs(name: str) -> tuple[Pmf, ...]:
-        # the weights add up to 1 to rounding, so a total can pass 1 by a hair; each total is
-        # let go as its `Pmf` (a copy) is made, so the two are never all in memory together
-        found = []
-        pending = totals[name]
-        pending.reverse()
-        while pending:
-            t = pending.pop()
-            found.append(Pmf(money, np.clip(t / max(1.0, float(t.sum())), 0.0, 1.0)))
-        return tuple(found)
-
+    # the weights add up to 1 to rounding, so a total can pass 1 by a hair; each total is let go
+    # as its `Pmf` (a copy) is made, so the two are never all in memory together
+    found = []
+    totals.reverse()
+    while totals:
+        t = totals.pop()
+        found.append(Pmf(money, np.clip(t / max(1.0, float(t.sum())), 0.0, 1.0)))
     return PortfolioSpend(
-        per_period=pmfs("per_period"),
-        cumulative=pmfs("cumulative"),
-        drivers=tuple(shares["per_period"]),
-        cumulative_drivers=tuple(shares["cumulative"]),
+        per_period=tuple(found), cumulative=(), drivers=tuple(shares), cumulative_drivers=()
     )
 
 
@@ -334,6 +313,7 @@ class _DatedEvent:
     ratio: float
     loss: float
     by_count: list[SpendWindow | None] | None
+    mean: NDArray[np.float64]  # the mean spend at each period end without inflation, in steps
 
 
 def _onto(window: SpendWindow, ratio: float, size: int, tolerance: float) -> SpendWindow:
@@ -354,6 +334,41 @@ def _onto(window: SpendWindow, ratio: float, size: int, tolerance: float) -> Spe
     return SpendWindow(scaled.start, top)
 
 
+def _matched(window: SpendWindow, mean: float) -> SpendWindow:
+    """`window` with its probabilities tilted, each by `exp(lambda * amount)` and then divided so
+    that the total is what it was, to the `lambda` that gives it the mean `mean` (in grid steps).
+
+    The bins and the private grid move the mean of a spend priced by date a little, in the
+    probability of one more replacement or one fewer, not in the amount of any: a tilt corrects
+    that where it is (a window of a few atoms stays a few atoms; scaling the amounts would split
+    every atom over two grid points). `lambda` is found by Newton's method, for which the mean
+    of a tilt rises with `lambda`. A window that cannot reach `mean` (all on one point, or `mean`
+    outside its range) is left as it is."""
+    probabilities = window.probabilities
+    total = float(probabilities.sum())
+    amounts = window.start + np.arange(probabilities.size, dtype=np.float64)
+    goal = mean / total if total > 0.0 else 0.0
+    centre = float(np.dot(probabilities, amounts)) / total if total > 0.0 else 0.0
+    if total <= 0.0 or goal <= 0.0 or abs(goal - centre) <= 1e-12 * goal:
+        return window
+    if not float(amounts[0]) < goal < float(amounts[-1]):
+        return window
+    shifted = amounts - centre
+    rate = 0.0
+    for _ in range(50):
+        weights = probabilities * np.exp(np.clip(rate * shifted, -700.0, 700.0))
+        norm = float(weights.sum())
+        found = float(np.dot(weights, shifted)) / norm  # the mean, from `centre`
+        gap = (goal - centre) - found
+        if abs(gap) <= 1e-12 * goal:
+            return SpendWindow(window.start, weights * (total / norm))
+        spread = float(np.dot(weights, (shifted - found) ** 2)) / norm
+        if spread <= 0.0:
+            return window
+        rate += gap / spread
+    return window
+
+
 def _blend_dated(
     events: Sequence[CapexEvent],
     lifetimes: Sequence[Lifetimes],
@@ -367,7 +382,7 @@ def _blend_dated(
     kernels: KernelRegistry,
     trim: float,
 ) -> tuple[tuple[Pmf, ...], tuple[tuple[float, ...], ...]]:
-    """The cumulative view priced by date (`InflationPricing.BY_DATE`, `dated.py`): the cumulative
+    """The cumulative view priced by date (`dated.py`): the cumulative
     spend of every period end, blended over the scenarios, and each event's expected share.
 
     One scenario at a time: each event's cumulative spends at all the period ends are found
@@ -392,7 +407,8 @@ def _blend_dated(
                     one, c, cost, ends, tolerance, frozenset({View.CUMULATIVE}), trim
                 )
             ]
-            prepared.append(_DatedEvent(None, SpendWindow(0, np.ones(1)), 0, 1.0, 0.0, by_count))
+            none = SpendWindow(0, np.ones(1))
+            prepared.append(_DatedEvent(None, none, 0, 1.0, 0.0, by_count, np.zeros(len(ends))))
             continue
         # The spends found on the way are priced from the start, so the biggest factor is that
         # of a cost dated at the start as well as the bound's; and the bins can fit one more
@@ -413,7 +429,10 @@ def _blend_dated(
             scale_window(cost_window, 1.0 / ratio, private, 1.0) if ratio > 1.0 else cost_window
         )
         loss = tolerance * replacements + 1e-12
-        prepared.append(_DatedEvent(binned, coarse_cost, private, ratio, loss, None))
+        # the mean is exact by count (step 2's expected number of replacements by each period
+        # end, times the cost's mean): the windows found by date are brought to it
+        mean = SpendWindow.of(cost).mean_index() * c.at_least.sum(axis=0)[np.asarray(ends)]
+        prepared.append(_DatedEvent(binned, coarse_cost, private, ratio, loss, None, mean))
     totals = [np.zeros(size) for _ in ends]
     shares = [np.zeros(len(events)) for _ in ends]
     for scenario in scenarios:
@@ -443,7 +462,13 @@ def _blend_dated(
                 ready.loss,
                 trim,
             )
-            spends.append([_onto(w, ready.ratio, size, tolerance) for w in windows])
+            exact = ready.mean * np.asarray(period_factors(c, own, ends)[1])
+            spends.append(
+                [
+                    _matched(_onto(w, ready.ratio, size, tolerance), m)
+                    for w, m in zip(windows, exact, strict=True)
+                ]
+            )
         for j in range(len(ends)):
             joined = convolve_windows([per_end[j] for per_end in spends], quantities, size, trim)
             totals[j][joined.start : joined.start + joined.probabilities.size] += (

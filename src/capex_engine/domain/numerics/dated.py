@@ -1,8 +1,9 @@
-"""Step 4, opt-in: cumulative spend with every replacement priced at its own date (issue #80).
+"""Step 4: cumulative spend with every replacement priced at its own date (issue #80).
 
-Step 4's default scales a cumulative spend by one factor, which reads its upper quantiles low
-when inflation is on (architecture.md, step 4, "What the one factor leaves out").
-`InflationPricing.BY_DATE` replaces it, for the cumulative view only, by the recursion here.
+One factor for a whole cumulative spend (the renewal-density-weighted average over the expected
+dates) gets the mean right but reads the upper quantiles low when inflation is on
+(architecture.md, step 4, "What the one factor leaves out"). `forecast()` prices the cumulative
+view by the recursion here instead.
 
 With one inflation rate for a path, inflation compounds: a replacement at date `t + u` costs
 `F(t) * F(u)` times its cost, with `F(t) = (1 + rate) ** (t in years)`. So what is spent after
@@ -19,8 +20,9 @@ path (every scenario of step 4's quadrature has one): no count, no average facto
 assumption about how the dates go together. What it costs is a scaling for each pair of times,
 so it runs on time bins (a quarter at most, `bin_width`) and on a coarse money grid of its own
 (`MONEY_POINTS` for the biggest spend, the result is resampled onto the portfolio's grid). Both
-are errors of the same kind as the money step's. An asset whose lifetimes are as good as certain
-(`is_narrow`) is left to the one factor, which is exact for it, and never comes here.
+are errors of the same kind as the money step's, and `forecast()` brings each result back to the
+mean that counting gives exactly. An asset whose lifetimes are as good as certain (`is_narrow`) is
+priced by count instead, for which one factor is exact, and never comes here.
 """
 
 from __future__ import annotations
@@ -39,11 +41,11 @@ from capex_engine.domain.numerics.window import SpendWindow
 MONEY_POINTS = 4096
 """The points of the private money grid the biggest spend of one asset is put on."""
 
-_AT_ONCE = 0.1
+_AT_ONCE = 0.3
 """The most probability of a later lifetime that may end in the first bin, the bin of a
-replacement at once. The recursion cannot step over it, so it is counted one bin later (a
-replacement that comes up to a bin late, and its followers with it); with more than this the
-asset is priced by count instead."""
+replacement at once (up to half a bin after the last one). The recursion solves for it
+(`_solve_at_once`), which counts a replacement that follows one in the same bin as at the same
+time; with more than this in the bin, `bin_lifetimes` halves the bins."""
 
 SCALINGS = 10_000
 """About how many scalings the recursion may make for one asset and one scenario: it decides how
@@ -127,32 +129,35 @@ def _spread(pmf: NDArray[np.float64]) -> int:
 
 
 def bin_lifetimes(lifetimes: Lifetimes, width: int) -> BinnedLifetimes | None:
-    """`lifetimes` on bins of `width` time points, or `None` if they cannot be binned: a later
-    lifetime that ends in the bin of point 0 would be a replacement at once, which the recursion
-    cannot step over, and more than `_AT_ONCE` of it (a lifetime that fails early and often)
-    would be moved one bin later too often. The caller prices such an asset by count."""
+    """`lifetimes` on bins of about `width` time points, or `None` if they cannot be binned.
+
+    A later lifetime that ends in the bin of point 0 is a replacement at once, which the
+    recursion handles on its own (`_solve_at_once`) as long as it is not too likely: with more
+    than `_AT_ONCE` of the lifetime in that bin the bins are halved, down to single points. Only a
+    lifetime that fails within a point more than `_AT_ONCE` of the time gives `None`; the caller
+    prices such an asset by count."""
     first = lifetimes.first.probabilities
     later = lifetimes.later.probabilities
     points = np.arange(first.size)
-    bin_of = np.rint(points / width).astype(np.intp)
-    bins = int(bin_of[-1]) + 1
-    if float(np.bincount(bin_of, weights=later, minlength=bins)[0]) > _AT_ONCE:
-        return None
+    while True:
+        bin_of = np.rint(points / width).astype(np.intp)
+        bins = int(bin_of[-1]) + 1
+        if float(np.bincount(bin_of, weights=later, minlength=bins)[0]) <= _AT_ONCE:
+            break
+        if width == 1:
+            return None
+        width = max(1, width // 2)
 
-    def binned(pmf: NDArray[np.float64], at_once: bool) -> _Binned:
+    def binned(pmf: NDArray[np.float64]) -> _Binned:
         mass = np.bincount(bin_of, weights=pmf, minlength=bins)
         weighted = np.bincount(bin_of, weights=pmf * points, minlength=bins)
-        if at_once and bins > 1:
-            mass[1] += mass[0]
-            weighted[1] += weighted[0]
-            mass[0] = weighted[0] = 0.0
         at = np.divide(weighted, mass, out=np.arange(bins) * float(width), where=mass > 0)
         return _Binned(mass, at, np.cumsum(pmf), np.cumsum(pmf * points))
 
     return BinnedLifetimes(
         width,
-        binned(first, False),
-        binned(later, True),
+        binned(first),
+        binned(later),
         bin_of,
         np.searchsorted(bin_of, np.arange(bins)).astype(np.intp),
     )
@@ -182,16 +187,28 @@ def dated_cumulative(
     width = binned.width
     spend = [SpendWindow(0, np.ones(1))]  # V[0]: nothing is spent in no time
     plus_cost = [convolve_windows([cost, spend[0]], [1, 1], size, trim)]  # W[0]
+    # a later replacement in the first bin (at once): its mass, its mean time as a part of a bin
+    at_once = float(binned.later.mass[0])
+    delay = float(binned.later.at[0]) / width
+    cost_spectrum = None
+    if at_once >= _SKIP:
+        fft_size = 1 << (2 * size - 1).bit_length()  # long enough that nothing wraps round
+        padded = np.zeros(size)
+        padded[cost.start : cost.start + cost.probabilities.size] = cost.probabilities[
+            : size - cost.start
+        ]
+        cost_spectrum = np.fft.rfft(padded, fft_size)
 
     def mixture(
         side: _Binned, factors: NDArray[np.float64], limit: int, newest: int, from_bin: int
-    ) -> SpendWindow:
+    ) -> NDArray[np.float64]:
         """The spend up to point `limit` that starts with a lifetime of `side`; `plus_cost` is
-        known up to bin `newest`."""
+        known up to bin `newest`. A later lifetime's first bin is left out (`from_bin` 1): the
+        caller adds it, in `_solve_at_once`'s terms."""
         total = np.zeros(size)
         seen = min(limit, binned.bin_of.size - 1)  # the lifetimes end with the time grid
         cut = int(binned.bin_of[seen])
-        counted = 0.0
+        counted = float(side.mass[0]) if from_bin > 0 else 0.0
         for b in range(from_bin, cut + 1):
             weight, at = float(side.mass[b]), float(side.at[b])
             if b == cut:  # this bin holds the limit: only what is up to it counts
@@ -214,13 +231,25 @@ def dated_cumulative(
                 _add_scaled(total, plus_cost[whole + 1], weight * part, float(factors[b]))
             counted += weight
         total[0] += max(0.0, 1.0 - counted)  # no replacement within the limit
-        return SpendWindow(0, total).trimmed(trim)
+        return total
 
     last = math.ceil(max(limits) / width)
     for h in range(1, last + 1):
-        spend.append(mixture(binned.later, later_factors, h * width, h - 1, 1))
+        known = mixture(binned.later, later_factors, h * width, h - 1, 1)
+        if cost_spectrum is not None:
+            # The replacements in the first bin (at once): one that comes `delay` of a bin after
+            # the start leaves `h - delay` bins, a mixture of `plus_cost[h]`, which is what is being
+            # solved for, and `plus_cost[h - 1]`. The part that is `plus_cost[h - 1]` is known;
+            # the rest is `a` times the cost convolved with the spend being solved for.
+            part = at_once * delay
+            _add_scaled(known, plus_cost[h - 1], part, float(later_factors[0]))
+            known = _solve_at_once(known, at_once - part, cost_spectrum, size)
+        spend.append(SpendWindow(0, known).trimmed(trim))
         plus_cost.append(convolve_windows([cost, spend[h]], [1, 1], size, trim))
-    found = [mixture(binned.first, first_factors, limit, last, 0) for limit in limits]
+    found = [
+        SpendWindow(0, mixture(binned.first, first_factors, limit, last, 0)).trimmed(trim)
+        for limit in limits
+    ]
     for window in found:
         if 1.0 - window.total > allowed_loss:
             raise ValueError(
@@ -228,6 +257,19 @@ def dated_cumulative(
                 "when priced by date"
             )
     return found
+
+
+def _solve_at_once(
+    known: NDArray[np.float64], weight: float, cost_spectrum: NDArray[np.complex128], size: int
+) -> NDArray[np.float64]:
+    """The window `V` with `V = known + weight * (cost convolved with V)`: a replacement at once
+    is followed, with probability `weight`, by another spend of a new asset, that is `V` again plus
+    the cost. The solution is the series `known + weight * cost * known + weight ** 2 * ...`,
+    summed in the frequency domain as `known / (1 - weight * cost)`."""
+    fft_size = 2 * (cost_spectrum.size - 1)
+    spectrum = np.fft.rfft(known, fft_size)
+    solved = np.fft.irfft(spectrum / (1.0 - weight * cost_spectrum), fft_size)[:size]
+    return np.asarray(np.maximum(solved, 0.0))
 
 
 def _add_scaled(
