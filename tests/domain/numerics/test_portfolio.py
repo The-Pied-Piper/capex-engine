@@ -147,3 +147,39 @@ def test_spends_that_do_not_fit_together_are_refused() -> None:
         combine_spend([one(spend, same(pmf({1: 1.0}), periods=3))], [1, 1])
     with pytest.raises(ValueError, match="events"):
         combine_spend([one(spend, weight=0.5), one(spend, spend, weight=0.5)], [1])
+
+
+def test_many_units_never_wrap_round() -> None:
+    # four units of a certain 8 (32 in all) on a 10-point grid: all of it is past the end
+    small = Grid(Unit.MONEY, 1.0, 10)
+    for apart in (False, True):
+        spend = same(pmf({8: 1.0}, small))
+        scenario = one(spend, spend, spend, spend) if apart else one(spend)
+        result = combine_spend([scenario], [1, 1, 1, 1] if apart else [4])
+        assert result.per_period[0].total == pytest.approx(0.0, abs=1e-12)
+    wide = Grid(Unit.MONEY, 1.0, 200)
+    result = combine_spend([one(same(pmf({190: 1.0}, wide)))], [3])  # 570
+    assert result.cumulative[1].total == pytest.approx(0.0, abs=1e-12)
+    # two units near the end of the grid still land on it
+    result = combine_spend([one(same(pmf({99: 1.0}, wide)))], [2])
+    assert result.cumulative[0].probabilities[198] == pytest.approx(1.0)
+
+
+def test_per_period_and_cumulative_are_not_mixed_up() -> None:
+    spend = AssetSpend(
+        per_period=(pmf({1: 1.0}), pmf({2: 1.0})),
+        cumulative=(pmf({10: 1.0}), pmf({30: 1.0})),
+    )
+    result = combine_spend([one(spend)], [2])
+    assert [int(np.argmax(p.probabilities)) for p in result.per_period] == [2, 4]
+    assert [int(np.argmax(p.probabilities)) for p in result.cumulative] == [20, 60]
+    assert result.drivers == ((2.0,), (4.0,))
+
+
+def test_a_grid_that_is_not_money_is_refused() -> None:
+    time = Grid(Unit.TIME, 1.0, 20)
+    with pytest.raises(ValueError, match="MONEY"):
+        combine_spend([one(same(pmf({1: 1.0}, time)))], [1])
+    shifted = Grid(Unit.MONEY, 1.0, 20, start=5.0)
+    with pytest.raises(ValueError, match="MONEY"):
+        combine_spend([one(same(pmf({1: 1.0}, shifted)))], [1])

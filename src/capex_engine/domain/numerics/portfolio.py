@@ -53,11 +53,10 @@ def combine_spend(scenarios: Sequence[ScenarioSpend], quantities: Sequence[int])
 
     Within a scenario the events are independent, so the spend of the portfolio is the
     convolution of theirs, and an event's `quantity` identical units are its one-unit spend
-    convolved that many times. Convolution is a product of spectra, so the product, the weighted
-    sum over scenarios and one inverse transform per period give the same result as blending the
-    scenarios' own distributions. Event order cannot matter. The FFT is long enough that the sum
-    of spends never wraps round onto small spends; what passes the end of the money grid is
-    dropped (the grid is built so that only the cost tail within `tail_tolerance` can).
+    convolved that many times (by repeated squaring). Each convolution is an FFT and is cut back
+    to the money grid at once, so a sum never wraps round onto small spends however many units
+    there are; what passes the end of the grid is dropped (the grid is built so that only the
+    cost tail within `tail_tolerance` can). Event order cannot matter.
 
     `drivers` are each event's expected spend per period. `ValueError` is raised for no
     scenario or no event, weights that are negative or do not add up to 1, a `quantity` below 1,
@@ -77,22 +76,44 @@ def combine_spend(scenarios: Sequence[ScenarioSpend], quantities: Sequence[int])
         raise ValueError(f"scenario weights add up to {float(weights.sum())}, not 1")
     periods = len(scenarios[0].spends[0].per_period) if scenarios[0].spends else 0
     grid = _common_grid(scenarios, events, periods)
-    fft_size = 1 << (2 * grid.size - 2).bit_length() if grid.size > 1 else 1
+    size = grid.size
+    fft_size = 1 << (2 * size - 2).bit_length() if size > 1 else 1
     points = grid.points()
+
+    def convolve(left: NDArray[np.float64], right: NDArray[np.float64]) -> NDArray[np.float64]:
+        """The sum of two independent spends, cut back to the grid. Two spends fit in an FFT
+        of `2 * size - 1` points without wrapping, and the part past the grid is dropped here,
+        before the next convolution, so a long chain of units cannot wrap either."""
+        joined = np.fft.irfft(np.fft.rfft(left, fft_size) * np.fft.rfft(right, fft_size), fft_size)
+        return np.maximum(joined[:size], 0.0)
+
+    def units(one_unit: NDArray[np.float64], quantity: int) -> NDArray[np.float64]:
+        """`quantity` units: the one-unit spend convolved that many times, by squaring."""
+        result: NDArray[np.float64] | None = None
+        square = one_unit
+        while True:
+            if quantity & 1:
+                result = square if result is None else convolve(result, square)
+            quantity >>= 1
+            if not quantity:
+                break
+            square = convolve(square, square)
+        assert result is not None
+        return result
 
     def blend(views: list[list[Pmf]]) -> tuple[Pmf, ...]:
         """`views[j][s * events + i]`: scenario `s`, event `i`, period `j`."""
         results = []
         for pmfs in views:
-            total = np.zeros(fft_size // 2 + 1, dtype=np.complex128)
+            total = np.zeros(size)
             for s, weight in enumerate(weights):
-                product = np.ones_like(total)
+                product: NDArray[np.float64] | None = None
                 for i, quantity in enumerate(quantities):
-                    spectrum = np.fft.rfft(pmfs[s * events + i].probabilities, fft_size)
-                    product *= spectrum**quantity
+                    spend = units(pmfs[s * events + i].probabilities, quantity)
+                    product = spend if product is None else convolve(product, spend)
+                assert product is not None
                 total += weight * product
-            spent = np.fft.irfft(total, fft_size)[: grid.size]
-            results.append(Pmf(grid, np.clip(spent, 0.0, 1.0)))
+            results.append(Pmf(grid, np.clip(total, 0.0, 1.0)))
         return tuple(results)
 
     def view(pick: str) -> list[list[Pmf]]:
