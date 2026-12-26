@@ -333,7 +333,7 @@ All six steps live in the domain, in `domain.numerics.forecast()`. `ForecastServ
 
 **Measured in prototyping** (throwaway scripts): step 2 for 100 assets over 30 years took about 0.2 s, and matched a 2-million-path Monte Carlo within sampling noise at daily steps. Monthly steps were off by up to about 1 percentage point. Steps 3 to 5 are not benchmarked yet.
 
-**Tests:** the pipeline is tested directly in the domain, without the application layer. At a fine time step it must match a large Monte Carlo run on the same model, within tolerance. Distribution fits get round-trip tests, and known closed forms (an exponential lifetime gives a Poisson process) give exact checks.
+**Tests:** the pipeline is tested directly in the domain, without the application layer. At a fine time step it must match a large Monte Carlo run on the same model, within tolerance. Distribution fits get round-trip tests, and known closed forms (an exponential lifetime gives a Poisson process) give exact checks. The `aggregate` library is a dev-only cross-check of the replacement counts at age 0, where its iid waits match ours (it has no delayed first lifetime, and it is heavy and fast moving, and its renewal function is in a private module). It sits in the `cross-check` dependency group, never in the runtime dependencies, and its test is skipped when it is missing.
 
 ## Preset packs
 
@@ -362,6 +362,16 @@ presets:
 - Every assumption has the same shape: `family`, `params`, an optional `fitted_from` and an optional `estimate` note (below). The adapter parses unit strings (`7.0y`, `25000 USD`), looks up `family` in the injected `FamilyRegistry` and calls `from_params(params)`, so no YAML reaches the domain. The adapter reads `presets.yaml` in each root it is given (a root is an `importlib.resources` folder, so packs work from an installed wheel). It checks everything when it is created and raises `PresetFileError`, which names the file, the preset id and the field, for a non-string `version`, a missing `source`, an unknown family, a malformed unit string or an unknown field. It also rejects a repeated YAML key, a duplicate pack name and a duplicate preset id within a pack. Rules about the values themselves live in the domain, not the adapter: `Preset` rejects a lifetime in money, a cost in time, or a cost whose `fitted_from` is in another currency than its params, and `PresetOrigin` rejects a `fitted_from` that is out of order or mixes currencies; the adapter turns those `ValueError`s into `PresetFileError`. `PresetCatalog.event_from()` raises `ValueError` if two packs offer the same preset id. `presets(pack)` raises `LookupError` for a pack it doesn't have.
 - `PresetCatalog.event_from()` gives an `EventDraft` with those values and `origin` set. The caller can change any field, and anything still empty is filled from `Defaults` at forecast time.
 - Every number needs a `source`. CI fails if one is missing, like the tax-engine rule that datasets are copied as printed.
+
+### Lifetimes are time only
+
+The engine takes lifetimes as `Duration` and has no miles input: miles only apply to some assets (trucks), and time is the unit every asset shares. No `Defaults` or settings field for miles exists. A caller whose life is in miles converts it with their own expected miles per year:
+
+```
+years = miles / miles per year
+```
+
+and enters the result as a normal `Duration` lifetime. For example, a 600,000-mile engine life at 100,000 miles per year is 6 years. A pack that builds presets from sources published in miles (such as the trucking pack's engine B10 and B50 figures) does the same conversion when it builds the preset. Because the source does not publish the annual-miles figure, the converted lifetime is an estimate (below), whichever form in the table below it started from, and its `estimate` note states the published miles figures and the annual-miles figure the pack assumed, with the source of that figure if it has one. The research note records them too.
 
 ### Published figures become lifetimes
 
@@ -425,6 +435,7 @@ Do not build this until a source gives warranty lengths for an item that has a p
 | Plugin wiring | Only `registrations` imports plugins. Registries (families, kernels) are built fresh there; `PACKS` is an immutable module-level list. The factory injects them, as in tax-engine. No global registries |
 | Cost | A distribution; presets use Dirac until there is data for a range |
 | Published lifetimes | Weibull parameters as printed; P10/P50/P90 fitted (misfit at most 0.05); two stated percentiles solved exactly; an average or an opinion range is an estimate. A range's ends are never silently read as P10 and P90 (see Preset packs) |
+| Lifetimes are time only | The engine has no miles input. A caller converts a mileage-based life with their own miles per year (years = miles / miles per year). A pack that converts source miles states the annual-miles assumption it used (see Preset packs) |
 | Weibull delay | Optional `delay` on the Weibull plugin, default 0, so published fits are stored as printed. The fitter stays two-parameter and returns delay 0. A delay is not a warranty |
 | Warranties | Not modelled in v1: no field, no preset warranty. A warranty is not the Weibull delay. The design to build when a source gives lengths is recorded under Warranties |
 | Estimates | `PresetOrigin.estimates` maps an assumption to a required note; a blank note raises `ValueError` at construction, and the CI source check also covers the YAML |
