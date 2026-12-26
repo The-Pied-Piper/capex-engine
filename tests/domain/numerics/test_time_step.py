@@ -4,9 +4,9 @@
 daily step is the default and the one the Monte Carlo oracle (`monte_carlo.py`, issue #19) checks
 to its tolerance; the weekly and monthly steps are faster and less exact. Each case here is
 forecast at all three steps and compared with the one simulation, which plays the model out on
-days. `drifts()` measures the difference: the mean as a share of the simulated mean, and each
-quantile (P50, P90, P95, P99) as the probability by which it is off, in percentage points, with
-the simulation's noise taken off.
+days. `drifts()` measures each quantile (P50, P90, P95, P99) as the probability by which it is off,
+in percentage points, with the simulation's noise taken off. The mean is read against the daily
+step instead (`mean_gaps()`), which has no noise, so it does not depend on the seed.
 
 Only the error of the time step is measured here. Inflation is left out on purpose: its known gap
 in the quantiles (issue #80) is a different error and would hide this one.
@@ -103,7 +103,8 @@ CASES = {**TYPICAL, **MANY_REPLACEMENTS}
 class Bound:
     """The largest drift allowed at one step, for one class of case.
 
-    `mean` and `period_mean` are shares of the simulated mean (cumulative and per period).
+    `mean` and `period_mean` are shares of the daily step's expected spend (cumulative and per
+    period).
     `low`, `high`, `period_low` and `period_high` are probabilities (0.01 is one percentage
     point) for P50, P90, P95 and P99 in that order: how far a quantile may sit below or above
     the simulation's, in the cumulative and in the per-period view.
@@ -117,30 +118,33 @@ class Bound:
     period_high: tuple[float, float, float, float]
 
 
-# Measured worst drift over the cases of each class (seed and paths of test_monte_carlo.py), in
-# percentage points for the quantiles P50, P90, P95, P99, always the engine below the simulation
-# unless said; every other drift is 0 or under 0.04 pp. The bounds are 1.4 to 2 times the
-# measurement, and where it is 0 or a few hundredths of a pp, 0.1 to 0.2 pp (0.5 pp for the
-# per-period P50 of `many`, `WEEK`):
-#   typical,  WEEK:  mean 0.49%, per period mean 1.5%; quantiles 0; engine above: P50 0.03 pp
-#   typical,  MONTH: mean 6.4%, per period mean 11.8% (both from the age of 1 day); cumulative
+# Measured worst drift over the cases of each class. The mean is the gap of the expected spend
+# from the daily step's (no sampling noise, so no seed); the quantiles are the drift from the
+# simulation of `test_monte_carlo.py`'s seed and paths, in percentage points for P50, P90, P95,
+# P99, always the engine below the simulation unless said (they depend on that seed: another seed
+# can move a figure by a few hundredths of a pp, more where it is a few pp).
+#   typical, WEEK:   mean 4.9%, per period 4.9% (a Weibull with a delay, aged inside it);
+#                    quantiles 0; engine above: P50 0.03 pp
+#   typical, MONTH:  mean 10.2%, per period 21.2% (both from the age of 1 day); cumulative
 #                    0.22, 0.28, 0.23, 0.02 pp; per period 0
-#   many,     WEEK:  mean 0.47%, per period mean 1.0%; cumulative 4.1, 1.85, 0.84, 0.11 pp;
+#   many,    WEEK:   mean 0.81%, per period 1.2%; cumulative 4.1, 1.85, 0.84, 0.11 pp;
 #                    per period 0.31, 0, 0, 0 pp
-#   many,     MONTH: mean 2.09%, per period mean 3.3%; cumulative 19.2, 12.5, 8.5, 3.1 pp;
+#   many,    MONTH:  mean 2.1%, per period 3.7%; cumulative 19.2, 12.5, 8.5, 3.1 pp;
 #                    per period 2.2, 0.67, 0.17, 0.15 pp
-# and for DAY at most 0.04% and 0.03 pp, inside the oracle's tolerance.
+# The bounds are 1.4 to 2 times the measurement, and where it is 0 or a few hundredths of a pp,
+# 0.1 to 0.2 pp (0.5 pp for the per-period P50 of `many`, `WEEK`). The daily step is held to the
+# oracle's tolerance (0.04 pp at most).
 _NONE = (0.001, 0.001, 0.001, 0.001)
 _FLAT = (0.002, 0.002, 0.002, 0.002)
 BOUNDS: dict[tuple[str, Step], Bound] = {
-    ("typical", Step.WEEK): Bound(0.01, 0.025, _FLAT, (0.001, 0.001, 0.001, 0.001), _FLAT, _FLAT),
-    ("typical", Step.MONTH): Bound(0.10, 0.18, (0.004, 0.005, 0.004, 0.001), _NONE, _FLAT, _FLAT),
+    ("typical", Step.WEEK): Bound(0.07, 0.07, _FLAT, (0.001, 0.001, 0.001, 0.001), _FLAT, _FLAT),
+    ("typical", Step.MONTH): Bound(0.15, 0.30, (0.004, 0.005, 0.004, 0.001), _NONE, _FLAT, _FLAT),
     ("many", Step.WEEK): Bound(
-        0.01, 0.02, (0.06, 0.03, 0.015, 0.002), _NONE, (0.005, 0.002, 0.002, 0.002), _FLAT
+        0.02, 0.02, (0.06, 0.03, 0.015, 0.002), _NONE, (0.005, 0.002, 0.002, 0.002), _FLAT
     ),
     ("many", Step.MONTH): Bound(
-        0.03,
-        0.05,
+        0.032,
+        0.055,
         (0.28, 0.18, 0.125, 0.05),
         _NONE,
         (0.035, 0.01, 0.003, 0.003),
@@ -166,14 +170,43 @@ def run(name: str, step: Step) -> ReserveForecast:
 
 
 def worst(name: str, step: Step) -> dict[tuple[str, str, str], tuple[float, int]]:
-    """The largest drift of the case at the step for each (view, measure, direction), with the
-    period it is in. `measure` is "mean" or a level such as "P95"; `direction` is "" for the
-    mean and "low" or "high" for a quantile."""
+    """The largest drift of the case at the step for each (view, level, direction), with the
+    period it is in."""
     found: dict[tuple[str, str, str], tuple[float, int]] = {}
     for d in drifts(run(name, step), simulation(name)[0]):
         key = (d.view, d.measure, d.direction)
         if d.size >= found.get(key, (-1.0, 0))[0]:
             found[key] = (d.size, d.period)
+    return found
+
+
+def mean_gaps(name: str, step: Step) -> dict[str, tuple[float, int]]:
+    """The largest gap of the expected spend at the step from the daily step's, as a share of
+    the daily one, for the "cumulative" and "per period" views, with the period it is in.
+
+    Read against the daily forecast and not the simulation: the expected spend has no sampling
+    noise there, so the figure does not depend on the seed (the daily step is within 0.6% of the
+    simulation in every case: `test_the_daily_step_is_within_the_oracle_tolerance`). Periods
+    whose daily mean is under 1% of the final cumulative mean (0.1% for the per-period view) are
+    skipped, and so is a last period that the horizon cuts under 30 days: they hold almost nothing.
+    """
+    day, coarse = run(name, Step.DAY), run(name, step)
+    final = float(day.cumulative[-1].expected.amount)
+    found: dict[str, tuple[float, int]] = {}
+    views = (
+        ("per period", day.per_period, coarse.per_period, 0.001 * final),
+        ("cumulative", day.cumulative, coarse.cumulative, 0.01 * final),
+    )
+    for view, day_periods, coarse_periods, floor in views:
+        for j, (a, b) in enumerate(zip(day_periods, coarse_periods, strict=True)):
+            last = j == len(day_periods) - 1
+            if last and (day.per_period[j].end - day.per_period[j].start).days + 1 < 30:
+                continue
+            expected = float(a.expected.amount)
+            if expected >= floor:
+                gap = abs(float(b.expected.amount) - expected) / expected
+                if gap >= found.get(view, (-1.0, 0))[0]:
+                    found[view] = (gap, j)
     return found
 
 
@@ -193,21 +226,25 @@ def test_a_coarser_step_stays_within_its_bound(name: str, step: Step) -> None:
     problems: list[str] = []
     for (view, measure, direction), (size, period) in worst(name, step).items():
         per_period = view == "per period"
-        if measure == "mean":
-            limit, unit, scale = (bound.period_mean if per_period else bound.mean), "%", 100
-        else:
-            level = [f"P{x * 100:g}" for x in LEVELS].index(measure)
-            table = {
-                (False, "low"): bound.low,
-                (False, "high"): bound.high,
-                (True, "low"): bound.period_low,
-                (True, "high"): bound.period_high,
-            }
-            limit, unit, scale = table[(per_period, direction)][level], " pp", 100
+        level = [f"P{x * 100:g}" for x in LEVELS].index(measure)
+        table = {
+            (False, "low"): bound.low,
+            (False, "high"): bound.high,
+            (True, "low"): bound.period_low,
+            (True, "high"): bound.period_high,
+        }
+        limit = table[(per_period, direction)][level]
         if size > limit:
             problems.append(
                 f"{step.value} step, {name!r}: {measure} {direction} of {view} period {period} "
-                f"drifted {size * scale:.2f}{unit}, allowed {limit * scale:.2f}{unit}"
+                f"drifted {size * 100:.2f} pp, allowed {limit * 100:.2f} pp"
+            )
+    for view, (size, period) in mean_gaps(name, step).items():
+        limit = bound.period_mean if view == "per period" else bound.mean
+        if size > limit:
+            problems.append(
+                f"{step.value} step, {name!r}: expected spend of {view} period {period} is "
+                f"{size * 100:.2f}% off the daily step's, allowed {limit * 100:.2f}%"
             )
     assert problems == []
 
@@ -219,8 +256,8 @@ def test_the_oracle_sees_the_error_of_the_coarse_steps() -> None:
         step: max(
             size
             for name in MANY_REPLACEMENTS
-            for (view, measure, _), (size, _) in worst(name, step).items()
-            if view == "cumulative" and measure != "mean"
+            for (view, _, _), (size, _) in worst(name, step).items()
+            if view == "cumulative"
         )
         for step in (Step.WEEK, Step.MONTH)
     }

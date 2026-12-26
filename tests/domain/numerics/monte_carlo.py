@@ -371,9 +371,9 @@ def compare(result: ReserveForecast, simulation: Simulation, tolerance: Toleranc
 
 @dataclass(frozen=True, slots=True)
 class Drift:
-    """How far one number of `forecast()` is from the simulation: `size` is a share of the
-    simulated mean for `measure` "mean", and a probability (0.01 is one percentage point) for a
-    quantile such as "P95". `view` is "per period" or "cumulative", `period` the index."""
+    """How far one quantile of `forecast()` is from the simulation: `measure` is the level such as
+    "P95" and `size` a probability (0.01 is one percentage point). `view` is "per period" or
+    "cumulative", `period` the index."""
 
     view: str
     period: int
@@ -385,37 +385,30 @@ class Drift:
 
 
 def drifts(result: ReserveForecast, simulation: Simulation) -> list[Drift]:
-    """The drift of `result` from `simulation`, for the mean and each of `LEVELS` of every period
-    in both views, with the simulation's own noise taken off (four standard errors).
+    """The drift of `result` from `simulation`, for each of `LEVELS` of every period in both
+    views, with the simulation's own noise taken off (four standard errors). The mean is not here:
+    its drift is read against the daily forecast, which has no noise (`test_time_step.py`).
 
     A quantile drifts by the probability it is off: the engine's amount `g` for the level `p`
     sits in the simulation at probabilities from `below` (spend under `g`) to `above` (spend at
     or under `g`), and the drift is how far `p` lies outside that span. A probability and not a
     share of the amount, because a spend that is discrete (a certain cost) or zero makes a share
-    meaningless. The mean's drift is a share of the simulated mean, and a period whose mean is
-    under 1% of the final cumulative mean (0.1% of it for the per-period view) is skipped, being
-    mostly noise. The last period, when the horizon cuts it shorter than 30 days (a stub), is
+    meaningless. The last period, when the horizon cuts it shorter than 30 days (a stub), is
     skipped altogether: it holds almost no spend, and the roll-up gives it to a grid point that
     can be days away.
     """
     n = simulation.paths
-    final = float(simulation.cumulative[-1].mean())
     found: list[Drift] = []
     views = (
-        ("per period", result.per_period, simulation.per_period, 0.1 * final),
-        ("cumulative", result.cumulative, simulation.cumulative, final),
+        ("per period", result.per_period, simulation.per_period),
+        ("cumulative", result.cumulative, simulation.cumulative),
     )
-    for view, periods, samples, scale in views:
+    for view, periods, samples in views:
         for j, distribution in enumerate(periods):
             reported = result.per_period[j]
             if j == len(periods) - 1 and (reported.end - reported.start).days + 1 < 30:
                 continue
             draws = np.sort(samples[j])
-            mean = float(draws.mean())
-            if mean >= 0.01 * scale:
-                standard_error = float(draws.std(ddof=1)) / math.sqrt(n)
-                gap = abs(float(distribution.expected.amount) - mean) - 4.0 * standard_error
-                found.append(Drift(view, j, "mean", max(gap, 0.0) / mean))
             for level in LEVELS:
                 amount = float(distribution.quantile(level).amount)
                 below = float(np.searchsorted(draws, amount - 0.005, side="left")) / n
