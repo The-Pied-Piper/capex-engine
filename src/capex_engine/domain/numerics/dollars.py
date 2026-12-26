@@ -46,20 +46,25 @@ class SpendBound:
     """A cost that holds all but the tail tolerance of one replacement's probability."""
     replacements: int
     """The most replacements counted, times the quantity."""
+    inflation: float = 1.0
+    """The most a scenario's inflation can multiply spend by (never below 1). `max_cost` stays
+    the cost before inflation, because the cost is put on the money grid first and scaled after,
+    so `money_grid` leaves room for the scaled spend."""
 
     def inflated(self, smallest: float, largest: float) -> SpendBound:
-        """The same bound for a cost that inflation scales by a factor between `smallest` and
-        `largest` (see `factor_bounds`): a mean no lower than the smallest factor allows and a
-        largest cost no lower than the largest one makes it, so the money grid holds the
-        inflated spend of every scenario."""
+        """The same bound for spend that inflation scales by a factor between `smallest` and
+        `largest` (see `factor_bounds`): the mean is no lower than the smallest factor allows,
+        and `money_grid` leaves room for the largest (at least 1, since the spend is built
+        uninflated and has to fit the grid before it is scaled)."""
         if not 0 < smallest <= largest:
             raise ValueError(
                 f"factors must satisfy 0 < smallest <= largest, got {smallest}, {largest}"
             )
         return SpendBound(
             mean_cost=self.mean_cost * smallest,
-            max_cost=self.max_cost * largest,
+            max_cost=self.max_cost,
             replacements=self.replacements,
+            inflation=self.inflation * max(largest, 1.0),
         )
 
 
@@ -137,7 +142,14 @@ def money_grid(bounds: Sequence[SpendBound], money_step: Money | None, currency:
 
     def points(step: float) -> int:
         # each replacement is rounded up to a whole number of steps, so count steps, not money
-        return sum(math.ceil(b.max_cost / step) * b.replacements for b in bounds) + 1
+        # (and scaling by inflation moves each of those steps up to `inflation` times further)
+        return (
+            sum(
+                math.ceil(math.ceil(b.max_cost / step) * b.inflation) * b.replacements
+                for b in bounds
+            )
+            + 1
+        )
 
     if money_step is not None:
         if money_step.currency != currency:
@@ -158,11 +170,13 @@ def money_grid(bounds: Sequence[SpendBound], money_step: Money | None, currency:
     size = points(step)
     if size > MAX_MONEY_POINTS:
         # Widen to the smallest step that fits. At a step of the largest cost every replacement
-        # takes one point, so that is the widest that is ever needed.
-        if sum(b.replacements for b in bounds) + 1 > MAX_MONEY_POINTS:
+        # takes one point (or `ceil(inflation)`), so that is the widest that is ever needed.
+        fewest = sum(b.replacements * math.ceil(b.inflation) for b in bounds)
+        if fewest + 1 > MAX_MONEY_POINTS:
             raise ValueError(
                 f"{sum(b.replacements for b in bounds)} replacements cannot fit on "
-                f"{MAX_MONEY_POINTS} money grid points, even at one point each"
+                f"{MAX_MONEY_POINTS} money grid points, even at the fewest points each "
+                f"(one, or more with inflation)"
             )
         low, high = step, max(b.max_cost for b in bounds)
         for _ in range(100):

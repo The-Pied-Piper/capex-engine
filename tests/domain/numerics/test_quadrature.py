@@ -118,8 +118,11 @@ def test_an_uncertain_economy_keeps_its_mean_and_its_weights_add_up_to_one() -> 
     assert sum(s.weight for s in found) == pytest.approx(1.0, abs=1e-12)
     assert weighted_mean([s.economy for s in found], found) == pytest.approx(0.03, abs=1e-6)
     assert all(0.0 < s.economy < 0.06 for s in found)
-    # equal-width cells of a uniform rate have equal weight (up to the fine grid's rounding)
-    assert [s.weight for s in found] == pytest.approx([1 / 16] * 16, abs=1e-3)
+    # the Gauss rule of a uniform rate also keeps its variance, 0.06 ** 2 / 12
+    assert weighted_variance([s.economy for s in found], found) == pytest.approx(
+        0.06**2 / 12, rel=1e-4
+    )
+    assert all(s.weight > 0 for s in found)
 
 
 def test_the_number_of_scenarios_never_exceeds_the_setting() -> None:
@@ -381,7 +384,9 @@ def test_inflated_bounds_scale_the_mean_down_and_the_largest_cost_up() -> None:
     counts = replacement_counts(Lifetimes(life, life), TOL)
     bound = spend_bound(Dirac(Money(Decimal(1000), USD)), counts, 1, kernels(), TOL)
     bigger = bound.inflated(0.5, 4.0)
-    assert bigger.max_cost == bound.max_cost * 4.0
+    assert bigger.max_cost == bound.max_cost  # the cost is put on the grid before it is scaled
+    assert bigger.inflation == 4.0
+    assert bound.inflated(0.5, 0.9).inflation == 1.0
     assert bigger.mean_cost == bound.mean_cost * 0.5
     assert bigger.replacements == bound.replacements
     with pytest.raises(ValueError, match="smallest <= largest"):
@@ -396,3 +401,55 @@ def test_mismatched_inputs_are_refused() -> None:
         inflate_spend(spend, counts, np.ones(5), [50, 100], TOL)
     with pytest.raises(ValueError, match="period ends"):
         inflate_spend(spend, counts, np.ones(101), [100], TOL)
+
+
+class _ExponentialRate:
+    """Stand-in skewed rate: 0 plus an exponential with mean 2% a year."""
+
+    family = "exponential-rate"
+
+    def cdf(self, x: Rate) -> float:
+        return 0.0 if float(x) <= 0 else float(1 - np.exp(-float(x) / 0.02))
+
+    def params(self) -> Mapping[str, Param]:
+        return {}
+
+
+class _ExponentialRateKernel:
+    def discretise(self, dist: Distribution[Rate], grid: Grid) -> Pmf:
+        cdf = np.where(grid.points() <= 0, 0.0, 1 - np.exp(-grid.points() / 0.02))
+        return Pmf(grid, np.diff(cdf, prepend=0.0))
+
+
+def test_a_skewed_rate_keeps_its_spread_at_few_points() -> None:
+    registry = kernels()
+    registry.register("exponential-rate", _ExponentialRateKernel())
+    inflation = model(_ExponentialRate())
+    for points in (2, 4, 16):
+        found = inflation_scenarios(inflation, [None], registry, points, TOL)
+        rates = [s.economy for s in found]
+        assert len(found) == points
+        assert weighted_mean(rates, found) == pytest.approx(0.02, rel=1e-3)
+        # the standard deviation of an exponential is its mean
+        assert weighted_variance(rates, found) ** 0.5 == pytest.approx(0.02, rel=1e-2)
+
+
+def test_a_cost_that_is_not_a_whole_number_of_steps_still_fits_the_inflated_grid() -> None:
+    time = Grid(Unit.TIME, 1.0, 3651)
+    life = spike(time, 3650)
+    found = scenarios(model(_UniformRate(0.0, 0.12)))
+    low, high = factor_bounds([s.economy for s in found], time, START, START)
+    for cost_units in (100_050, 100_049, 99_999, 123_457):
+        counts, spend = built_spend(life, cost_units, [3650], (low, high))
+        for s in found:
+            factors = inflation_factors(s.economy, time, START, START)
+            scaled = inflate_spend(spend, counts, factors, [3650], TOL)
+            assert scaled.cumulative[0].total == pytest.approx(1.0)
+
+
+def test_the_grid_still_holds_the_uninflated_spend_when_every_factor_is_below_one() -> None:
+    time = Grid(Unit.TIME, 1.0, 3651)
+    life = spike(time, 3650)
+    counts, spend = built_spend(life, 100_000, [3650], (0.5, 0.9))
+    scaled = inflate_spend(spend, counts, np.full(time.size, 0.7), [3650], TOL)
+    assert mean_of(scaled.cumulative[0]) == pytest.approx(70_000)

@@ -82,9 +82,10 @@ def inflation_scenarios(
     independent, so the scenarios are all combinations of their points, and each scenario has
     one offset per category: assets of one category always see the same one.
 
-    An uncertain rate is put on a fine grid by its kernel and cut into equal-width cells, each
-    cell one point at its probability-weighted mean rate, so the mean is kept. The fine grid
-    spans all but `tail_tolerance` of the rate; the mass outside it is spread over the rest. A
+    An uncertain rate is put on a fine grid by its kernel and cut to a Gauss rule of that
+    distribution, which keeps its mean, its variance and every moment up to degree
+    `2 * points - 1`. The fine grid spans all but `tail_tolerance` of the rate; the mass outside
+    it is spread over the rest. A
     rate that is one certain value (a Dirac) takes one point and is used as it is. The uncertain
     rates share the `points`, the economy first: with `k` of them each gets about
     `points ** (1 / k)`. Each needs at least 2, so `ValueError` is raised if `2 ** k` is more
@@ -208,14 +209,39 @@ def _locate(
 
 
 def _cut(fine: _Fine, size: int) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
-    """`size` equal-width cells of the fine grid, as their mean rates and probabilities. A
-    cell with no probability is left out."""
-    width = (fine.high - fine.low) / size
-    cells = np.clip(np.floor((fine.midpoints - fine.low) / width), 0, size - 1).astype(np.intp)
-    weight = np.bincount(cells, weights=fine.weights, minlength=size)
-    moment = np.bincount(cells, weights=fine.weights * fine.midpoints, minlength=size)
-    used = weight > 0
-    return moment[used] / weight[used], weight[used]
+    """The `size`-point Gauss rule of the fine grid's distribution: points and weights that give
+    its mean, its variance and every moment up to degree `2 * size - 1` exactly, with all points
+    inside its range and all weights positive. Fewer points come back if the distribution has
+    fewer: a fine grid with at most `size` points of probability is returned as it is.
+    """
+    keep = fine.weights > 0
+    x, w = fine.midpoints[keep], fine.weights[keep]
+    if len(x) <= size:
+        return x, w
+    # Lanczos on diag(x) from sqrt(w) gives the Jacobi matrix of the orthogonal polynomials
+    # of the distribution; its eigenvalues are the points and the squared first components
+    # of its eigenvectors the weights (Golub-Welsch). Reorthogonalised, as `size` is small.
+    scale = float(np.ptp(x))
+    basis = [np.sqrt(w)]
+    alphas: list[float] = []
+    betas: list[float] = []
+    for i in range(size):
+        vector = x * basis[-1]
+        alphas.append(float(np.dot(basis[-1], vector)))
+        for _ in range(2):
+            for b in basis:
+                vector = vector - np.dot(b, vector) * b
+        if i == size - 1:
+            break
+        beta = float(np.linalg.norm(vector))
+        if beta < 1e-12 * scale:  # the distribution has no more points than this
+            break
+        betas.append(beta)
+        basis.append(vector / beta)
+    jacobi = np.diag(alphas) + np.diag(betas, 1) + np.diag(betas, -1)
+    points, vectors = np.linalg.eigh(jacobi)
+    weights = vectors[0] ** 2
+    return points, weights / weights.sum()
 
 
 def inflation_factors(
@@ -266,9 +292,9 @@ def inflate_spend(
     dates the asset is expected to be replaced in, weighted by how likely a replacement is on
     each date (`renewal density`). That keeps the expected spend exact, per period and
     cumulatively, and the two views agree: the cumulative expectation is the sum of the
-    per-period ones. What it leaves out is how the count and the dates go together (more
-    replacements by a date means earlier ones, at lower factors), and the factors' spread inside
-    a period; architecture.md, step 4, says how large that can be.
+    per-period ones. What it leaves out is how the count and the dates go together, which
+    understates the upper tail of cumulative spend, and the factors' spread inside a period;
+    architecture.md, step 4, says how large that can be.
 
     Scaling spreads each point's probability over the two grid points around its new money
     (the mean is kept). `ValueError` is raised if more than `tail_tolerance` of the probability
