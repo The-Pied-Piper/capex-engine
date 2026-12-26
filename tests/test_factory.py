@@ -58,6 +58,10 @@ def test_build_families_serves_parse_and_fit_without_plugin_imports() -> None:
     assert build_families() is not build_families()
 
 
+def test_the_shipped_packs_load() -> None:
+    assert len(build_preset_catalog().packs()) == len(registrations.PACKS.packages)
+
+
 def test_a_temporary_pack_is_one_line_in_packs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

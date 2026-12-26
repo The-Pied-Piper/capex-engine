@@ -32,6 +32,7 @@ def make_pack(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str) -> Mod
     folder.mkdir()
     (folder / "__init__.py").write_text("", encoding="utf-8")
     (folder / "presets.yaml").write_text(PACK, encoding="utf-8")
+    monkeypatch.delitem(sys.modules, name, raising=False)
     monkeypatch.syspath_prepend(str(tmp_path))
     module = importlib.import_module(name)
     monkeypatch.delitem(sys.modules, name)
