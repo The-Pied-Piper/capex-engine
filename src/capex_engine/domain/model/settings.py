@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
-from capex_engine.domain.model.enums import Period, Step, View
+from capex_engine.domain.model.enums import InflationPricing, Period, Step, View
 from capex_engine.domain.model.values import Currency, Duration, Money
 
 
@@ -26,6 +26,9 @@ class ForecastSettings:
     """Probability mass the calculation may cut off in the tails."""
     inflation_points: int = 16
     """Quadrature points used to integrate the shared (inflation) assumptions."""
+    inflation_pricing: InflationPricing = InflationPricing.AVERAGE
+    """How a replacement is priced under inflation; `BY_DATE` makes the upper quantiles of the
+    cumulative view accurate, and takes longer."""
 
     def __post_init__(self) -> None:
         if self.horizon.days <= Decimal(0):

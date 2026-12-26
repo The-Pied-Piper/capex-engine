@@ -21,14 +21,15 @@ out") widen the quantiles, never the expected spend, which stays exact:
 
 - `PERIOD_GAP` (2%): per-period quantiles. One factor per period, though the factor moves by
   about 3% across a year at 3%: measured up to 1.4% either way, 2.0% in the 4% case.
-- `CUMULATIVE_GAP_80`: cumulative quantiles, issue #80. Pricing a cumulative window with one
-  factor reads its upper quantiles low (7% at P95 and 9.5% at P99 for lifetimes of 8 to 14 years
-  over 30 years at 3%, as the architecture says; this simulator measures 6.9% and 9.4%) and some
-  middle ones either way: in that case P95 reads up to 12% low in a late period (year 28), and
-  no checked quantile reads more than about 5% high. Each case that uses it states its own
-  figure, the measured gap with a margin. When #80 is fixed, set these to 0:
-  `test_the_gap_of_80_is_still_there` then passes unexpectedly and fails the run, which is
-  the reminder.
+- `CUMULATIVE_GAP_80`: cumulative quantiles with the default pricing, issue #80. Pricing a
+  cumulative window with one factor reads its upper quantiles low (7% at P95 and 9.5% at P99
+  for lifetimes of 8 to 14 years over 30 years at 3%, as the architecture says; this simulator
+  measures 6.9% and 9.4%) and some middle ones either way: in that case P95 reads up to 12% low
+  in a late period (year 28), and no checked quantile reads more than about 5% high. Each case
+  that uses it states its own figure, the measured gap with a margin. `InflationPricing.BY_DATE`
+  closes the gap: its tests allow `BY_DATE_GAP` (3%) on the cumulative quantiles. If the default
+  ever changes to it, set these to 0: `test_the_gap_of_80_is_still_there` then passes
+  unexpectedly and fails the run, which is the reminder.
 
 Findings are not hidden: a disagreement beyond these tolerances in any other case is a failure.
 """
@@ -50,6 +51,7 @@ from capex_engine.domain.model import (
     Duration,
     ForecastSettings,
     InflationModel,
+    InflationPricing,
     Money,
     Portfolio,
     Rate,
@@ -120,9 +122,17 @@ def portfolio(
     return Portfolio(events, InflationModel(economy=economy, categories=categories or {}))
 
 
-def problems(p: Portfolio, horizon_years: int, tolerance: Tolerance, seed: int = SEED) -> list[str]:
+def problems(
+    p: Portfolio,
+    horizon_years: int,
+    tolerance: Tolerance,
+    seed: int = SEED,
+    pricing: InflationPricing = InflationPricing.AVERAGE,
+) -> list[str]:
     """What `compare` finds between `forecast()` and the simulation of `p`, at daily steps."""
-    settings = ForecastSettings(start=START, horizon=years(horizon_years), currency=USD)
+    settings = ForecastSettings(
+        start=START, horizon=years(horizon_years), currency=USD, inflation_pricing=pricing
+    )
     result = forecast(p, settings, kernels())
     simulation = simulate(p, settings, period_ends(result, START), PATHS, seed)
     return compare(result, simulation, tolerance)
@@ -270,11 +280,25 @@ def test_forecast_matches_the_simulation_with_inflation(name: str) -> None:
     assert problems(p, horizon, Tolerance(period_gap=period_gap, cumulative_gap=gap)) == []
 
 
+BY_DATE_GAP = 0.03
+"""Cumulative quantiles priced by date (`InflationPricing.BY_DATE`, issue #80): measured within
+2% in every case above, so the gap is 3%. The per-period gaps are those of the default, which
+the cumulative view's pricing does not touch."""
+
+
+@pytest.mark.parametrize("name", list(INFLATION))
+def test_priced_by_date_matches_the_simulation_with_inflation(name: str) -> None:
+    p, horizon, _, period_gap = INFLATION[name]
+    tolerance = Tolerance(period_gap=period_gap, cumulative_gap=BY_DATE_GAP)
+    assert problems(p, horizon, tolerance, pricing=InflationPricing.BY_DATE) == []
+
+
 @pytest.mark.xfail(
     strict=True,
-    reason="issue #80: cumulative quantiles read low with inflation. If this passes, #80 is "
-    "fixed (to within the 1% band): set the cumulative gaps above to 0 and remove this test. A "
-    "partial fix leaves it failing as expected: then tighten the gaps by hand.",
+    reason="issue #80: with the default pricing (InflationPricing.AVERAGE) cumulative quantiles "
+    "read low with inflation, which is the known limit of that setting. If this passes, the "
+    "default has changed: set the cumulative gaps above to 0 and remove this test. A partial "
+    "change leaves it failing as expected: then tighten the gaps by hand.",
 )
 def test_the_gap_of_80_is_still_there() -> None:
     p, horizon, _, _ = INFLATION["the case of issue #80 (uniform 8 to 14 years, 30 years, 3%)"]

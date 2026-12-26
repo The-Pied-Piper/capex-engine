@@ -30,3 +30,13 @@ class Step(StrEnum):
     DAY = "day"
     WEEK = "week"
     MONTH = "month"
+
+
+class InflationPricing(StrEnum):
+    """How a replacement is priced under inflation: an accuracy knob (architecture.md, step 4)."""
+
+    AVERAGE = "average"
+    """One factor for a period's or a cumulative spend: the expected spend is exact, but the upper
+    quantiles of cumulative spend read low (the default, and the quickest)."""
+    BY_DATE = "by_date"
+    """Cumulative spend prices every replacement at its own date: accurate quantiles, slower."""
