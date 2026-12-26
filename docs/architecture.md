@@ -78,7 +78,7 @@ flowchart LR
 - **Registrations** is the one place that imports plugins. It lists them and builds fresh registries on every call, as tax-engine's `registrations.units()` does. The only module-level value is `PACKS`, an immutable list, like tax-engine's `JURISDICTIONS`.
   - `families() -> FamilyRegistry` maps a family name to its `DistributionFamily`, used to build distributions from YAML or wire data.
   - `kernels() -> KernelRegistry` maps a family name to its vectorised CDF.
-  - `PACKS = PresetPacks((packs.general, packs.trucking))`, whose `roots()` gives the pack folders.
+  - `PACKS`, a `PresetPacks` of the pack packages, e.g. `PresetPacks((packs.general, packs.trucking))`, whose `roots()` gives the pack folders. A pack is listed once it ships its first `presets.yaml` (the adapter rejects a pack folder without one), so `PACKS` is empty until the first preset pack lands.
   - `defaults() -> Defaults` gives the fallback assumptions.
 - **Composition root:** `build_forecaster()`, `build_preset_catalog()` and `build_families()` wire registrations and adapters into what callers use, like `build_tax_computation()`. `build_families()` gives callers such as capex-service the `FamilyRegistry` they need to parse and serialise distributions (`from_params`, `params()`) and to fit them from low/typical/high figures (`fit_quantiles`), without importing registrations or plugins.
 
@@ -376,7 +376,7 @@ The time budget test (`tests/domain/numerics/test_pipeline_budget.py`) runs the 
 
 ## Preset packs
 
-Presets are YAML data files grouped into packs. Each pack is a Python package listed in `registrations.PACKS`, a `PresetPacks`; the factory passes the pack folders (`PACKS.roots()`) to `YamlPresetSource`, which reads whatever it is given. Adding a pack means creating its folder and adding one line to registrations; the adapter and the core never change. This is how tax-engine loads jurisdictions.
+Presets are YAML data files grouped into packs. Each pack is a Python package listed in `registrations.PACKS`, a `PresetPacks`, once it ships its `presets.yaml`; the factory passes the pack folders (`PACKS.roots()`) to `YamlPresetSource`, which reads whatever it is given. Adding a pack means creating its folder, adding one line to registrations and adding its name to the `packs-independent` contract's `modules` list in `pyproject.toml`; the adapter and the core never change. This is how tax-engine loads jurisdictions.
 
 ```yaml
 # capex_engine/packs/trucking/presets.yaml
