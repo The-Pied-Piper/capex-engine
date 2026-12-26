@@ -394,7 +394,7 @@ def drifts(result: ReserveForecast, simulation: Simulation) -> list[Drift]:
     share of the amount, because a spend that is discrete (a certain cost) or zero makes a share
     meaningless. The mean's drift is a share of the simulated mean, and a period whose mean is
     under 1% of the final cumulative mean (0.1% of it for the per-period view) is skipped, being
-    mostly noise. A period shorter than 30 days (the stub that a horizon leaves at its end) is
+    mostly noise. The last period, when the horizon cuts it shorter than 30 days (a stub), is
     skipped altogether: it holds almost no spend, and the roll-up gives it to a grid point that
     can be days away.
     """
@@ -408,7 +408,7 @@ def drifts(result: ReserveForecast, simulation: Simulation) -> list[Drift]:
     for view, periods, samples, scale in views:
         for j, distribution in enumerate(periods):
             reported = result.per_period[j]
-            if (reported.end - reported.start).days + 1 < 30:
+            if j == len(periods) - 1 and (reported.end - reported.start).days + 1 < 30:
                 continue
             draws = np.sort(samples[j])
             mean = float(draws.mean())

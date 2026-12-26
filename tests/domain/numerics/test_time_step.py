@@ -11,13 +11,13 @@ the simulation's noise taken off.
 Only the error of the time step is measured here. Inflation is left out on purpose: its known gap
 in the quantiles (issue #80) is a different error and would hide this one.
 
-The bounds are the measured worst drift (comment above `BOUNDS`) with a margin of 1.5 to 2, set
-per step, per level and per direction: a quantile that is too high can only drift by `1 - level`
+The bounds are the measured worst drift (comment above `BOUNDS`) with a margin of about 1.4 to
+2, set per step, per level and per direction: a quantile that is too high can only drift by `1 - level`
 (1 pp at P99), so a single bound for both directions would let a high P95 or P99 be far too high
 unseen. Two classes of case have bounds of their own, because the error of rounding lifetimes up
 to a grid point grows with the number of replacements (architecture.md, step 2): "typical" cases
-replace each unit up to about five times in the horizon, with at most three units; "many
-replacements" cases replace each unit about ten times, with four or ten units (a lifetime of two
+replace each unit up to about five times in the horizon, with at most three units for each event
+(six in all); "many replacements" cases replace each unit about ten times, with four or ten units (a lifetime of two
 years over twenty). The drift keeps growing with the total number of replacements, so these are
 measurements for the listed cases, not ceilings. A quantile of a spend that many replacements pin
 down tightly shows a small shift of the mean as a large number of percentage points, which is
@@ -27,8 +27,8 @@ grid point too (step 1), which brings the first replacement forward, against the
 rounding, which puts the later ones late; the younger the age, the larger the drift.
 
 Scope: annual reporting periods, the default. With monthly periods the weekly step drifts much
-more in the per-period mean (12% to 14% in two cases measured), because a period end is then up
-to three days from its grid point in a period of about 30. With annual periods at the weekly
+more in the per-period mean (15% to 17% in two cases measured, 5% to 6% at the monthly step),
+because a period end is then up to three days from its grid point in a period of about 30. With annual periods at the weekly
 step a period ends at the grid point nearest its end day, up to three days from it, so a
 replacement near the end can fall in the neighbouring period (architecture.md, "The entry point
 and the roll-up"); at the monthly step the period ends are within a day of a grid point and the
@@ -118,7 +118,7 @@ class Bound:
 
 # Measured worst drift over the cases of each class (seed and paths of test_monte_carlo.py), in
 # percentage points for the quantiles P50, P90, P95, P99, always the engine below the simulation
-# unless said; every other drift is 0 or under 0.04 pp. The bounds are 1.5 to 2 times the
+# unless said; every other drift is 0 or under 0.04 pp. The bounds are 1.4 to 2 times the
 # measurement, and where it is 0 or a few hundredths of a pp, 0.1 to 0.2 pp (0.5 pp for the
 # per-period P50 of `many`, `WEEK`):
 #   typical,  WEEK:  mean 0.49%, per period mean 1.5%; quantiles 0; engine above: P50 0.03 pp
@@ -135,14 +135,14 @@ BOUNDS: dict[tuple[str, Step], Bound] = {
     ("typical", Step.WEEK): Bound(0.01, 0.025, _FLAT, (0.001, 0.001, 0.001, 0.001), _FLAT, _FLAT),
     ("typical", Step.MONTH): Bound(0.10, 0.18, (0.004, 0.005, 0.004, 0.001), _NONE, _FLAT, _FLAT),
     ("many", Step.WEEK): Bound(
-        0.01, 0.02, (0.06, 0.03, 0.015, 0.003), _NONE, (0.005, 0.002, 0.002, 0.002), _FLAT
+        0.01, 0.02, (0.06, 0.03, 0.015, 0.002), _NONE, (0.005, 0.002, 0.002, 0.002), _FLAT
     ),
     ("many", Step.MONTH): Bound(
         0.03,
         0.05,
         (0.28, 0.18, 0.125, 0.05),
         _NONE,
-        (0.035, 0.01, 0.004, 0.003),
+        (0.035, 0.01, 0.003, 0.003),
         _FLAT,
     ),
 }
