@@ -1,30 +1,26 @@
-"""Speed and memory of steps 1 to 5 for a portfolio of assets over 30 years, daily.
+"""Speed and memory of `forecast()` for a portfolio of assets over 30 years, daily.
 
 Not a test and not run by pytest (the name does not start with `test_`). Run it from the
 repository root, one case per process, so the peak memory it prints belongs to that case alone:
 
-    uv run python -m tests.domain.numerics.pipeline_benchmark portfolio --assets 100 \\
-        --money-step 600
-    uv run python -m tests.domain.numerics.pipeline_benchmark portfolio --assets 100 \\
-        --money-step 3000 --uncertain-inflation --inflation-points 4
-    uv run python -m tests.domain.numerics.pipeline_benchmark portfolio --assets 100 \\
-        --money-step 3000
-    uv run python -m tests.domain.numerics.pipeline_benchmark portfolio --assets 100 \\
-        --money-step 10000 --uncertain-inflation
-    uv run python -m tests.domain.numerics.pipeline_benchmark portfolio --assets 10
-    uv run python -m tests.domain.numerics.pipeline_benchmark convolution --points 18
+    uv run python -m tests.domain.numerics.pipeline_benchmark --assets 100 --money-step 3000
+    uv run python -m tests.domain.numerics.pipeline_benchmark --assets 100 --money-step 600
+    uv run python -m tests.domain.numerics.pipeline_benchmark --assets 100 --money-step 3000 \\
+        --uncertain-inflation --inflation-points 4
+    uv run python -m tests.domain.numerics.pipeline_benchmark --assets 100 --uncertain-inflation
+    uv run python -m tests.domain.numerics.pipeline_benchmark --assets 10
 
-`portfolio` times each step and prints the money grid and the peak memory. `convolution` times
-`combine_spend` alone on a money grid of 2^`points` points. The results, and the machine they
-were taken on, are in docs/architecture.md ("Measured").
+Without `--money-step` the step is the automatic one. `--views` builds one view only. It prints
+the money grid's size, the time `forecast()` took, the expected spend and the 50%, 95% and 99%
+quantiles of the cumulative spend at the horizon (to compare accuracy across money steps), and
+the peak memory. The results, and the machine they were taken on, are in docs/architecture.md
+("Measured").
 
 The portfolio is made of the asset number, so a run is the same every time: Weibull lifetimes
 (shape 1.5 to 4, scale 8 to 24 years), current ages of 0 to 9 years, certain replacement costs of
 $5,000 to $20,000, one unit per event, and annual reporting periods. The "uncertain
 inflation" economy is a rate spread evenly over 0% to 6% a year; otherwise it is a certain 3%.
 """
-
-from __future__ import annotations
 
 import argparse
 import math
@@ -43,30 +39,27 @@ from capex_engine.distributions.dirac.model import Dirac
 from capex_engine.distributions.weibull.kernel import WeibullKernel
 from capex_engine.distributions.weibull.model import Weibull
 from capex_engine.domain.model import (
+    CapexEvent,
     Currency,
     Distribution,
     Duration,
+    ForecastSettings,
     InflationModel,
     Money,
     Param,
+    Portfolio,
     Rate,
+    Renewal,
+    View,
 )
 from capex_engine.domain.numerics import (
-    AssetSpend,
     Grid,
     KernelRegistry,
-    Lifetimes,
     Pmf,
-    ReplacementCounts,
-    ScenarioSpend,
-    SpendBound,
     Unit,
-    asset_spend,
-    combine_spend,
     discretise_lifetimes,
     factor_bounds,
-    inflate_spend,
-    inflation_factors,
+    forecast,
     inflation_scenarios,
     money_grid,
     replacement_counts,
@@ -77,13 +70,6 @@ USD = Currency("USD")
 TOLERANCE = 1e-9
 START = date(2030, 1, 1)
 YEARS = 30
-STEPS = (
-    "1 lifetimes",
-    "2 replacement counts",
-    "3 dollars per asset",
-    "4 inflation scenarios",
-    "5 combine",
-)
 
 
 class UniformRate:
@@ -116,89 +102,91 @@ def kernels() -> KernelRegistry:
     return registry
 
 
-def run_portfolio(
-    assets: int, money_step: Money | None, uncertain_inflation: bool, inflation_points: int
-) -> dict[str, float]:
-    """Run steps 1 to 5 for `assets` events over 30 years, daily, in annual periods; return the
-    seconds each step took, and the money grid's size and the scenarios' number."""
-    registry = kernels()
-    time_grid = Grid(Unit.TIME, 1.0, round(YEARS * 365.25) + 1)
-    ends = [min(round((j + 1) * 365.25), time_grid.size - 1) for j in range(YEARS)]
-    seconds = dict.fromkeys(STEPS, 0.0)
-    mark = time.perf_counter()
+SHAPES = ("mixed", "units", "few-large")
+"""`mixed`: the default, `assets` events of one unit each at $5,000 to $20,000. `units`: the same
+events with 50 identical units each. `few-large`: costs of $200,000 to $800,000 (so a coarser
+automatic step, in dollars, and a much smaller grid)."""
 
-    def lap(step: str) -> None:
-        nonlocal mark
-        now = time.perf_counter()
-        seconds[step] += now - mark
-        mark = now
 
-    lifetimes: list[Lifetimes] = []
-    counts: list[ReplacementCounts] = []
-    costs: list[Dirac[Money]] = []
-    bounds: list[SpendBound] = []
-    for i in range(assets):
-        lifetime = Weibull(1.5 + 0.5 * (i % 6), Duration.from_years(8 + i * 7 % 17))
-        age = Dirac(Duration.from_years(i % 10))
-        cost = Dirac(Money(Decimal(5000 + i * 1237 % 15000), USD))
-        lifetimes.append(discretise_lifetimes(lifetime, age, registry, time_grid, TOLERANCE))
-        lap("1 lifetimes")
-        counts.append(replacement_counts(lifetimes[-1], TOLERANCE))
-        lap("2 replacement counts")
-        costs.append(cost)
-        bounds.append(spend_bound(cost, counts[-1], 1, registry, TOLERANCE))
-        lap("3 dollars per asset")
-
+def build_portfolio(assets: int, uncertain_inflation: bool, shape: str = "mixed") -> Portfolio:
+    """The benchmark portfolio: `assets` events made from their number, one unit each."""
+    scale = 40 if shape == "few-large" else 1
+    units = 50 if shape == "units" else 1
+    events = tuple(
+        CapexEvent(
+            id=f"asset-{i}",
+            name=f"asset-{i}",
+            lifetime=Weibull(1.5 + 0.5 * (i % 6), Duration.from_years(8 + i * 7 % 17)),
+            cost=Dirac(Money(Decimal((5000 + i * 1237 % 15000) * scale), USD)),
+            cost_as_of=START,
+            current_age=Dirac(Duration.from_years(i % 10)),
+            quantity=units,
+            category=None,
+            renewal=Renewal.LIKE_NEW,
+            origin=None,
+        )
+        for i in range(assets)
+    )
     economy: Distribution[Rate] = (
         UniformRate(0.0, 0.06) if uncertain_inflation else Dirac(Rate(Decimal("0.03")))
     )
-    scenarios = inflation_scenarios(
-        InflationModel(economy=economy, categories={}),
-        [None],
-        registry,
-        inflation_points,
-        TOLERANCE,
+    return Portfolio(events, InflationModel(economy=economy, categories={}))
+
+
+def run_portfolio(
+    assets: int,
+    money_step: Money | None,
+    uncertain_inflation: bool,
+    inflation_points: int,
+    views: frozenset[View] = frozenset(View),
+    shape: str = "mixed",
+) -> dict[str, float]:
+    """Run `forecast()` for `assets` events over 30 years, daily, in annual periods; return
+    the seconds it took, the money grid's size, the scenarios' number and, for the last
+    cumulative period, the expected spend and the 50%, 95% and 99% quantiles (in dollars)."""
+    registry = kernels()
+    portfolio = build_portfolio(assets, uncertain_inflation, shape)
+    settings = ForecastSettings(
+        start=START,
+        horizon=Duration.from_years(YEARS),
+        currency=USD,
+        money_step=money_step,
+        tail_tolerance=TOLERANCE,
+        inflation_points=inflation_points,
+        views=views,
     )
-    lap("4 inflation scenarios")
-
+    # the money grid's size, found the way `forecast()` finds it (about a second for 100 events)
+    time_grid = Grid(Unit.TIME, 1.0, math.ceil(settings.horizon.days) + 1)
+    scenarios = inflation_scenarios(
+        portfolio.inflation, [None], registry, inflation_points, TOLERANCE
+    )
     smallest, largest = factor_bounds((s.economy for s in scenarios), time_grid, START, START)
-    grid = money_grid([b.inflated(smallest, largest) for b in bounds], money_step, USD)
-    lap("3 dollars per asset")
-    spends: list[AssetSpend] = []
-    for i in range(assets):
-        cost_pmf = registry.get("dirac").discretise(costs[i], grid)
-        spends.append(asset_spend(lifetimes[i], counts[i], cost_pmf, ends, TOLERANCE))
-    lap("3 dollars per asset")
-
-    scenario_spends = []
-    for scenario in scenarios:
-        factors = inflation_factors(scenario.economy, time_grid, START, START)
-        inflated = tuple(
-            inflate_spend(spend, count, factors, ends, TOLERANCE)
-            for spend, count in zip(spends, counts, strict=True)
+    bounds = []
+    for event in portfolio.events:
+        lifetimes = discretise_lifetimes(
+            event.lifetime, event.current_age, registry, time_grid, TOLERANCE
         )
-        scenario_spends.append(ScenarioSpend(scenario.weight, inflated))
-    lap("4 inflation scenarios")
+        counts = replacement_counts(lifetimes, TOLERANCE)
+        bounds.append(
+            spend_bound(event.cost, counts, event.quantity, registry, TOLERANCE).inflated(
+                smallest, largest
+            )
+        )
+    grid = money_grid(bounds, money_step, USD)
 
-    combine_spend(scenario_spends, [1] * assets)
-    lap("5 combine")
-    return {**seconds, "money points": float(grid.size), "scenarios": float(len(scenarios))}
-
-
-def run_convolution(points: int) -> float:
-    """Seconds per convolution inside `combine_spend` on a money grid of 2^`points` points.
-
-    Two events with one period each make 2 convolutions (one per view, per-period and cumulative).
-    """
-    size = 1 << points
-    grid = Grid(Unit.MONEY, 1.0, size)
-    x = np.arange(size, dtype=np.float64)
-    bump = np.exp(-(((x - size / 4) / (size / 16)) ** 2))
-    pmf = Pmf(grid, bump / bump.sum() * 0.5)
-    spend = AssetSpend(per_period=(pmf,), cumulative=(pmf,))
-    start = time.perf_counter()
-    combine_spend([ScenarioSpend(1.0, (spend, spend))], [1, 1])
-    return (time.perf_counter() - start) / 2
+    mark = time.perf_counter()
+    result = forecast(portfolio, settings, registry)
+    found = {
+        "seconds": time.perf_counter() - mark,
+        "money points": float(grid.size),
+        "scenarios": float(len(scenarios)),
+    }
+    if result.cumulative:
+        last = result.cumulative[-1]
+        found["expected"] = float(last.expected.amount)
+        for level in (0.5, 0.95, 0.99):
+            found[f"P{level * 100:.0f}"] = float(last.quantile(level).amount)
+    return found
 
 
 def machine() -> str:
@@ -215,29 +203,29 @@ def peak_megabytes() -> float:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    commands = parser.add_subparsers(dest="command", required=True)
-    portfolio = commands.add_parser("portfolio")
-    portfolio.add_argument("--assets", type=int, default=100)
-    portfolio.add_argument("--money-step", type=Decimal, default=None, help="in dollars")
-    portfolio.add_argument("--uncertain-inflation", action="store_true")
-    portfolio.add_argument("--inflation-points", type=int, default=16)
-    convolution = commands.add_parser("convolution")
-    convolution.add_argument("--points", type=int, required=True, help="log2 of the grid size")
+    parser.add_argument("--assets", type=int, default=100)
+    parser.add_argument("--money-step", type=Decimal, default=None, help="in dollars")
+    parser.add_argument("--uncertain-inflation", action="store_true")
+    parser.add_argument("--inflation-points", type=int, default=16)
+    parser.add_argument("--shape", choices=SHAPES, default="mixed")
+    parser.add_argument("--views", choices=["both", "per-period", "cumulative"], default="both")
     args = parser.parse_args()
+    views = {
+        "both": frozenset(View),
+        "per-period": frozenset({View.PER_PERIOD}),
+        "cumulative": frozenset({View.CUMULATIVE}),
+    }[args.views]
 
     print(f"machine: {machine()}")
-    if args.command == "convolution":
-        per = run_convolution(args.points)
-        print(f"one convolution on 2^{args.points} points: {per:.3f} s")
-    else:
-        step = None if args.money_step is None else Money(args.money_step, USD)
-        result = run_portfolio(args.assets, step, args.uncertain_inflation, args.inflation_points)
-        for name in STEPS:
-            print(f"{name:24s} {result[name]:8.2f} s")
-        print(f"{'total':24s} {math.fsum(result[n] for n in STEPS):8.2f} s")
-        print(
-            f"money grid {result['money points']:.0f} points, {result['scenarios']:.0f} scenarios"
-        )
+    step = None if args.money_step is None else Money(args.money_step, USD)
+    result = run_portfolio(
+        args.assets, step, args.uncertain_inflation, args.inflation_points, views, args.shape
+    )
+    print(f"money grid {result['money points']:.0f} points, {result['scenarios']:.0f} scenarios")
+    print(f"forecast() took {result['seconds']:.1f} s")
+    for name in ("expected", "P50", "P95", "P99"):
+        if name in result:
+            print(f"  cumulative at the horizon, {name}: ${result[name]:,.0f}")
     print(f"peak memory {peak_megabytes():.0f} MB")
 
 

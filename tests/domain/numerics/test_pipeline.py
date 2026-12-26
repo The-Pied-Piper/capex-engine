@@ -253,29 +253,34 @@ def test_a_coarser_time_step_stays_close(step: Step) -> None:
 def test_one_view_skips_the_work_of_the_other(monkeypatch: pytest.MonkeyPatch) -> None:
     built: list[Any] = []
     later_lifetimes: list[Any] = []
-    monkeypatch.setattr(pipeline, "asset_spend", recording(pipeline.asset_spend, built))
-    monkeypatch.setattr(pipeline, "combine_spend", recording(pipeline.combine_spend, built))
+    real = pipeline.asset_spend_by_period
+
+    def recorded(*args: Any, **kwargs: Any) -> Any:
+        for spend in real(*args, **kwargs):
+            built.append(spend)
+            yield spend
+
+    monkeypatch.setattr(pipeline, "asset_spend_by_period", recorded)
     monkeypatch.setattr(
         dollars, "replacement_counts", recording(dollars.replacement_counts, later_lifetimes)
     )
     p = portfolio(event(lifetime=Weibull(3.0, Duration.from_years(7)), quantity=2))
     both = forecast(p, settings(), kernels())
     assert len(later_lifetimes) == 1  # the per-period view's own renewal of the later lifetimes
+    assert all(s.per_period is not None and s.cumulative is not None for s in built)
     built.clear()
     later_lifetimes.clear()
 
     only_cumulative = forecast(p, settings(views=frozenset({View.CUMULATIVE})), kernels())
     assert only_cumulative.per_period == ()
     assert later_lifetimes == []
-    assert [spend.per_period for spend in built[:-1]] == [()]
-    assert built[-1].per_period == () and built[-1].drivers == ()
+    assert built and all(s.per_period is None and s.cumulative is not None for s in built)
     assert only_cumulative.cumulative == both.cumulative
 
     built.clear()
     only_per_period = forecast(p, settings(views=frozenset({View.PER_PERIOD})), kernels())
     assert only_per_period.cumulative == ()
-    assert [spend.cumulative for spend in built[:-1]] == [()]
-    assert built[-1].cumulative == () and built[-1].cumulative_drivers == ()
+    assert built and all(s.cumulative is None and s.per_period is not None for s in built)
     assert only_per_period.per_period == both.per_period
 
 
@@ -659,3 +664,25 @@ def test_the_table_end_cut_is_two_e_minus_13_a_replacement(monkeypatch: pytest.M
         kernels(),
     )
     assert seen and seen == pytest.approx([9000 * 2e-13] * len(seen))
+
+
+def test_trimming_the_spends_moves_a_quantile_by_at_most_a_money_step(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    p = portfolio(
+        event("a", lifetime=Weibull(3.0, Duration.from_years(7)), quantity=20),
+        event("b", lifetime=Weibull(2.0, Duration.from_years(11)), cost=4000),
+        rate=0.02,
+    )
+    step = usd(5)
+    trimmed = forecast(p, settings(money_step=step), kernels())
+    monkeypatch.setattr(pipeline, "_TRIM", 0.0)
+    exact = forecast(p, settings(money_step=step), kernels())
+    for got, want in zip(
+        (*trimmed.per_period, *trimmed.cumulative),
+        (*exact.per_period, *exact.cumulative),
+        strict=True,
+    ):
+        for (_, a), (_, b) in zip(got.table, want.table, strict=True):
+            assert abs(float(a.amount) - float(b.amount)) <= float(step.amount)
+        assert float(got.expected.amount) == pytest.approx(float(want.expected.amount), rel=1e-9)

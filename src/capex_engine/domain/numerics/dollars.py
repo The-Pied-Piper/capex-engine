@@ -8,7 +8,7 @@ and then each asset's spend per reporting period and cumulatively is built on it
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -20,6 +20,7 @@ from capex_engine.domain.numerics.grid import Grid, Unit
 from capex_engine.domain.numerics.kernel import Kernel, KernelRegistry
 from capex_engine.domain.numerics.pmf import Pmf
 from capex_engine.domain.numerics.renewal import ReplacementCounts, replacement_counts
+from capex_engine.domain.numerics.window import SpendWindow, fft_length
 
 RELATIVE_ERROR = 0.005
 """The automatic money step is at most this fraction of the smallest mean replacement cost."""
@@ -237,7 +238,49 @@ def asset_spend(
     for the most replacements counted. How the per-period counts are found, and why cumulative
     spend is not the convolution of per-period spend, is in architecture.md, step 3. Only the
     `views` asked for are built (the others are empty tuples), and the per-period view is the
-    costly one.
+    costly one. Every period is built and held at once: for a big portfolio use
+    `asset_spend_by_period`, which builds one period at a time as windows.
+    """
+    periods = list(asset_spend_by_period(lifetimes, counts, cost, ends, tail_tolerance, views))
+    grid = cost.grid
+
+    def pmfs(pick: Callable[[PeriodSpend], SpendWindow | None]) -> tuple[Pmf, ...]:
+        return tuple(
+            window.to_pmf(grid) for window in (pick(p) for p in periods) if window is not None
+        )
+
+    return AssetSpend(
+        per_period=pmfs(lambda p: p.per_period), cumulative=pmfs(lambda p: p.cumulative)
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class PeriodSpend:
+    """One asset's spend in one reporting period, as windows of the money grid. A view that was
+    not asked for is `None`."""
+
+    per_period: SpendWindow | None
+    cumulative: SpendWindow | None
+
+
+def asset_spend_by_period(
+    lifetimes: Lifetimes,
+    counts: ReplacementCounts,
+    cost: Pmf,
+    ends: Sequence[int],
+    tail_tolerance: float,
+    views: frozenset[View] = frozenset(View),
+    trim: float = 0.0,
+) -> Iterator[PeriodSpend]:
+    """`asset_spend` one period at a time, each as `SpendWindow`s, so the caller can use a
+    period's spend and let it go: the memory holds one period's spend, not all of them, and a
+    spend is only as long as its own non-zero stretch, not the money grid.
+
+    The arguments and the errors are those of `asset_spend` (raised here, before the first
+    period is built). `trim` cuts that much probability from each end of every window (0 cuts
+    only what is exactly 0). The spends are the same as `asset_spend`'s up to `trim`, and to
+    rounding noise that is not kept beyond the most replacements counted (architecture.md,
+    step 3, "Windows").
     """
     time_grid = counts.grid
     if cost.grid.unit is not Unit.MONEY or cost.grid.start != 0.0:
@@ -263,41 +306,47 @@ def asset_spend(
                 f"the money grid of {cost.grid.size} points is too short for {most} "
                 f"replacements: {dropped:.3g} of the cost lies beyond point {fits_up_to}; widen it"
             )
-        cost_probabilities = np.concatenate(
-            (cost_probabilities[: fits_up_to + 1], np.zeros(cost.grid.size - fits_up_to - 1))
-        )
-    fft_size = 1 << max(cost.grid.size - 1, 1).bit_length()
-    cost_spectrum = np.fft.rfft(cost_probabilities, fft_size)
+        cost_probabilities = cost_probabilities[: fits_up_to + 1]
+    # `most` replacements of a cost that ends at point `last` end at point `most * last`, so
+    # nothing is beyond `reach`; the FFT only has to be that long, not as long as the money grid
+    nonzero = np.flatnonzero(cost_probabilities)
+    last = int(nonzero[-1]) if nonzero.size else 0
+    reach = most * last + 1
+    fft_size = fft_length(reach)
+    cost_spectrum = np.fft.rfft(cost_probabilities[: last + 1], fft_size)
 
-    def spend(count_probabilities: NDArray[np.float64]) -> Pmf:
+    def spend(count_probabilities: NDArray[np.float64]) -> SpendWindow:
         # sum_n P(n) * cost^n, by Horner's rule on the cost's spectrum
         result = np.zeros_like(cost_spectrum)
         for probability in count_probabilities[::-1]:
             result = result * cost_spectrum + probability
-        spent = np.fft.irfft(result, fft_size)[: cost.grid.size]
-        return Pmf(cost.grid, np.clip(spent, 0.0, 1.0))
+        spent = np.fft.irfft(result, fft_size)[: min(reach, cost.grid.size)]
+        return SpendWindow(0, np.clip(spent, 0.0, 1.0)).trimmed(trim)
 
     if not ends:
-        return AssetSpend(per_period=(), cumulative=())
-    cumulative = (
-        tuple(spend(_exactly(counts.at_least[:, end])) for end in ends)
-        if View.CUMULATIVE in views
-        else ()
-    )
-    if View.PER_PERIOD not in views:
-        return AssetSpend(per_period=(), cumulative=cumulative)
+        return iter(())
+    wants_per_period = View.PER_PERIOD in views
+    wants_cumulative = View.CUMULATIVE in views
     # fits[m, x] = P(m later lifetimes fit within x points), for m = 0, 1, ...; shared by periods
     # (only `most - 1` rows are used, so counting stops there: the later lifetimes alone can
     # make more than MAX_REPLACEMENTS rows although the asset's own counts are fine)
-    rest = replacement_counts(
-        Lifetimes(lifetimes.later, lifetimes.later), tail_tolerance, max(most - 1, 0)
-    )
-    fits = np.vstack((np.ones((1, time_grid.size)), rest.at_least))
-    per_period = tuple(
-        spend(_exactly(_period_at_least(lifetimes, counts, fits, start, end)))
-        for start, end in zip((-1, *ends[:-1]), ends, strict=True)
-    )
-    return AssetSpend(per_period=per_period, cumulative=cumulative)
+    fits = np.empty((0, 0))
+    if wants_per_period:
+        rest = replacement_counts(
+            Lifetimes(lifetimes.later, lifetimes.later), tail_tolerance, max(most - 1, 0)
+        )
+        fits = np.vstack((np.ones((1, time_grid.size)), rest.at_least))
+
+    def periods() -> Iterator[PeriodSpend]:
+        for start, end in zip((-1, *ends[:-1]), ends, strict=True):
+            yield PeriodSpend(
+                spend(_exactly(_period_at_least(lifetimes, counts, fits, start, end)))
+                if wants_per_period
+                else None,
+                spend(_exactly(counts.at_least[:, end])) if wants_cumulative else None,
+            )
+
+    return periods()
 
 
 def _exactly(at_least: NDArray[np.float64]) -> NDArray[np.float64]:
