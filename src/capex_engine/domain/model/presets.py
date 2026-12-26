@@ -16,6 +16,10 @@ type FittedFrom = Quantiles[Duration] | Quantiles[Money] | Quantiles[Rate]
 """The low, typical and high figures a distribution was fitted from."""
 
 
+ASSUMPTIONS = ("lifetime", "cost")
+"""The assumptions of a preset that can be an estimate."""
+
+
 def _size(figure: Duration | Money | Rate) -> Decimal:
     """A figure as a plain number, for checking the order of quantiles."""
     if isinstance(figure, Money):
@@ -43,16 +47,25 @@ class PresetOrigin:
     """Which preset an event came from, what its distributions were fitted from, and the source.
 
     `fitted_from` maps an assumption name, such as "lifetime", to the `Quantiles` that
-    assumption was fitted from.
+    assumption was fitted from. `estimates` maps an assumption name ("lifetime" or "cost") to a
+    note saying what was assumed rather than read from the source; it is empty when every
+    assumption is sourced.
     """
 
     preset_id: str
     fitted_from: Mapping[str, FittedFrom]
     source: Source
+    estimates: Mapping[str, str] = MappingProxyType({})
 
     def __post_init__(self) -> None:
-        # Keep a read-only copy so the caller's dict can't change this value later.
+        # Keep read-only copies so the caller's dicts can't change this value later.
         object.__setattr__(self, "fitted_from", MappingProxyType(dict(self.fitted_from)))
+        object.__setattr__(self, "estimates", MappingProxyType(dict(self.estimates)))
+        for name, note in self.estimates.items():
+            if name not in ASSUMPTIONS:
+                raise ValueError(f"estimates {name!r}: must be one of {', '.join(ASSUMPTIONS)}")
+            if not note.strip():
+                raise ValueError(f"estimates {name!r}: an estimate needs a note")
         for name, q in self.fitted_from.items():
             figures = (q.p10, q.p50, q.p90)
             if len({f.currency for f in figures if isinstance(f, Money)}) > 1:

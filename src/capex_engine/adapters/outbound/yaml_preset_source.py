@@ -135,9 +135,9 @@ def _quantiles(raw: object, where: _Where, field: str, kind: type) -> FittedFrom
 
 def _distribution[T: (Duration, Money)](
     raw: object, where: _Where, field: str, families: FamilyRegistry, kind: type[T]
-) -> tuple[Distribution[T], FittedFrom | None]:
+) -> tuple[Distribution[T], FittedFrom | None, str | None]:
     """Build one assumption. `kind` is `Duration` or `Money`, the value type it must have."""
-    item = _mapping(raw, where, field, {"family", "params", "fitted_from"})
+    item = _mapping(raw, where, field, {"family", "params", "fitted_from", "estimate"})
     name = _text(_required(item, "family", where, f"{field}."), where, f"{field}.family")
     params_raw = _required(item, "params", where, f"{field}.")
     if not isinstance(params_raw, Mapping):
@@ -156,7 +156,8 @@ def _distribution[T: (Duration, Money)](
     fitted = None
     if "fitted_from" in item:
         fitted = _quantiles(item["fitted_from"], where, f"{field}.fitted_from", kind)
-    return built, fitted
+    note = _text(item["estimate"], where, f"{field}.estimate") if "estimate" in item else None
+    return built, fitted, note
 
 
 def _source(raw: object, where: _Where) -> Source:
@@ -189,10 +190,12 @@ def _preset(raw: object, file: str, families: FamilyRegistry) -> Preset:
     category: CategoryId | None = None
     if "category" in item:
         category = _text(item["category"], where, "category")
-    lifetime, lifetime_fit = _distribution(
+    lifetime, lifetime_fit, lifetime_note = _distribution(
         _required(item, "lifetime", where), where, "lifetime", families, Duration
     )
-    cost, cost_fit = _distribution(_required(item, "cost", where), where, "cost", families, Money)
+    cost, cost_fit, cost_note = _distribution(
+        _required(item, "cost", where), where, "cost", families, Money
+    )
     cost_as_of = _date(_required(item, "cost_as_of", where), where, "cost_as_of")
     renewal_text = _text(_required(item, "renewal", where), where, "renewal")
     try:
@@ -204,6 +207,11 @@ def _preset(raw: object, file: str, families: FamilyRegistry) -> Preset:
     fitted_from = {
         key: fit for key, fit in (("lifetime", lifetime_fit), ("cost", cost_fit)) if fit is not None
     }
+    estimates = {
+        key: note
+        for key, note in (("lifetime", lifetime_note), ("cost", cost_note))
+        if note is not None
+    }
     try:
         return Preset(
             id=preset_id,
@@ -212,7 +220,7 @@ def _preset(raw: object, file: str, families: FamilyRegistry) -> Preset:
             cost=cost,
             cost_as_of=cost_as_of,
             renewal=renewal,
-            origin=PresetOrigin(preset_id, fitted_from, source),
+            origin=PresetOrigin(preset_id, fitted_from, source, estimates),
             category=category,
         )
     except ValueError as exc:
