@@ -10,14 +10,14 @@ presets:
   - id: general.passenger-car
     name: Passenger car (mid-size, new)
     category: light-vehicles
-    # NHTSA survival schedule for passenger cars (Table 3, p. 9): the share of cars of a model year still
+    # NHTSA survival schedule for passenger cars (Table 3, p. 9, Estimated column): the share of cars of a model year still
     # registered at each age. P10, P50 and P90 are where the printed curve crosses 90%, 50% and 10% still
     # on the road, by straight-line interpolation between the printed ages (6.7, 13.1 and 19.7 years).
     lifetime:
       family: weibull
       params: { shape: 2.855, scale: 14.78y }
       fitted_from: { p10: 6.7y, p50: 13.1y, p90: 19.7y }
-      estimate: "NHTSA prints a survival rate for each age (0.9188 at 6, 0.8918 at 7; 0.5094 at 13, 0.4142 at 14; 0.1200 at 19, 0.0916 at 20), not percentiles, and does not say whether age 1 means the start or the end of the first year. The percentiles are our interpolation of the printed table, read with age as years, so they may be off by up to half a year. The life is the time until a car leaves the road (is scrapped or exported), not until its owner buys another, so an owner who sells at 5 years is not captured: it is the longest time the owner could hold a car."
+      estimate: "NHTSA prints a survival rate for each age, not percentiles. We read the Estimated column of Table 3 (a regression of NHTSA's, the column its final schedules use: 0.9188 at age 6, 0.8918 at 7; 0.5094 at 13, 0.4142 at 14; 0.1200 at 19, 0.0916 at 20), and interpolate straight between printed ages. NHTSA counts age from the calendar year after the model year (age 0, survival 1.0), so the table's age is time since that baseline year; the offset from the owner's purchase is not published and is left out. The life is the time until a car leaves the registered fleet, not until its owner buys another, so an owner who sells at 5 years is not captured. NHTSA's later schedule for model years 2012 to 2019 (DOT HS 813 647, Table 15) shows longer lives (P50 about 15.4 years) but is not used: a Weibull fit to it has a misfit of 0.051, above the limit of 0.05. The shorter 2006 life gives a larger reserve."
     cost:
       family: dirac
       params: { value: 33557 USD }
@@ -30,14 +30,14 @@ presets:
   - id: general.light-truck-suv
     name: Light truck, SUV or van (mid-size SUV, new)
     category: light-vehicles
-    # NHTSA survival schedule for light trucks (Table 4, p. 12): P10, P50 and P90 are where the printed curve
-    # crosses 90%, 50% and 10% still on the road (4.7, 14.0 and 27.1 years). Ages 21 to 36 are printed only as
-    # "adjusted" rates, so the P90 rests on them.
+    # NHTSA survival schedule for light trucks (Table 4, p. 12, Estimated column): P10, P50 and P90 are where the printed curve
+    # crosses 90%, 50% and 10% still on the road (4.7, 14.0 and 27.1 years). Ages 21 to 36 are printed only in
+    # the Estimated column, so the P90 rests on the regression beyond age 20.
     lifetime:
       family: weibull
       params: { shape: 1.757, scale: 17.01y }
       fitted_from: { p10: 4.7y, p50: 14.0y, p90: 27.1y }
-      estimate: "NHTSA prints a survival rate for each age (0.9190 at 4, 0.8913 at 5; 0.5517 at 13, 0.5009 at 14; 0.1017 at 27, 0.0887 at 28), not percentiles, and does not say whether age 1 means the start or the end of the first year. The percentiles are our interpolation of the printed table, read with age as years, so they may be off by up to half a year. The printed rates for ages 21 to 36 are headed 'adjusted', so the P90 rests on them. The life is the time until a vehicle leaves the road, not until its owner buys another, so an owner who sells earlier is not captured."
+      estimate: "NHTSA prints a survival rate for each age, not percentiles. We read the Estimated column of Table 4 (a regression of NHTSA's, the column its final schedules use: 0.9190 at age 4, 0.8913 at 5; 0.5517 at 13, 0.5009 at 14; 0.1017 at 27, 0.0887 at 28), and interpolate straight between printed ages. NHTSA counts age from the calendar year after the model year (age 0, survival 1.0), so the table's age is time since that baseline year; the offset from the owner's purchase is not published and is left out. Ages 21 to 36 are printed only in the Estimated column, so the P90 rests on the regression beyond age 20. The life is the time until a vehicle leaves the registered fleet, not until its owner buys another. NHTSA's later schedule for model years 2012 to 2019 (DOT HS 813 647, Table 15) shows longer lives (P50 about 14.7 years, P90 about 29.3) and would fit (misfit 0.024) but is not used, so that both presets rest on one schedule. The shorter 2006 life gives a larger reserve."
     cost:
       family: dirac
       params: { value: 49144 USD }
