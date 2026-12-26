@@ -31,19 +31,26 @@ class PresetCatalog:
         """An `EventDraft` with the preset's values and `origin` set.
 
         `current_age` and `quantity` stay empty for `ForecastService` to fill from `Defaults`.
-        The draft's `id` is the preset id; the caller can change any field.
+        The draft's `id` is the preset id; the caller can change any field. Raises
+        `UnknownPresetError` if no pack has the id and `ValueError` if more than one does.
         """
-        for info in self._source.packs():
-            for preset in self._source.presets(info.name):
-                if preset.id == preset_id:
-                    return EventDraft(
-                        id=preset.id,
-                        name=preset.name,
-                        lifetime=preset.lifetime,
-                        cost=preset.cost,
-                        cost_as_of=preset.cost_as_of,
-                        renewal=preset.renewal,
-                        category=preset.category,
-                        origin=preset.origin,
-                    )
+        matches = [
+            preset
+            for info in self._source.packs()
+            for preset in self._source.presets(info.name)
+            if preset.id == preset_id
+        ]
+        if len(matches) > 1:
+            raise ValueError(f"preset id {preset_id!r} is offered by more than one pack")
+        for preset in matches:
+            return EventDraft(
+                id=preset.id,
+                name=preset.name,
+                lifetime=preset.lifetime,
+                cost=preset.cost,
+                cost_as_of=preset.cost_as_of,
+                renewal=preset.renewal,
+                category=preset.category,
+                origin=preset.origin,
+            )
         raise UnknownPresetError(preset_id)

@@ -111,3 +111,47 @@ def test_presets_are_immutable() -> None:
 
 def test_pack_info_keeps_the_version_as_a_string() -> None:
     assert PackInfo("trucking", "2026.10").version == "2026.10"
+
+
+@dataclass(frozen=True)
+class _WithParams:
+    values: Mapping[str, Param]
+    family: str = "fixed"
+
+    def cdf(self, x: object) -> float:
+        return 1.0
+
+    def params(self) -> Mapping[str, Param]:
+        return self.values
+
+
+def usd(n: int) -> Money:
+    return Money(Decimal(n), Currency("USD"))
+
+
+def test_fitted_from_must_not_decrease() -> None:
+    with pytest.raises(ValueError, match="must not decrease"):
+        PresetOrigin("p", {"lifetime": Quantiles(years(9), years(6), years(4))}, SOURCE)
+    with pytest.raises(ValueError, match="must not decrease"):
+        PresetOrigin("p", {"cost": Quantiles(usd(3), usd(2), usd(5))}, SOURCE)
+    PresetOrigin("p", {"cost": Quantiles(usd(2), usd(2), usd(5))}, SOURCE)
+
+
+def test_fitted_from_must_be_in_one_currency() -> None:
+    eur = Money(Decimal(2), Currency("EUR"))
+    with pytest.raises(ValueError, match="one currency"):
+        PresetOrigin("p", {"cost": Quantiles(usd(1), eur, usd(5))}, SOURCE)
+
+
+def test_a_preset_lifetime_is_in_time_and_its_cost_in_money() -> None:
+    with pytest.raises(ValueError, match="lifetime must be in time"):
+        make_preset(lifetime=_WithParams({"value": usd(1)}))
+    with pytest.raises(ValueError, match="cost must be in money"):
+        make_preset(cost=_WithParams({"value": years(1)}))
+
+
+def test_a_preset_cost_and_its_fit_share_a_currency() -> None:
+    eur = Money(Decimal(2), Currency("EUR"))
+    origin = PresetOrigin("p", {"cost": Quantiles(eur, eur, eur)}, SOURCE)
+    with pytest.raises(ValueError, match="one currency"):
+        make_preset(cost=_WithParams({"value": usd(25000)}), origin=origin)
