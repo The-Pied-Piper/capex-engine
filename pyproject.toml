@@ -101,13 +101,7 @@ name = "Adapters import only application.ports and the domain"
 type = "forbidden"
 source_modules = ["capex_engine.adapters"]
 forbidden_modules = ["capex_engine.application"]
-# The one way in. No adapter exists yet, so an unmatched ignore is not an error here. Remove the
-# `unmatched_ignore_imports_alerting` line in the PR that adds the first adapter (YamlPresetSource).
-ignore_imports = [
-    "capex_engine.adapters.** -> capex_engine.application.ports",
-    "capex_engine.adapters.** -> capex_engine.application.ports.**",
-]
-unmatched_ignore_imports_alerting = "none"
+ignore_imports = ["capex_engine.adapters.** -> capex_engine.application.ports"]
 
 [[tool.importlinter.contracts]]
 id = "model-stays-plain"
