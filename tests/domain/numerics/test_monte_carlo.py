@@ -6,11 +6,11 @@ point off) and `simulate()` on the same model, and compares the two with `compar
 spend of every period, per period and cumulatively, and the P50, P90, P95 and P99 of every period.
 
 Budget and seed: every case plays `PATHS` (200,000) paths from `SEED`. A case takes about 0.2 to
-2 s for the pipeline and about as long for the simulator on one core, so the file runs in well
-under a minute; the pytest `-n auto` of the repository spreads the cases further. The simulator
-draws only `Generator.random()` uniforms, whose seeded stream NumPy keeps, so the same paths come
-out on every Python and NumPy version of the CI matrix. The tolerances were set from the gaps
-measured over several seeds, with a margin, so a different seed does not fail them either.
+10 s for the pipeline and under a second to a few seconds for the simulator on one core, so the
+file runs in under a minute; the pytest `-n auto` of the repository spreads the cases further.
+The simulator draws only `Generator.random()` uniforms (a stream NumPy does not promise to keep,
+but has). The tolerances were set from the gaps measured over several seeds, with a margin, so a
+different seed does not fail them either.
 
 Tolerances (`Tolerance` in `monte_carlo.py`): without inflation, an expected spend within 0.6% of
 the simulated mean (the money grid rounds each cost up by less than 0.5%) plus four standard
@@ -233,6 +233,16 @@ INFLATION: dict[str, tuple[Portfolio, int, float, float]] = {
         0.14,  # measured 0.12: a high rate (4%) and a long way from the cost's date
         PERIOD_GAP,
     ),
+    "negative category offset on a certain rate": (
+        portfolio(
+            event("a", Weibull(3.0, years(8)), category="x"),
+            rate="0.03",
+            categories={"x": CategoryInflation(offset=Dirac(Rate("-0.01")))},
+        ),
+        20,
+        0.10,
+        PERIOD_GAP,
+    ),
     "category offset, units, Weibull cost": (
         portfolio(
             event("a", Weibull(3.0, years(8)), quantity=2, category="x"),
@@ -262,7 +272,8 @@ def test_forecast_matches_the_simulation_with_inflation(name: str) -> None:
 @pytest.mark.xfail(
     strict=True,
     reason="issue #80: cumulative quantiles read low with inflation. If this passes, #80 is "
-    "fixed: set the cumulative gaps above to 0 and remove this test.",
+    "fixed (to within the 1% band): set the cumulative gaps above to 0 and remove this test. A "
+    "partial fix leaves it failing as expected: then tighten the gaps by hand.",
 )
 def test_the_gap_of_80_is_still_there() -> None:
     p, horizon, _, _ = INFLATION["the case of issue #80 (uniform 8 to 14 years, 30 years, 3%)"]

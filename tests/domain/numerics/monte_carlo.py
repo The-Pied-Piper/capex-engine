@@ -22,8 +22,10 @@ or after its day, or to none past the horizon.
 
 Draws come from `Generator.random()` (uniform numbers) and the inverse of each family's CDF.
 NumPy's family samplers (`weibull`, `exponential`, ...) are not promised to give the same
-numbers across NumPy versions; the uniform stream of a seeded generator is, which keeps the test
-from being flaky across the Python versions (and so NumPy versions) of the CI matrix.
+numbers across NumPy versions, and the uniform stream of a seeded generator is the simplest
+thing to rely on, though NumPy does not promise it either. The test does not need the exact
+paths: its tolerances hold under other seeds, so a changed stream gives different, equally
+agreeing paths.
 
 The test-only families at the end (a Weibull cost, uniform lifetimes and uniform rates) stand in
 for what the plugins lack: they give Dirac and Weibull lifetimes, certain costs and rates, and a
@@ -159,12 +161,12 @@ def _draw(dist: Dist, u: Floats) -> Floats:
     """Values of `dist` for the uniform numbers `u`, by the inverse of its CDF. Durations are in
     days, money in the currency's units and rates a year. `ValueError` for a family the oracle
     does not know."""
-    return _draw_above(dist, u, 0.0)
+    return _draw_above(dist, u, -math.inf)
 
 
 def _draw_above(dist: Dist, u: Floats, floor: Floats | float) -> Floats:
     """Values of `dist` given that they are above `floor` (days, one for each draw or one for
-    all; 0 for no condition), by the inverse of the conditional CDF."""
+    all; `-inf` for no condition), by the inverse of the conditional CDF."""
     if isinstance(dist, Dirac):
         value = dist.value
         if isinstance(value, Duration):
