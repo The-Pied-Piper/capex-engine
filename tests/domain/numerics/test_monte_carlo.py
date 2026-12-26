@@ -8,7 +8,8 @@ of every period.
 
 Budget and seed: every case plays `PATHS` (200,000) paths from `SEED`. A case takes about 0.2 to
 10 s for the pipeline and under a second to a few seconds for the simulator on one core, so the
-file runs in under a minute; the pytest `-n auto` of the repository spreads the cases further.
+file takes a few minutes of CPU time (about 80 s on 4 cores); the pytest `-n auto` of the
+repository spreads the cases further.
 The simulator draws only `Generator.random()` uniforms (a stream NumPy does not promise to keep,
 but has). The tolerances were set from the gaps measured over several seeds, with a margin, so a
 different seed does not fail them either.
