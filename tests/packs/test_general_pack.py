@@ -62,6 +62,14 @@ def test_the_curve_passes_through_the_percentiles_read_from_the_survival_table(
 
 
 @pytest.mark.parametrize("preset_id", sorted(VEHICLES))
+def test_the_percentiles_the_note_reads_are_the_ones_stored_as_fitted_from(preset_id: str) -> None:
+    _, percentiles, _ = VEHICLES[preset_id]
+    fitted = general()[preset_id].origin.fitted_from["lifetime"]
+    stored = (fitted.p10, fitted.p50, fitted.p90)
+    assert stored == tuple(Duration.from_years(Decimal(str(y))) for y in percentiles)
+
+
+@pytest.mark.parametrize("preset_id", sorted(VEHICLES))
 def test_a_vehicle_is_a_light_vehicle_with_a_dated_us_dollar_cost(preset_id: str) -> None:
     preset = general()[preset_id]
     assert preset.category == "light-vehicles"
