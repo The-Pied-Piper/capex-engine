@@ -1,8 +1,8 @@
 """Properties of `forecast()` over random portfolios (issue #43), with Hypothesis.
 
-Each test draws a small portfolio (one to three events, Weibull or certain lifetimes, a current
-age, a quantity, a cost, an inflation rate, a horizon) and checks a rule that must hold for every
-portfolio, not for a hand-picked one:
+Each test draws a small portfolio (one to three events, Weibull, lognormal or certain
+lifetimes, a current age, a quantity, a cost, a category, an inflation rate, a horizon) and
+checks a rule that must hold for every portfolio, not for a hand-picked one:
 
 - the probabilities of a lifetime add up to at most 1, and the chance of "n or more
   replacements" grows with time and shrinks with n;
@@ -12,7 +12,8 @@ portfolio, not for a hand-picked one:
   share of it (its driver) adds up to the whole.
 
 Time budget: a fixed number of examples (`EXAMPLES`) on the weekly grid, a horizon of at most 12
-years and at most three events, so a run takes under a minute, and every example has a deadline. The
+years and at most three events, and every example has a deadline of 30 s (the file takes
+about 25 s in one process). The
 examples are derived from each test's source, not random, so a run in CI is the run on a laptop.
 Hypothesis's example database is off. To search further, raise `EXAMPLES` and set
 `derandomize=False` for a run. A counterexample found that way is added to the test as an
@@ -20,16 +21,16 @@ Hypothesis's example database is off. To search further, raise `EXAMPLES` and se
 test instead of living in a file nobody commits.
 
 The sums of the last property agree by design (architecture.md, "How the calculation works",
-steps 4 and 6). The slack, 1e-5 of the largest cumulative spend, is for what the calculation
-cuts or rounds: probability trimmed from the tails (`tail_tolerance`) and the 12-digit output.
-On 400 random portfolios the gap was at most about 1e-6.
+steps 4 and 6). Their slack is for what the calculation cuts or rounds: the 12-digit output, and
+the probability trimmed from the tails (`tail_tolerance`), which matters when a replacement is
+very unlikely. It is written next to the check.
 """
 
 from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
 from capex_engine.distributions.dirac.kernel import DiracKernel
@@ -111,7 +112,7 @@ def events(draw: st.DrawFn, index: int) -> CapexEvent:
         id=f"e{index}",
         name=f"e{index}",
         lifetime=draw(lifetimes()),
-        cost=Dirac(Money(Decimal(draw(st.integers(1, 100_000))), USD)),
+        cost=Dirac(Money(Decimal(draw(st.integers(100, 100_000))), USD)),
         cost_as_of=START,
         current_age=Dirac(years(age)),
         quantity=draw(st.integers(1, 4)),
@@ -214,21 +215,47 @@ def test_quantile_and_cdf_are_inverses(portfolio: Portfolio, horizon: int) -> No
 # --- spend adds up ----------------------------------------------------------------------------
 
 
+def rare_failure() -> Portfolio:
+    """Regression: a lifetime that almost surely outlasts the horizon (lognormal, median 13 years,
+    horizon 4), so the spend is the 1e-9 tail the calculation cuts, a large share of a tiny
+    expected spend. A slack relative to the spend alone failed here (found by the correctness
+    review of the first version of this test); the engine was right and the allowance wrong."""
+    e = CapexEvent(
+        id="e0",
+        name="e0",
+        lifetime=Lognormal(years(13), 0.2),
+        cost=Dirac(Money(Decimal(100), USD)),
+        cost_as_of=START,
+        current_age=Dirac(years(0)),
+        quantity=1,
+        category=None,
+        renewal=Renewal.LIKE_NEW,
+        origin=None,
+    )
+    return Portfolio((e,), InflationModel(economy=Dirac(Rate("0")), categories={}))
+
+
 @PROPERTY
+@example(rare_failure(), 4)
 @given(portfolios(), horizons)
 def test_period_spend_adds_up_to_cumulative_spend(portfolio: Portfolio, horizon: int) -> None:
     """The expected spend of the periods up to k adds up to the expected cumulative spend at k,
     and the event drivers add up to the expected spend of their period. Both agree by design; the
-    slack of 1e-5 of the largest cumulative spend is for the tails cut by `tail_tolerance` and
-    the rounding of the output."""
+    slack is for what the calculation cuts and rounds: 1e-5 of the largest cumulative spend for
+    the rounding of the output, plus `tail_tolerance` of the whole portfolio's replacement cost
+    for the probability cut from the tails (it matters when a replacement is very unlikely)."""
     result = run(portfolio, horizon)
     assert len(result.per_period) == len(result.cumulative)
-    scale = float(result.cumulative[-1].expected.amount) or 1.0
+    total_cost = 0.0
+    for e in portfolio.events:
+        assert isinstance(e.cost, Dirac)  # the strategy draws certain costs only
+        total_cost += float(e.cost.value.amount) * e.quantity
+    slack = 1e-5 * float(result.cumulative[-1].expected.amount) + TAIL * total_cost
     running = 0.0
     for per, cum in zip(result.per_period, result.cumulative, strict=True):
         running += float(per.expected.amount)
-        assert running == pytest.approx(float(cum.expected.amount), abs=1e-5 * scale)
+        assert running == pytest.approx(float(cum.expected.amount), abs=slack)
         for d in (per, cum):
             drivers = sum(float(m.amount) for m in d.drivers.values())
-            assert drivers == pytest.approx(float(d.expected.amount), abs=1e-5 * scale)
+            assert drivers == pytest.approx(float(d.expected.amount), abs=slack)
             assert set(d.drivers) == {e.id for e in portfolio.events}
