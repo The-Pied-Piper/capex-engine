@@ -27,7 +27,16 @@ RELATIVE_ERROR = 0.005
 MAX_MONEY_POINTS = 1 << 22
 """The most points the money grid may have. The automatic step widens to stay within it."""
 
+MAX_INFLATED_STEP = 0.05
+"""A money step wider than this fraction of the smallest mean cost is refused if it is also more
+than twice what it would be without inflation: inflation more than doubled it, and a step that
+coarse is not the 0.5% the engine aims for. A portfolio already that coarse without inflation
+is accepted, as long as inflation does not double its step."""
+
 _PROBE_POINTS = 1 << 16
+_ROUNDING_SLACK = 1e-12
+"""`sum()` and `cumsum()` round differently, so a probe that holds all but the tolerance can
+still look a hair short of it; this is how much shortfall is let through."""
 _MAX_PROBE_DOUBLINGS = 64
 
 
@@ -43,6 +52,27 @@ class SpendBound:
     """A cost that holds all but the tail tolerance of one replacement's probability."""
     replacements: int
     """The most replacements counted, times the quantity."""
+    inflation: float = 1.0
+    """The most a scenario's inflation can multiply spend by (never below 1). `max_cost` stays
+    the cost before inflation, because the cost is put on the money grid first and scaled after,
+    so `money_grid` leaves room for the scaled spend."""
+
+    def inflated(self, smallest: float, largest: float) -> SpendBound:
+        """The same bound for spend that inflation scales by a factor between `smallest` and
+        `largest` (see `factor_bounds`). The mean stays the cost before inflation, since the
+        cost is put on the money grid first and scaled after. `money_grid` leaves room for the
+        largest factor (at least 1, since the spend is built uninflated and has to fit the grid
+        before it is scaled)."""
+        if not 0 < smallest <= largest:
+            raise ValueError(
+                f"factors must satisfy 0 < smallest <= largest, got {smallest}, {largest}"
+            )
+        return SpendBound(
+            mean_cost=self.mean_cost,
+            max_cost=self.max_cost,
+            replacements=self.replacements,
+            inflation=self.inflation * max(largest, 1.0),
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,16 +111,15 @@ def spend_bound(
     for _ in range(_MAX_PROBE_DOUBLINGS):
         probe = Grid(Unit.MONEY, step, _PROBE_POINTS)
         pmf = kernel.discretise(cost, probe)
-        if pmf.total >= 1 - tail_tolerance:
+        if pmf.total >= 1 - tail_tolerance - _ROUNDING_SLACK:
             break
         step *= 2
     else:
         raise ValueError(f"the cost has more than {tail_tolerance} of its probability beyond reach")
     probabilities = pmf.probabilities
     mean = float(np.dot(probabilities, probe.points()) / pmf.total)
-    upper = float(
-        probe.points()[int(np.searchsorted(np.cumsum(probabilities), 1 - tail_tolerance))]
-    )
+    reached = int(np.searchsorted(np.cumsum(probabilities), 1 - tail_tolerance))
+    upper = float(probe.points()[min(reached, probe.size - 1)])
     replacements = counts.at_least.shape[0]
     return SpendBound(
         mean_cost=max(mean - step, mean / 2),
@@ -114,13 +143,35 @@ def money_grid(bounds: Sequence[SpendBound], money_step: Money | None, currency:
     A given `money_step` is used as it is, and `ValueError` is raised if it needs more than
     `MAX_MONEY_POINTS` points. With `None` the step is `RELATIVE_ERROR` (0.5%) of the smallest
     mean cost, rounded down to 1, 2 or 5 times a power of ten (at least one smallest unit), and
-    widens to fit `MAX_MONEY_POINTS`. Where the 0.5% bound holds, and what happens past it, is in
-    architecture.md, step 3.
+    widens to fit `MAX_MONEY_POINTS`, but `ValueError` is raised if inflation alone makes it
+    much coarser (`MAX_INFLATED_STEP`). Where the 0.5% bound holds, and what happens past it, is
+    in architecture.md, step 3.
     """
 
-    def points(step: float) -> int:
+    def points(step: float, inflated: bool = True) -> int:
         # each replacement is rounded up to a whole number of steps, so count steps, not money
-        return sum(math.ceil(b.max_cost / step) * b.replacements for b in bounds) + 1
+        # (and scaling by inflation moves each of those steps up to `inflation` times further)
+        return (
+            sum(
+                math.ceil(math.ceil(b.max_cost / step) * (b.inflation if inflated else 1.0))
+                * b.replacements
+                for b in bounds
+            )
+            + 1
+        )
+
+    def widened(step: float, inflated: bool) -> float:
+        """The smallest step from `step` up that fits `MAX_MONEY_POINTS`."""
+        if points(step, inflated) <= MAX_MONEY_POINTS:
+            return step
+        low, high = step, max(b.max_cost for b in bounds)
+        for _ in range(100):
+            middle = (low + high) / 2
+            if points(middle, inflated) > MAX_MONEY_POINTS:
+                low = middle
+            else:
+                high = middle
+        return high
 
     if money_step is not None:
         if money_step.currency != currency:
@@ -141,21 +192,30 @@ def money_grid(bounds: Sequence[SpendBound], money_step: Money | None, currency:
     size = points(step)
     if size > MAX_MONEY_POINTS:
         # Widen to the smallest step that fits. At a step of the largest cost every replacement
-        # takes one point, so that is the widest that is ever needed.
-        if sum(b.replacements for b in bounds) + 1 > MAX_MONEY_POINTS:
+        # takes one point (or `ceil(inflation)`), so that is the widest that is ever needed.
+        fewest = sum(b.replacements * math.ceil(b.inflation) for b in bounds)
+        if fewest + 1 > MAX_MONEY_POINTS:
             raise ValueError(
                 f"{sum(b.replacements for b in bounds)} replacements cannot fit on "
-                f"{MAX_MONEY_POINTS} money grid points, even at one point each"
+                f"{MAX_MONEY_POINTS} money grid points, even at the fewest points each "
+                f"(one, or more with inflation)"
             )
-        low, high = step, max(b.max_cost for b in bounds)
-        for _ in range(100):
-            middle = (low + high) / 2
-            if points(middle) > MAX_MONEY_POINTS:
-                low = middle
-            else:
-                high = middle
-        step = high
+        automatic = step
+        step = widened(automatic, True)
         size = points(step)
+        largest = max(b.inflation for b in bounds)
+        if means and largest > 1.0 and step > MAX_INFLATED_STEP * min(means):
+            if step > 2 * widened(automatic, False):
+                # Inflation made the step much coarser. It is the scenario with the largest
+                # factor, often one of tiny probability, that does it, and it would coarsen
+                # every asset's money for a spend that scenario almost never reaches.
+                raise ValueError(
+                    f"inflation of up to {largest:.4g} times needs a money step of "
+                    f"{step / 10**currency.decimals:.6g} {currency} (a `money_step` is in "
+                    f"{currency}), more than {MAX_INFLATED_STEP:.0%} of the smallest mean cost "
+                    "and over twice the step without inflation; use fewer inflation_points, "
+                    "a larger tail_tolerance, a narrower inflation assumption, or give a money_step"
+                )
     return Grid(Unit.MONEY, step, size)
 
 
@@ -217,8 +277,12 @@ def asset_spend(
         return AssetSpend(per_period=(), cumulative=())
     cumulative = tuple(spend(_exactly(counts.at_least[:, end])) for end in ends)
     # fits[m, x] = P(m later lifetimes fit within x points), for m = 0, 1, ...; shared by periods
-    rest = replacement_counts(Lifetimes(lifetimes.later, lifetimes.later), tail_tolerance)
-    fits = np.vstack((np.ones((1, time_grid.size)), rest.at_least[: max(most - 1, 0)]))
+    # (only `most - 1` rows are used, so counting stops there: the later lifetimes alone can
+    # make more than MAX_REPLACEMENTS rows although the asset's own counts are fine)
+    rest = replacement_counts(
+        Lifetimes(lifetimes.later, lifetimes.later), tail_tolerance, max(most - 1, 0)
+    )
+    fits = np.vstack((np.ones((1, time_grid.size)), rest.at_least))
     per_period = tuple(
         spend(_exactly(_period_at_least(lifetimes, counts, fits, start, end)))
         for start, end in zip((-1, *ends[:-1]), ends, strict=True)

@@ -423,3 +423,107 @@ def test_a_given_step_in_yen_is_in_whole_yen_and_the_automatic_step_is_at_least_
     bounds = [SpendBound(mean_cost=50.0, max_cost=60.0, replacements=3)]
     assert money_grid(bounds, Money(Decimal(5), jpy), jpy).step == 5.0
     assert money_grid(bounds, None, jpy).step == 1.0  # 0.5% of 50 would be below one yen
+
+
+class _RoundingKernel:
+    """A cost whose probe grid holds all but 1e-15 by `sum()` but not by `cumsum()`."""
+
+    def __init__(self, tolerance: float) -> None:
+        rng = np.random.default_rng(1)
+        for _ in range(2):  # the second draw is the first that rounds this way
+            p = rng.random(1 << 16)
+            p = p / p.sum() * (1 - tolerance * rng.random())
+        self.probabilities = p
+        assert p.sum() >= 1 - tolerance > np.cumsum(p)[-1]  # the rounding this test is about
+
+    def discretise(self, dist: Distribution[Money], grid: Grid) -> Pmf:
+        return Pmf(grid, self.probabilities)
+
+
+def test_spend_bound_works_when_sum_and_cumsum_round_differently() -> None:
+    # At a tolerance near 1e-15 the probe is accepted by its sum, but its running total never
+    # reaches 1 - tolerance, and the bound's index used to run one past the last probe point
+    # (a bare IndexError).
+    registry = kernels()
+    registry.register("exponential", _RoundingKernel(1e-15))
+    life = spike(time_grid(101), 10)
+    _, counts = counts_of(life, life)
+    bound = spend_bound(_Exponential(), counts, 1, registry, 1e-15)
+    assert bound.max_cost == (1 << 16) - 1  # the last probe point
+    assert bound.mean_cost > 0
+
+
+def test_an_asset_is_not_rejected_for_the_replacements_of_its_later_lifetimes_alone() -> None:
+    # The first lifetime is long, so the asset has 600 replacements in 1,200 days. Later
+    # lifetimes of one day alone would make 1,199 rows, more than MAX_REPLACEMENTS, though
+    # only 599 of them are used.
+    grid = time_grid(1200)
+    lifetimes, counts = counts_of(spike(grid, 600), spike(grid, 1))
+    assert counts.at_least.shape[0] == 600
+    cost = spike(Grid(Unit.MONEY, 1.0, 601), 1)
+    spend = asset_spend(lifetimes, counts, cost, [1199], TOL)
+    assert mean_of(spend.cumulative[0]) == pytest.approx(600.0)
+    assert mean_of(spend.per_period[0]) == pytest.approx(600.0)
+
+
+def test_inflation_that_makes_the_step_very_coarse_is_refused_but_a_plain_widening_is_not() -> None:
+    def bounds(inflation: float) -> list[SpendBound]:
+        return [
+            SpendBound(300_000.0, 300_000.0, 3000, inflation),
+            SpendBound(2_500_000.0, 2_500_000.0, 3000, inflation),
+        ]
+
+    assert money_grid(bounds(1.0), None, USD).size <= MAX_MONEY_POINTS
+    with pytest.raises(ValueError, match="inflation of up to 10"):
+        money_grid(bounds(10.0), None, USD)
+
+
+def test_inflation_makes_every_replacement_need_more_than_one_point() -> None:
+    half = [SpendBound(1000.0, 1000.0, MAX_MONEY_POINTS // 2)]
+    assert money_grid(half, None, USD).size <= MAX_MONEY_POINTS
+    inflated = [SpendBound(1000.0, 1000.0, MAX_MONEY_POINTS // 2, 1.5)]
+    with pytest.raises(ValueError, match="cannot fit"):
+        money_grid(inflated, None, USD)
+
+
+def test_a_portfolio_that_is_coarse_anyway_is_not_refused_for_having_inflation() -> None:
+    def bounds(inflation: float) -> list[SpendBound]:
+        return [
+            SpendBound(10_000.0, 10_000.0, 1, inflation),
+            SpendBound(10_000_000.0, 10_000_000.0, 4_000_000 // 4, inflation),
+        ]
+
+    plain = money_grid(bounds(1.0), None, USD)
+    assert plain.step > 0.05 * 10_000.0  # already coarse without inflation
+    assert money_grid(bounds(1.02), None, USD).size <= MAX_MONEY_POINTS
+
+
+def test_inflation_that_widens_the_step_a_little_is_not_refused() -> None:
+    # 5,000 replacements of one asset: a 0.5% step needs 1,000,000 points, and a factor of 10
+    # needs 10,000,000, so the step widens to about 1.2% of the mean: under the 5% limit.
+    bounds = [SpendBound(10_000_000.0, 10_000_000.0, 5000, 10.0)]
+    plain = money_grid([SpendBound(10_000_000.0, 10_000_000.0, 5000)], None, USD)
+    grid = money_grid(bounds, None, USD)
+    assert grid.step > 2 * plain.step
+    assert grid.step < 0.05 * 10_000_000.0
+
+
+def test_the_refusal_names_the_step_in_the_currency_not_in_cents() -> None:
+    bounds = [
+        SpendBound(300_000.0, 300_000.0, 3000, 10.0),
+        SpendBound(2_500_000.0, 2_500_000.0, 3000, 10.0),
+    ]
+    with pytest.raises(ValueError, match=r"money step of [\d.]+ USD") as raised:
+        money_grid(bounds, None, USD)
+    assert float(str(raised.value).split("money step of ")[1].split(" USD")[0]) < 1000.0
+
+
+def test_inflating_a_bound_keeps_its_mean_so_the_step_follows_the_cost_on_the_grid() -> None:
+    bound = SpendBound(300_000.0, 300_000.0, 10)
+    assert bound.inflated(0.5, 3.0).mean_cost == bound.mean_cost
+    a = bound.inflated(0.7, 3.0)
+    b = SpendBound(2_500_000.0, 2_500_000.0, 10).inflated(0.7, 3.0)
+    assert (
+        money_grid([a, b], None, USD).step
+        == money_grid([bound, SpendBound(2_500_000.0, 2_500_000.0, 10)], None, USD).step
+    )

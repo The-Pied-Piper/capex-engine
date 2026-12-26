@@ -13,7 +13,8 @@ class Kernel[T](Protocol):
     """Turns a distribution of one family into probabilities on a grid.
 
     One method serves every grid: lifetimes on the time grid, costs on the money grid and
-    shared rates at the quadrature points. Each distribution plugin has one.
+    shared rates on the fine grid that is cut to quadrature points. Each distribution plugin
+    has one.
     """
 
     def discretise(self, dist: Distribution[T], grid: Grid) -> Pmf:

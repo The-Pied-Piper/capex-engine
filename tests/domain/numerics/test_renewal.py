@@ -111,3 +111,21 @@ def test_counts_are_read_only() -> None:
 def test_mismatched_grids_are_rejected() -> None:
     with pytest.raises(ValueError, match="same grid"):
         replacement_counts(Lifetimes(spike(grid_of(10), 3), spike(grid_of(12), 3)), TOL)
+
+
+def test_a_row_limit_stops_counting_quietly() -> None:
+    grid = Grid(Unit.TIME, 1.0, 1200)
+    one_day = Pmf(grid, np.eye(1, 1200, 1)[0])
+    lifetimes = Lifetimes(one_day, one_day)
+    with pytest.raises(ValueError, match="more than 1000"):
+        replacement_counts(lifetimes, 1e-9)
+    limited = replacement_counts(lifetimes, 1e-9, row_limit=599)
+    assert limited.at_least.shape == (599, 1200)
+    assert replacement_counts(lifetimes, 1e-9, row_limit=0).at_least.shape == (0, 1200)
+    # a limit above what the lifetime needs changes nothing
+    spike_at_100 = Pmf(grid, np.eye(1, 1200, 100)[0])
+    both = Lifetimes(spike_at_100, spike_at_100)
+    assert np.array_equal(
+        replacement_counts(both, 1e-9, row_limit=50).at_least,
+        replacement_counts(both, 1e-9).at_least,
+    )
