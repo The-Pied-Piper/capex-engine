@@ -1,0 +1,219 @@
+"""Properties of `forecast()` over random portfolios (issue #43), with Hypothesis.
+
+Each test draws a small portfolio (one to three events, Weibull or certain lifetimes, a current
+age, a quantity, a cost, an inflation rate, a horizon) and checks a rule that must hold for every
+portfolio, not for a hand-picked one:
+
+- the probabilities of a lifetime add up to at most 1, and the chance of "n or more
+  replacements" grows with time and shrinks with n;
+- every spend distribution has a CDF that never decreases, and `quantile` and `cdf` are inverses
+  of each other (up to the flat and vertical stretches of a stored table);
+- the expected spend of the periods adds up to the expected cumulative spend, and an event's
+  share of it (its driver) adds up to the whole.
+
+Time budget: a fixed number of examples (`EXAMPLES`) on the weekly grid, a horizon of at most 12
+years and at most three events, so a run takes seconds, and every example has a deadline. The
+examples are derived from the test's name, not random, so a run in CI is the run on a laptop.
+Hypothesis's example database is off: a counterexample found by a longer search (raise `EXAMPLES`
+or run `--hypothesis-seed=N`) is written into the test as an `@example` of the regression, with
+the finding in a comment, instead of living in a file nobody commits (`from hypothesis import example`).
+
+The tolerances are the table-end and rounding allowances of `forecast()` (see `pipeline.py`):
+the table ends cut up to 1e-10 of probability (more with many replacements), and the spend is
+on a money grid of at most about 10,000 cells, so sums agree to a part in a thousand, not in a
+billion. They are written next to each check.
+"""
+
+from datetime import date, timedelta
+from decimal import Decimal
+
+import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
+
+from capex_engine.distributions.dirac.kernel import DiracKernel
+from capex_engine.distributions.dirac.model import Dirac
+from capex_engine.distributions.weibull.kernel import WeibullKernel
+from capex_engine.distributions.weibull.model import Weibull
+from capex_engine.domain.model import (
+    CapexEvent,
+    Currency,
+    Distribution,
+    Duration,
+    ForecastSettings,
+    InflationModel,
+    Money,
+    PeriodDistribution,
+    Portfolio,
+    Rate,
+    Renewal,
+    ReserveForecast,
+    Step,
+)
+from capex_engine.domain.numerics import KernelRegistry, forecast
+from capex_engine.domain.numerics.discretiser import discretise_lifetimes
+from capex_engine.domain.numerics.grid import Grid, Unit
+from capex_engine.domain.numerics.renewal import replacement_counts
+
+USD = Currency("USD")
+START = date(2030, 1, 1)
+EXAMPLES = 25
+"""Portfolios per property. Fixed, so the run time is."""
+TAIL = 1e-9
+"""The `tail_tolerance` of `ForecastSettings` by default."""
+
+PROPERTY = settings(
+    max_examples=EXAMPLES,
+    deadline=timedelta(seconds=30),
+    derandomize=True,
+    database=None,
+    print_blob=True,
+)
+
+
+def kernels() -> KernelRegistry:
+    registry = KernelRegistry()
+    registry.register("dirac", DiracKernel())
+    registry.register("weibull", WeibullKernel())
+    return registry
+
+
+def years(count: float) -> Duration:
+    return Duration(Decimal(round(count * 365.25)))
+
+
+# --- random portfolios ------------------------------------------------------------------------
+
+
+@st.composite
+def lifetimes(draw: st.DrawFn) -> Distribution[Duration]:
+    if draw(st.booleans()):
+        return Dirac(years(draw(st.integers(1, 12))))
+    return Weibull(
+        draw(st.sampled_from([0.8, 1.0, 1.5, 2.0, 3.5, 5.0])),
+        years(draw(st.integers(1, 15))),
+        years(draw(st.sampled_from([0, 0, 1, 3]))),
+    )
+
+
+@st.composite
+def events(draw: st.DrawFn, index: int) -> CapexEvent:
+    age = draw(st.sampled_from([0, 0, 1, 4]))
+    return CapexEvent(
+        id=f"e{index}",
+        name=f"e{index}",
+        lifetime=draw(lifetimes()),
+        cost=Dirac(Money(Decimal(draw(st.integers(1, 100_000))), USD)),
+        cost_as_of=START,
+        current_age=Dirac(years(age)),
+        quantity=draw(st.integers(1, 4)),
+        category=None,
+        renewal=Renewal.LIKE_NEW,
+        origin=None,
+    )
+
+
+@st.composite
+def portfolios(draw: st.DrawFn) -> Portfolio:
+    count = draw(st.integers(1, 3))
+    rate = draw(st.sampled_from(["0", "0.02", "0.05", "-0.01"]))
+    return Portfolio(
+        tuple(draw(events(i)) for i in range(count)),
+        InflationModel(economy=Dirac(Rate(rate)), categories={}),
+    )
+
+
+horizons = st.integers(3, 12)
+"""Years."""
+
+
+def run(portfolio: Portfolio, horizon: int) -> ReserveForecast:
+    config = ForecastSettings(
+        start=START, horizon=years(horizon), currency=USD, time_step=Step.WEEK
+    )
+    return forecast(portfolio, config, kernels())
+
+
+def tables(result: ReserveForecast) -> list[PeriodDistribution]:
+    return [*result.per_period, *result.cumulative]
+
+
+# --- probabilities add up to at most 1 --------------------------------------------------------
+
+
+@PROPERTY
+@given(portfolios(), horizons)
+def test_lifetime_probabilities_add_up_to_at_most_one(portfolio: Portfolio, horizon: int) -> None:
+    grid = Grid(Unit.TIME, 7.0, round(horizon * 365.25 / 7) + 1)
+    for e in portfolio.events:
+        both = discretise_lifetimes(e.lifetime, e.current_age, kernels(), grid, TAIL)
+        for pmf in (both.first, both.later):
+            assert (pmf.probabilities >= 0).all()
+            assert pmf.total <= 1 + 1e-9
+        counts = replacement_counts(both, TAIL).at_least
+        assert (counts >= -1e-12).all()
+        assert (counts <= 1 + 1e-9).all()
+        assert (counts[:, 1:] >= counts[:, :-1] - 1e-12).all(), "grows with time"
+        assert (counts[1:] <= counts[:-1] + 1e-12).all(), "shrinks with the count"
+
+
+# --- the CDF never decreases, and quantile and cdf are inverses -------------------------------
+
+
+@PROPERTY
+@given(portfolios(), horizons)
+def test_every_cdf_never_decreases(portfolio: Portfolio, horizon: int) -> None:
+    for d in tables(run(portfolio, horizon)):
+        amounts = [m.amount for _, m in d.table]
+        probs = [p for p, _ in d.table]
+        assert all(0.0 <= p <= 1.0 for p in probs)
+        low, high = amounts[0], amounts[-1]
+        grid = [low + (high - low) * Decimal(i) / 50 for i in range(51)]
+        values = [d.cdf(Money(x, USD)) for x in grid]
+        assert all(b >= a for a, b in zip(values, values[1:], strict=False))
+        assert d.cdf(Money(low - 1, USD)) == 0.0
+        assert d.cdf(Money(high, USD)) == 1.0
+
+
+PS = [0.0, 0.01, 0.1, 0.25, 0.5, 0.75, 0.9, 0.95, 0.99, 1.0]
+
+
+@PROPERTY
+@given(portfolios(), horizons)
+def test_quantile_and_cdf_are_inverses(portfolio: Portfolio, horizon: int) -> None:
+    """`quantile` never decreases in p, and `cdf(quantile(p)) >= p`: the quantile is the smallest
+    amount with at least p of the probability, and a jump in spend (a certain replacement) is a
+    vertical stretch of the table, so `cdf` there is above p, never below. The other direction,
+    `quantile(cdf(x)) <= x`, is the same statement read from the amount. The slack is the table
+    interpolation's float error (1e-9 of probability, 1e-6 of the amount's span)."""
+    for d in tables(run(portfolio, horizon)):
+        quantiles = [d.quantile(p) for p in PS]
+        assert all(b >= a for a, b in zip(quantiles, quantiles[1:], strict=False))
+        span = d.table[-1][1].amount - d.table[0][1].amount
+        for p, q in zip(PS, quantiles, strict=True):
+            assert d.cdf(q) >= p - 1e-9, f"cdf(quantile({p})) = {d.cdf(q)}"
+        for i in range(0, 51, 5):
+            x = Money(d.table[0][1].amount + span * Decimal(i) / 50, USD)
+            assert d.quantile(d.cdf(x)).amount <= x.amount + span * Decimal("1e-6")
+
+
+# --- spend adds up ----------------------------------------------------------------------------
+
+
+@PROPERTY
+@given(portfolios(), horizons)
+def test_period_spend_adds_up_to_cumulative_spend(portfolio: Portfolio, horizon: int) -> None:
+    """The expected spend of the periods up to k adds up to the expected cumulative spend at k,
+    and the event drivers add up to the expected spend of their period. The money grid is at most
+    about 10,000 cells, so both agree to 1e-3 of the largest cumulative spend, not exactly."""
+    result = run(portfolio, horizon)
+    assert len(result.per_period) == len(result.cumulative)
+    scale = float(result.cumulative[-1].expected.amount) or 1.0
+    running = 0.0
+    for per, cum in zip(result.per_period, result.cumulative, strict=True):
+        running += float(per.expected.amount)
+        assert running == pytest.approx(float(cum.expected.amount), abs=1e-3 * scale)
+        for d in (per, cum):
+            drivers = sum(float(m.amount) for m in d.drivers.values())
+            assert drivers == pytest.approx(float(d.expected.amount), abs=1e-3 * scale)
+            assert set(d.drivers) == {e.id for e in portfolio.events}
