@@ -21,15 +21,15 @@ from capex_engine.distributions.weibull.model import FAMILY as WEIBULL
 from capex_engine.distributions.weibull.model import WeibullFamily
 from capex_engine.domain.model import Duration, FamilyRegistry, Rate, Renewal
 from capex_engine.domain.numerics import KernelRegistry
-from capex_engine.packs import rental
+from capex_engine.packs import general, rental
 
-PACKS = PresetPacks((rental,))
+PACKS = PresetPacks((general, rental))
 """The preset packs on offer, immutable.
 
 Adding a pack is one more name in this tuple (import it with
-`from capex_engine.packs import rental`, then `PresetPacks((rental,))`), its folder, and its
-name in the `packs-independent` contract of `pyproject.toml`. A pack is listed once it ships its
-first `presets.yaml`; `general` and `trucking` are not listed yet.
+`from capex_engine.packs import general, rental`, then `PresetPacks((general, rental))`), its
+folder, and its name in the `packs-independent` contract of `pyproject.toml`. A pack is listed
+once it ships its first `presets.yaml`; `trucking` is not listed yet.
 """
 
 

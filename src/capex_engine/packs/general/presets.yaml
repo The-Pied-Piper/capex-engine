@@ -1,0 +1,49 @@
+# General preset pack: items that belong to no one industry. Every number is copied from the source
+# named in its preset, or derived from it as the `estimate` note says.
+# - cost_as_of is 1 January of the year the source's dollars are labelled with, or the first of the
+#   month when the source prices one month (as here), and costs are not inflated (the engine does
+#   that from cost_as_of).
+# - The research behind each figure is in docs/research/general-vehicles.md.
+pack: general
+version: "2026.1"
+presets:
+  - id: general.passenger-car
+    name: Passenger car (mid-size, new)
+    category: light-vehicles
+    # NHTSA survival schedule for passenger cars (Table 3, p. 9, Estimated column): the share of cars of a model year still
+    # registered at each age. P10, P50 and P90 are where the printed curve crosses 90%, 50% and 10% still
+    # on the road, by straight-line interpolation between the printed ages (6.7, 13.1 and 19.7 years).
+    lifetime:
+      family: weibull
+      params: { shape: 2.855, scale: 14.78y }
+      fitted_from: { p10: 6.7y, p50: 13.1y, p90: 19.7y }
+      estimate: "NHTSA prints a survival rate for each age, not percentiles. We read the Estimated column of Table 3 (a regression of NHTSA's, the column its final schedules use: 0.9188 at age 6, 0.8918 at 7; 0.5094 at 13, 0.4142 at 14; 0.1200 at 19, 0.0916 at 20), and interpolate straight between printed ages. NHTSA counts age from the calendar year after the model year (age 0, survival 1.0), so the table's age is time since that baseline year; the offset from the owner's purchase is not published and is left out. The life is the time until a car leaves the registered fleet, not until its owner buys another, so an owner who sells at 5 years is not captured. NHTSA's later schedule for model years 2012 to 2019 (DOT HS 813 647, Table 15) shows longer lives (P50 about 15.4 years) but is not used: a Weibull fit to it has a misfit of 0.051 (reading its age 1 as time 0), above the limit of 0.05. Over horizons beyond about 7 years the shorter 2006 life gives a larger reserve; at 3 to 6 years it gives a smaller one."
+    cost:
+      family: dirac
+      params: { value: 33557 USD }
+      estimate: "Kelley Blue Book prints the average transaction price of a new mid-size car in December 2025 (page 3 of its data tables), before incentives. The segment is our choice; the source also prints compact (26,945) and subcompact (24,660) cars. Used cars are not priced."
+    cost_as_of: 2025-12-01
+    renewal: like_new
+    source:
+      - { title: "NHTSA, Vehicle Survivability and Travel Mileage Schedules, DOT HS 809 952, Jan 2006, Table 3 p. 9", url: "https://crashstats.nhtsa.dot.gov/Api/Public/ViewPublication/809952", retrieved: 2026-12-26, covers: [lifetime] }
+      - { title: "Cox Automotive, Kelley Blue Book Average Transaction Price data tables, December 2025, p. 3", url: "https://www.coxautoinc.com/wp-content/uploads/2026/01/December-2025-Kelley-Blue-Book-Average-Transaction-Price-tables.pdf", retrieved: 2026-12-26, covers: [cost] }
+  - id: general.light-truck-suv
+    name: Light truck, SUV or van (mid-size SUV, new)
+    category: light-vehicles
+    # NHTSA survival schedule for light trucks (Table 4, p. 12, Estimated column): P10, P50 and P90 are where the printed curve
+    # crosses 90%, 50% and 10% still on the road (4.7, 14.0 and 27.1 years). Ages 21 to 36 are printed only in
+    # the Estimated column, so the P90 rests on the regression beyond age 20.
+    lifetime:
+      family: weibull
+      params: { shape: 1.757, scale: 17.01y }
+      fitted_from: { p10: 4.7y, p50: 14.0y, p90: 27.1y }
+      estimate: "NHTSA prints a survival rate for each age, not percentiles. We read the Estimated column of Table 4 (a regression of NHTSA's, the column its final schedules use: 0.9190 at age 4, 0.8913 at 5; 0.5517 at 13, 0.5009 at 14; 0.1017 at 27, 0.0887 at 28), and interpolate straight between printed ages. NHTSA counts age from the calendar year after the model year (age 0, survival 1.0), so the table's age is time since that baseline year; the offset from the owner's purchase is not published and is left out. Ages 21 to 36 are printed only in the Estimated column, so the P90 rests on the regression beyond age 20. The life is the time until a vehicle leaves the registered fleet, not until its owner buys another. NHTSA's later schedule for model years 2012 to 2019 (DOT HS 813 647, Table 15) shows longer lives (P50 about 14.7 years, P90 about 29.3) and would fit (misfit 0.024) but is not used, so that both presets rest on one schedule. The shorter 2006 life gives a larger reserve at every horizon from 3 to 30 years."
+    cost:
+      family: dirac
+      params: { value: 49144 USD }
+      estimate: "Kelley Blue Book prints the average transaction price of a new mid-size SUV or crossover in December 2025 (page 3 of its data tables), before incentives. The segment is our choice for NHTSA's light-truck class (pickups, SUVs and vans); the source also prints compact SUVs (36,417), full-size pickups (66,386), minivans (47,723) and vans (58,822)."
+    cost_as_of: 2025-12-01
+    renewal: like_new
+    source:
+      - { title: "NHTSA, Vehicle Survivability and Travel Mileage Schedules, DOT HS 809 952, Jan 2006, Table 4 p. 12", url: "https://crashstats.nhtsa.dot.gov/Api/Public/ViewPublication/809952", retrieved: 2026-12-26, covers: [lifetime] }
+      - { title: "Cox Automotive, Kelley Blue Book Average Transaction Price data tables, December 2025, p. 3", url: "https://www.coxautoinc.com/wp-content/uploads/2026/01/December-2025-Kelley-Blue-Book-Average-Transaction-Price-tables.pdf", retrieved: 2026-12-26, covers: [cost] }
