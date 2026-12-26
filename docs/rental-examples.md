@@ -18,12 +18,20 @@ from datetime import date
 from decimal import Decimal
 
 from capex_engine.application.inputs import PortfolioDraft
-from capex_engine.domain.model import Currency, Duration, ForecastSettings, Money
+from capex_engine.domain.model import (
+    Currency,
+    DistributionFamily,
+    Duration,
+    ForecastSettings,
+    Money,
+)
 from capex_engine.factory import build_families, build_forecaster, build_preset_catalog
 
 USD = Currency("USD")
 settings = ForecastSettings(start=date(2027, 1, 1), horizon=Duration.from_years(10), currency=USD)
-dirac = build_families().get("dirac")  # a single known value, no spread
+# A single known value, no spread: an exact age or an exact cost.
+ages: DistributionFamily[Duration] = build_families().get("dirac")
+costs: DistributionFamily[Money] = build_families().get("dirac")
 
 catalog = build_preset_catalog()
 draft = catalog.event_from("rental.dishwasher")  # an EventDraft: an editable copy
@@ -34,7 +42,7 @@ copies the draft with what they know (`dataclasses.replace`), puts the drafts in
 `PortfolioDraft` and asks the forecaster:
 
 ```python
-nine_years = dirac.from_params({"value": Duration.from_years(9)})
+nine_years = ages.from_params({"value": Duration.from_years(9)})
 dishwasher = replace(draft, id="unit-a.dishwasher", current_age=nine_years)
 forecast = build_forecaster().forecast(PortfolioDraft((dishwasher,)), settings)
 forecast.cumulative[-1].quantile(0.95)  # Money: the P95 reserve for 10 years
@@ -46,7 +54,7 @@ Editing the copy never changes the preset.
 ## Example 1: a landlord with two units
 
 Unit A (built 2004) has a 19-year-old roof, a gas water heater, a dishwasher, a refrigerator,
-carpet and paint, each with its own age. Unit B (a 2016 duplex) has a 10-year-old roof and, for
+carpet and paint, each with its own age. Unit B (a 2016 duplex) has a 10-year-old roof, carpet and a dishwasher, and, for
 the two sides, two electric water heaters and two washers (`quantity=2`). The landlord also edits
 a draft: unit B's dishwasher cost 1,150, not the preset's, so `cost=1150 USD` and
 `cost_as_of=2024-03-01` replace the preset's. One item, the wooden fence both units share, is not
@@ -69,7 +77,7 @@ Reserve to hold (cumulative spend over the years, in dollars):
 | 2036 | 58,034 | 78,806 | 86,034 | 56,244 |
 
 Read it as: to be 95% sure of covering everything through 2031, hold about 52,500; the average spend
-is 27,500, and the middle outcome (P50) is lower because a roof is a big lump that may or may not
+is 27,600, and the middle outcome (P50) is lower because a roof is a big lump that may or may not
 fall in the window.
 
 ## Example 2: an owner-occupied house
@@ -84,8 +92,8 @@ draft:
 roof = replace(
     catalog.event_from("rental.roof-asphalt-shingle-hail-states"),
     id="roof",
-    current_age=dirac.from_params({"value": Duration.from_years(17)}),
-    cost=dirac.from_params({"value": Money(Decimal(19500), USD)}),
+    current_age=ages.from_params({"value": Duration.from_years(17)}),
+    cost=costs.from_params({"value": Money(Decimal(19500), USD)}),
     cost_as_of=date(2026, 10, 1),
 )
 ```
@@ -112,6 +120,5 @@ against a middle outcome of 11,000, because the roof and the siding are near the
 ## Checking the presets themselves
 
 `tests/packs/test_rental_forecasts.py` runs every rental preset alone for ten years (two units, 5
-years old) and checks that its expected spend falls inside a stated range for years 1 to 5 and for years 6 to 10, so a slip of a factor of 10 or 12 in a
-preset fails there, and that each fitted lifetime stays within its stated misfit bound. Adding a
+years old) and checks that its expected spend falls inside a stated range for years 1 to 5 and for years 6 to 10, so a cost off by a factor of 10 or a lifetime in the wrong unit fails there, and that each fitted lifetime stays within its stated misfit bound. Adding a
 preset to the pack means adding its range there.

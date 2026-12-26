@@ -45,12 +45,14 @@ REL_TOLERANCE = 1e-3
 
 def years(n: int) -> Distribution[Duration]:
     """An age of exactly `n` years, built through the family registry like any caller does."""
-    return build_families().get("dirac").from_params({"value": Duration.from_years(n)})  # type: ignore[return-value]
+    ages: DistributionFamily[Duration] = build_families().get("dirac")
+    return ages.from_params({"value": Duration.from_years(n)})
 
 
 def dollars(amount: int) -> Distribution[Money]:
     """A cost of exactly `amount` dollars."""
-    return build_families().get("dirac").from_params({"value": Money(Decimal(amount), USD)})  # type: ignore[return-value]
+    costs: DistributionFamily[Money] = build_families().get("dirac")
+    return costs.from_params({"value": Money(Decimal(amount), USD)})
 
 
 def preset(preset_id: str, event_id: str, age: int, **edits: Any) -> EventDraft:

@@ -32,10 +32,11 @@ SETTINGS = ForecastSettings(
 )  # yearly periods, 2% economy inflation and no category offset from the factory defaults
 
 # The expected spend in dollars for 2 units already 5 years old, as the (lowest, highest) we
-# accept for years 1 to 5 and then for years 6 to 10. Each range runs from about 25% below to
-# about 33% above what the engine gave when the pack shipped (rounded outward): wide enough for a
-# refinement of the numerics, too narrow for a unit slip (a factor of 10 or 12) or a lifetime
-# read in the wrong unit. Two blocks catch a lifetime that moves spend from one half to the other.
+# accept for years 1 to 5 and then for years 6 to 10. Each range runs from 25% or a little more
+# below to 33% or a little more above what the engine gave when the pack shipped (rounded
+# outward): wide enough for a refinement of the numerics, too narrow for a cost off by a factor
+# of 10 or a lifetime scale read in the wrong unit. Two blocks catch a lifetime that moves spend
+# from one half of the horizon to the other.
 EXPECTED_SPEND_RANGE: dict[str, tuple[tuple[int, int], tuple[int, int]]] = {
     "rental.water-heater-gas-storage": ((570, 1100), (770, 1400)),
     "rental.water-heater-electric-storage": ((420, 760), (540, 970)),
@@ -72,7 +73,8 @@ PRESET_IDS = [p.id for p in build_preset_catalog().presets("rental")]
 
 
 def dirac(value: Duration) -> Distribution[Duration]:
-    return build_families().get("dirac").from_params({"value": value})  # type: ignore[return-value]
+    family: DistributionFamily[Duration] = build_families().get("dirac")
+    return family.from_params({"value": value})
 
 
 def with_quantity_and_age(draft: EventDraft) -> EventDraft:
