@@ -11,30 +11,31 @@ the simulation's noise taken off.
 Only the error of the time step is measured here. Inflation is left out on purpose: its known gap
 in the quantiles (issue #80) is a different error and would hide this one.
 
-The bounds are the measured worst drift (comment above `BOUNDS`) with a margin of about 1.4 to
-2, set per step, per level and per direction: a quantile that is too high can only drift by `1 - level`
-(1 pp at P99), so a single bound for both directions would let a high P95 or P99 be far too high
-unseen. Two classes of case have bounds of their own, because the error of rounding lifetimes up
-to a grid point grows with the number of replacements (architecture.md, step 2): "typical" cases
-replace each unit up to about five times in the horizon, with at most three units for each event
-(six in all); "many replacements" cases replace each unit about ten times, with four or ten units (a lifetime of two
-years over twenty). The drift keeps growing with the total number of replacements, so these are
-measurements for the listed cases, not ceilings. A quantile of a spend that many replacements pin
-down tightly shows a small shift of the mean as a large number of percentage points, which is
-why that class has the larger bounds in probability and not in the mean. The ages of the typical
-cases include 1, 731 and 1,100 days, not whole months or weeks: an age is rounded up to the next
-grid point too (step 1), which brings the first replacement forward, against the lifetimes'
-rounding, which puts the later ones late; the younger the age, the larger the drift.
+The bounds are the measured worst drift (comment above `BOUNDS`) with a margin of about 1.4 to 2,
+set per step, per level and per direction: a quantile that is too high can only drift by `1 -
+level` (1 pp at P99), so a single bound for both directions would let a high P95 or P99 be far too
+high unseen. Two classes of case have bounds of their own, because the error of rounding lifetimes
+up to a grid point grows with the number of replacements (architecture.md, step 2): "typical"
+cases replace each unit up to about five times in the horizon, with at most three units for each
+event (six in all); "many replacements" cases replace each unit about ten times, with four or ten
+units (a lifetime of two years over twenty). The drift keeps growing with the total number of
+replacements, so these are measurements for the listed cases, not ceilings. A quantile of a spend
+that many replacements pin down tightly shows a small shift of the mean as a large number of
+percentage points, which is why that class has the larger bounds in probability and not in the
+mean. The ages of the typical cases include 1, 731 and 1,100 days, not whole months or weeks: an
+age is rounded up to the next grid point too (step 1), which brings the first replacement forward,
+against the lifetimes' rounding, which puts the later ones late; the younger the age, the larger
+the drift.
 
 Scope: annual reporting periods, the default. With monthly periods the weekly step drifts much
 more in the per-period mean (15% to 17% in two cases measured, 5% to 6% at the monthly step),
-because a period end is then up to three days from its grid point in a period of about 30. With annual periods at the weekly
-step a period ends at the grid point nearest its end day, up to three days from it, so a
-replacement near the end can fall in the neighbouring period (architecture.md, "The entry point
-and the roll-up"); at the monthly step the period ends are within a day of a grid point and the
-per-period figures are the rounded lifetimes and ages. The last step can also run past the
-horizon and count a replacement there. A certain lifetime puts a whole replacement across a
-boundary, which makes any share of it 100%: those cases are left out of the bounds and shown by
+because a period end is then up to three days from its grid point in a period of about 30. With
+annual periods at the weekly step a period ends at the grid point nearest its end day, up to three
+days from it, so a replacement near the end can fall in the neighbouring period (architecture.md,
+"The entry point and the roll-up"); at the monthly step the period ends are within a day of a grid
+point and the per-period figures are the rounded lifetimes and ages. The last step can also run
+past the horizon and count a replacement there. A certain lifetime puts a whole replacement across
+a boundary, which makes any share of it 100%: those cases are left out of the bounds and shown by
 the last test.
 """
 
