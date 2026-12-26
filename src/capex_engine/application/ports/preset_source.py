@@ -8,7 +8,7 @@ from capex_engine.domain.model import PackInfo, Preset
 
 
 class PresetSource(Protocol):
-    """Where preset packs come from, such as YAML files. Application never reads files itself."""
+    """Where preset packs come from. Application never reads files itself."""
 
     def packs(self) -> tuple[PackInfo, ...]:
         """The packs on offer."""
