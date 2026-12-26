@@ -123,8 +123,8 @@ def money_grid(bounds: Sequence[SpendBound], money_step: Money | None, currency:
     largest cost over the step, at most about `RELATIVE_ERROR * MAX_MONEY_POINTS` (21,000)
     times the smallest mean cost, e.g. 100 assets of similar cost that each replace up to 200
     times. Beyond that the step widens to the smallest that fits `MAX_MONEY_POINTS` points, and
-    the error bound grows in proportion while the replacements are few next to `MAX_MONEY_POINTS`. With
-    that many replacements or more, `ValueError` is raised.
+    the error bound grows in proportion while the replacements are few next to
+    `MAX_MONEY_POINTS`. With that many replacements or more, `ValueError` is raised.
     """
 
     def points(step: float) -> int:
