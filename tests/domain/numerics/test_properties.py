@@ -14,9 +14,10 @@ portfolio, not for a hand-picked one:
 Time budget: a fixed number of examples (`EXAMPLES`) on the weekly grid, a horizon of at most 12
 years and at most three events, so a run takes seconds, and every example has a deadline. The
 examples are derived from the test's name, not random, so a run in CI is the run on a laptop.
-Hypothesis's example database is off: a counterexample found by a longer search (raise `EXAMPLES`
-or run `--hypothesis-seed=N`) is written into the test as an `@example` of the regression, with
-the finding in a comment, instead of living in a file nobody commits (`from hypothesis import example`).
+Hypothesis's example database is off. To search further, raise `EXAMPLES` and set
+`derandomize=False` for a run. A counterexample found that way is added to the test as an
+`@example(...)` (from `hypothesis`) with a comment naming the finding, so it stays a regression
+test instead of living in a file nobody commits.
 
 The tolerances are the table-end and rounding allowances of `forecast()` (see `pipeline.py`):
 the table ends cut up to 1e-10 of probability (more with many replacements), and the spend is
