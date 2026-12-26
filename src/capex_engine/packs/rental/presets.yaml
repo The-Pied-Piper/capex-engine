@@ -196,7 +196,7 @@ presets:
   - id: rental.range-electric
     name: Electric range (30 inch)
     category: residential-building
-    # EIA prints only (scale, shape) = (16.88, 6.99). The mean from those parameters is 15.79 against the 17 EIA prints, so they do not reproduce EIA's own average (see rental-appliances.md). Stored as printed. Cost: 770 in every column of the table.
+    # EIA prints only (scale, shape) = (16.88, 6.99). The mean from those parameters is 15.79 against the 17 EIA prints, so they do not reproduce EIA's own average (see rental-appliances.md). Stored as printed. Cost: the 2020, 2022 current-standard and 2022 typical columns all print 770 (high efficiency is 1,050).
     lifetime:
       family: weibull
       params: { shape: 6.99, scale: 16.88y }
@@ -209,11 +209,11 @@ presets:
   - id: rental.roof-asphalt-shingle-hail-states
     name: Asphalt-shingle roof (hail-prone states)
     category: residential-building
-    # Verisk's average life is for the states named; 'lifespan' is not defined in the report.
+    # Verisk's average life is for the states named; 'lifespan' is not defined in the report and the two averages name no roof material.
     lifetime:
       family: weibull
       params: { shape: 2.04, scale: 16.93y }
-      estimate: "Verisk prints only an average roof life of 15 years for hail-prone states (AR, CO, IL, IN, IA, KS, LA, MN, MO, MT, NE, NM, ND, OK, SD, WI) (p. 13; the state list is from the methodology pages), so this is an average-only figure (architecture.md form (d)). The shape 2.04 is borrowed from the Swiss roof quartiles (a Weibull through P25 37 and P75 80), a different roof population; the scale 16.93 makes the mean equal 15 (scale = 15 / Gamma(1 + 1/2.04))."
+      estimate: "Verisk prints only an average roof life of 15 years for hail-prone states (AR, CO, IL, IN, IA, KS, LA, MN, MO, MT, NE, NM, ND, OK, SD, WI) (p. 13; the state list is from the methodology pages), so this is an average-only figure (architecture.md form (d)); the report does not name a material for it, and reading it as asphalt shingle is our assumption (the same page discusses asphalt-shingle roofs). The shape 2.04 is borrowed from the Swiss roof quartiles (a Weibull through P25 37 and P75 80), a different roof population; the scale 16.93 makes the mean equal 15 (scale = 15 / Gamma(1 + 1/2.04))."
     cost:
       family: dirac
       params: { value: 17631 USD }
@@ -226,11 +226,11 @@ presets:
   - id: rental.roof-asphalt-shingle-nv-az-ut
     name: Asphalt-shingle roof (Nevada, Arizona, Utah)
     category: residential-building
-    # Verisk's average life is for the states named; 'lifespan' is not defined in the report.
+    # Verisk's average life is for the states named; 'lifespan' is not defined in the report and the two averages name no roof material.
     lifetime:
       family: weibull
       params: { shape: 2.04, scale: 24.83y }
-      estimate: "Verisk prints only an average roof life of 22 years for Nevada, Arizona and Utah (p. 13; the state list is from the methodology pages), so this is an average-only figure (architecture.md form (d)). The shape 2.04 is borrowed from the Swiss roof quartiles (a Weibull through P25 37 and P75 80), a different roof population; the scale 24.83 makes the mean equal 22 (scale = 22 / Gamma(1 + 1/2.04))."
+      estimate: "Verisk prints only an average roof life of 22 years for Nevada, Arizona and Utah (p. 13; the state list is from the methodology pages), so this is an average-only figure (architecture.md form (d)); the report does not name a material for it, and reading it as asphalt shingle is our assumption (the same page discusses asphalt-shingle roofs). The shape 2.04 is borrowed from the Swiss roof quartiles (a Weibull through P25 37 and P75 80), a different roof population; the scale 24.83 makes the mean equal 22 (scale = 22 / Gamma(1 + 1/2.04))."
     cost:
       family: dirac
       params: { value: 17631 USD }
@@ -250,7 +250,7 @@ presets:
     cost:
       family: dirac
       params: { value: 22073 USD }
-      estimate: "Cost vs. Value 2025 national average job cost for 10 double-hung vinyl windows (3 by 5 ft, insulated low-E, simulated divided light), 2025. The page links to an upscale project, so this may overstate a basic rental replacement."
+      estimate: "Cost vs. Value 2025 national average job cost for 10 double-hung vinyl windows (3 by 5 ft, insulated low-E, simulated divided light), 2025. The page links to an upscale project, so this may overstate a basic replacement."
     cost_as_of: 2025-01-01
     renewal: like_new
     source:
@@ -304,8 +304,8 @@ presets:
     cost:
       family: dirac
       params: { value: 5500 USD }
-      estimate: "Angi prices exterior painting at 3,000 to 8,000 for a 2,000 sq ft home (1.50 to 4 per sq ft; the area basis is not defined). The midpoint 5,500 is our choice."
-    cost_as_of: 2025-01-01
+      estimate: "Angi prices exterior painting at 3,000 to 8,000 for a 2,000 sq ft home (1.50 to 4 per sq ft; the area basis is not defined; page headed 2026, an earlier copy 2025). The midpoint 5,500 is our choice."
+    cost_as_of: 2026-01-01
     renewal: like_new
     source:
       - { title: "Fannie Mae, Form 4099.F Appendix F, Estimated Useful Life Tables, Aug 2019 (exterior paint 5 to 10 years)", url: "https://multifamily.fanniemae.com/media/document/pdf/appendix-f-estimated-useful-life-tables", retrieved: 2026-12-26, covers: [lifetime] }
@@ -325,7 +325,7 @@ presets:
       family: dirac
       params: { value: 8000 USD }
       estimate: "Angi prices interior painting at 4,000 to 12,000 for a 2,000 sq ft home (2 to 6 per sq ft; the area basis is not defined). The midpoint 8,000 is our choice."
-    cost_as_of: 2025-01-01
+    cost_as_of: 2026-01-01
     renewal: like_new
     source:
       - { title: "InterNACHI, Standard Estimated Life Expectancy Chart for Homes", url: "https://nachi.org/life-expectancy", retrieved: 2026-12-26, covers: [lifetime] }

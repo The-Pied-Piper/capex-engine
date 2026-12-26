@@ -200,8 +200,8 @@ COST_YEARS = {
     "rental.windows-vinyl-whole-house": 2025,
     "rental.siding-vinyl": 2025,
     "rental.carpet": 2025,
-    "rental.paint-exterior": 2025,
-    "rental.paint-interior": 2025,
+    "rental.paint-exterior": 2026,
+    "rental.paint-interior": 2026,
 }  # every other preset's cost is in 2022 dollars (EIA)
 
 
