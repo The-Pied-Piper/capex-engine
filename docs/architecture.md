@@ -371,7 +371,7 @@ The engine takes lifetimes as `Duration` and has no miles input: miles only appl
 years = miles / miles per year
 ```
 
-and enters the result as a normal `Duration` lifetime. For example, a 600,000-mile engine life at 100,000 miles per year is 6 years. A pack that builds presets from sources published in miles (such as the trucking pack's engine B10 and B50 figures) does the same conversion when it builds the preset, and records the annual-miles figure it assumed, with the source of that figure, in the preset's YAML comment and its research note. The assumption is an estimate (below), because the source does not publish it.
+and enters the result as a normal `Duration` lifetime. For example, a 600,000-mile engine life at 100,000 miles per year is 6 years. A pack that builds presets from sources published in miles (such as the trucking pack's engine B10 and B50 figures) does the same conversion when it builds the preset. Because the source does not publish the annual-miles figure, the converted lifetime is an estimate (below), whichever form in the table below it started from, and its `estimate` note states the published miles figures and the annual-miles figure the pack assumed, with the source of that figure if it has one. The research note records them too.
 
 ### Published figures become lifetimes
 
