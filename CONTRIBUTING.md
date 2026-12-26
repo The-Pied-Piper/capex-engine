@@ -36,6 +36,8 @@ python -m build
 
 pip does not use the uv lockfile. The tests need the `dev` extra (pytest-xdist).
 
+The `aggregate` cross-check test (`tests/domain/numerics/test_aggregate_cross_check.py`) runs only when the `cross-check` dependency group is installed: add `--group cross-check` to `uv sync` and `uv run`. It is skipped otherwise, and CI installs it on 3.12 only.
+
 CI runs on Python 3.12 to 3.15 for pull requests targeting `main` and pushes to `main`. Lint, formatting, type and import checks run once, on 3.12.
 
 ## Architecture rules
