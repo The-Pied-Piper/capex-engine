@@ -23,9 +23,9 @@ from typing import Any
 import pytest
 
 from capex_engine.application.inputs import EventDraft, PortfolioDraft
-from capex_engine.distributions.dirac.model import Dirac
 from capex_engine.domain.model import (
     Currency,
+    Distribution,
     DistributionFamily,
     Duration,
     ForecastSettings,
@@ -43,12 +43,14 @@ REL_TOLERANCE = 1e-3
 """A golden dollar figure may differ by a dollar or 0.1%, whichever is larger."""
 
 
-def years(n: int) -> Dirac[Duration]:
-    return Dirac(Duration.from_years(n))
+def years(n: int) -> Distribution[Duration]:
+    """An age of exactly `n` years, built through the family registry like any caller does."""
+    return build_families().get("dirac").from_params({"value": Duration.from_years(n)})  # type: ignore[return-value]
 
 
-def dollars(amount: int) -> Dirac[Money]:
-    return Dirac(Money(Decimal(amount), USD))
+def dollars(amount: int) -> Distribution[Money]:
+    """A cost of exactly `amount` dollars."""
+    return build_families().get("dirac").from_params({"value": Money(Decimal(amount), USD)})  # type: ignore[return-value]
 
 
 def preset(preset_id: str, event_id: str, age: int, **edits: Any) -> EventDraft:
@@ -195,7 +197,7 @@ def test_editing_a_draft_leaves_the_preset_and_changes_the_forecast() -> None:
     edited = forecaster.forecast(
         PortfolioDraft((replace(quoted, current_age=old_age),)), SETTINGS
     ).cumulative[-1]
-    assert edited.expected != base.expected
+    assert edited.expected > base.expected
     older = forecaster.forecast(
         PortfolioDraft((replace(original, current_age=years(25)),)), SETTINGS
     ).cumulative[-1]

@@ -13,11 +13,20 @@ being enough.
 ## From a preset to a forecast
 
 ```python
+from dataclasses import replace
+from datetime import date
+from decimal import Decimal
+
 from capex_engine.application.inputs import PortfolioDraft
-from capex_engine.factory import build_forecaster, build_preset_catalog
+from capex_engine.domain.model import Currency, Duration, ForecastSettings, Money
+from capex_engine.factory import build_families, build_forecaster, build_preset_catalog
+
+USD = Currency("USD")
+settings = ForecastSettings(start=date(2027, 1, 1), horizon=Duration.from_years(10), currency=USD)
+dirac = build_families().get("dirac")  # a single known value, no spread
 
 catalog = build_preset_catalog()
-draft = catalog.event_from("rental.dishwasher")        # an EventDraft: an editable copy
+draft = catalog.event_from("rental.dishwasher")  # an EventDraft: an editable copy
 ```
 
 A preset leaves `quantity` and `current_age` empty because only the caller knows them. The caller
@@ -25,11 +34,10 @@ copies the draft with what they know (`dataclasses.replace`), puts the drafts in
 `PortfolioDraft` and asks the forecaster:
 
 ```python
-from dataclasses import replace
-
-dishwasher = replace(draft, id="unit-a.dishwasher", current_age=Dirac(Duration.from_years(9)))
+nine_years = dirac.from_params({"value": Duration.from_years(9)})
+dishwasher = replace(draft, id="unit-a.dishwasher", current_age=nine_years)
 forecast = build_forecaster().forecast(PortfolioDraft((dishwasher,)), settings)
-forecast.cumulative[-1].quantile(0.95)                  # Money: the P95 reserve for 10 years
+forecast.cumulative[-1].quantile(0.95)  # Money: the P95 reserve for 10 years
 ```
 
 Any field can be edited: `current_age`, `quantity`, `cost` and `cost_as_of`, even the `lifetime`.
@@ -76,8 +84,8 @@ draft:
 roof = replace(
     catalog.event_from("rental.roof-asphalt-shingle-hail-states"),
     id="roof",
-    current_age=Dirac(Duration.from_years(17)),
-    cost=Dirac(Money(Decimal(19500), USD)),
+    current_age=dirac.from_params({"value": Duration.from_years(17)}),
+    cost=dirac.from_params({"value": Money(Decimal(19500), USD)}),
     cost_as_of=date(2026, 10, 1),
 )
 ```
@@ -104,6 +112,6 @@ against a middle outcome of 11,000, because the roof and the siding are near the
 ## Checking the presets themselves
 
 `tests/packs/test_rental_forecasts.py` runs every rental preset alone for ten years (two units, 5
-years old) and checks that its expected spend falls inside a stated range, so a unit slip in a
+years old) and checks that its expected spend falls inside a stated range for years 1 to 5 and for years 6 to 10, so a slip of a factor of 10 or 12 in a
 preset fails there, and that each fitted lifetime stays within its stated misfit bound. Adding a
 preset to the pack means adding its range there.

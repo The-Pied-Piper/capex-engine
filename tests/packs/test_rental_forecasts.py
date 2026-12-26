@@ -14,9 +14,9 @@ from typing import Any
 import pytest
 
 from capex_engine.application.inputs import EventDraft, PortfolioDraft
-from capex_engine.distributions.dirac.model import Dirac
 from capex_engine.domain.model import (
     Currency,
+    Distribution,
     DistributionFamily,
     Duration,
     ForecastSettings,
@@ -31,32 +31,33 @@ SETTINGS = ForecastSettings(
     start=date(2027, 1, 1), horizon=Duration.from_years(10), currency=USD
 )  # yearly periods, 2% economy inflation and no category offset from the factory defaults
 
-# The expected spend over the 10 years for 2 units already 5 years old, in dollars, as
-# (lowest, highest) we accept. Each preset's range is about 25% below and 33% above what the
-# engine gave when the pack shipped (rounded outward): wide enough for a refinement of the
-# numerics, far too narrow for a unit error (a factor of 10 or 12) or a cost typed with a slip.
-EXPECTED_SPEND_RANGE: dict[str, tuple[int, int]] = {
-    "rental.water-heater-gas-storage": (1300, 2400),
-    "rental.water-heater-electric-storage": (970, 1800),
-    "rental.water-heater-heat-pump": (1600, 3000),
-    "rental.water-heater-gas-tankless": (1200, 2300),
-    "rental.dishwasher": (530, 960),
-    "rental.clothes-washer-front-load": (1300, 2500),
-    "rental.clothes-washer-top-load": (880, 1600),
-    "rental.clothes-dryer-electric": (820, 1500),
-    "rental.refrigerator-top-freezer": (900, 1700),
-    "rental.refrigerator-side-by-side": (1300, 2500),
-    "rental.refrigerator-bottom-freezer": (1100, 2000),
-    "rental.freezer-chest": (430, 770),
-    "rental.range-gas": (1200, 2200),
-    "rental.range-electric": (530, 950),
-    "rental.roof-asphalt-shingle-hail-states": (16000, 31000),
-    "rental.roof-asphalt-shingle-nv-az-ut": (8700, 16000),
-    "rental.windows-vinyl-whole-house": (2500, 4500),
-    "rental.siding-vinyl": (8400, 15000),
-    "rental.carpet": (3000, 5400),
-    "rental.paint-exterior": (10000, 19000),
-    "rental.paint-interior": (13000, 25000),
+# The expected spend in dollars for 2 units already 5 years old, as the (lowest, highest) we
+# accept for years 1 to 5 and then for years 6 to 10. Each range runs from about 25% below to
+# about 33% above what the engine gave when the pack shipped (rounded outward): wide enough for a
+# refinement of the numerics, too narrow for a unit slip (a factor of 10 or 12) or a lifetime
+# read in the wrong unit. Two blocks catch a lifetime that moves spend from one half to the other.
+EXPECTED_SPEND_RANGE: dict[str, tuple[tuple[int, int], tuple[int, int]]] = {
+    "rental.water-heater-gas-storage": ((570, 1100), (770, 1400)),
+    "rental.water-heater-electric-storage": ((420, 760), (540, 970)),
+    "rental.water-heater-heat-pump": ((720, 1300), (930, 1700)),
+    "rental.water-heater-gas-tankless": ((510, 920), (760, 1400)),
+    "rental.dishwasher": ((220, 400), (310, 560)),
+    "rental.clothes-washer-front-load": ((590, 1100), (800, 1500)),
+    "rental.clothes-washer-top-load": ((370, 680), (500, 900)),
+    "rental.clothes-dryer-electric": ((340, 620), (470, 850)),
+    "rental.refrigerator-top-freezer": ((410, 750), (480, 860)),
+    "rental.refrigerator-side-by-side": ((630, 1200), (730, 1300)),
+    "rental.refrigerator-bottom-freezer": ((510, 920), (590, 1100)),
+    "rental.freezer-chest": ((160, 300), (260, 470)),
+    "rental.range-gas": ((170, 320), (1000, 1900)),
+    "rental.range-electric": ((34, 62), (490, 880)),
+    "rental.roof-asphalt-shingle-hail-states": ((6700, 13000), (10000, 18000)),
+    "rental.roof-asphalt-shingle-nv-az-ut": ((3200, 5900), (5500, 9800)),
+    "rental.windows-vinyl-whole-house": ((740, 1400), (1700, 3200)),
+    "rental.siding-vinyl": ((3400, 6200), (5000, 8900)),
+    "rental.carpet": ((2700, 5000), (270, 490)),
+    "rental.paint-exterior": ((5500, 9800), (5100, 9200)),
+    "rental.paint-interior": ((6000, 11000), (7800, 14000)),
 }
 
 # The largest misfit each fitted lifetime may have: a little above what it has today. The pack
@@ -70,6 +71,10 @@ MAX_MISFIT: dict[str, float] = {
 PRESET_IDS = [p.id for p in build_preset_catalog().presets("rental")]
 
 
+def dirac(value: Duration) -> Distribution[Duration]:
+    return build_families().get("dirac").from_params({"value": value})  # type: ignore[return-value]
+
+
 def with_quantity_and_age(draft: EventDraft) -> EventDraft:
     """Presets leave `quantity` and `current_age` empty; the caller fills them in."""
     return EventDraft(
@@ -78,7 +83,7 @@ def with_quantity_and_age(draft: EventDraft) -> EventDraft:
         lifetime=draft.lifetime,
         cost=draft.cost,
         cost_as_of=draft.cost_as_of,
-        current_age=Dirac(Duration.from_years(AGE_YEARS)),
+        current_age=dirac(Duration.from_years(AGE_YEARS)),
         quantity=QUANTITY,
         renewal=draft.renewal,
         category=draft.category,
@@ -97,10 +102,15 @@ def test_a_preset_forecasts_over_ten_years_with_a_plausible_spend(preset_id: str
 
     assert len(forecast.per_period) == 10
     assert len(forecast.cumulative) == 10
-    spend = sum(period.expected.amount for period in forecast.per_period)
-    assert abs(spend - forecast.cumulative[-1].expected.amount) < Decimal("0.5")
-    low, high = EXPECTED_SPEND_RANGE[preset_id]
-    assert low <= spend <= high, f"{preset_id}: expected spend {spend:.0f} is outside {low}-{high}"
+    spends = [period.expected.amount for period in forecast.per_period]
+    assert abs(sum(spends) - forecast.cumulative[-1].expected.amount) < Decimal("0.5")
+    for years, spend, (low, high) in zip(
+        ("1-5", "6-10"),
+        (sum(spends[:5]), sum(spends[5:])),
+        EXPECTED_SPEND_RANGE[preset_id],
+        strict=True,
+    ):
+        assert low <= spend <= high, f"{preset_id}: years {years}: {spend:.0f} not in {low}-{high}"
     # The risk levels are queries on the result, and rise with the level.
     final = forecast.cumulative[-1]
     p50, p90, p95 = (final.quantile(p).amount for p in (0.5, 0.9, 0.95))
