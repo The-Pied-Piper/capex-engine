@@ -39,9 +39,10 @@ class SpendBound:
 
     mean_cost: float
     """A lower bound on the mean cost of one replacement."""
-    max_spend: float
-    """A spend that holds all but the tail tolerance of the asset's cost, over the most
-    replacements counted, times the quantity."""
+    max_cost: float
+    """A cost that holds all but the tail tolerance of one replacement's probability."""
+    replacements: int
+    """The most replacements counted, times the quantity."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,7 +63,6 @@ def spend_bound(
     counts: ReplacementCounts,
     quantity: int,
     kernels: KernelRegistry,
-    currency: Currency,
     tail_tolerance: float,
 ) -> SpendBound:
     """The bounds `money_grid` needs for one asset.
@@ -93,7 +93,8 @@ def spend_bound(
     replacements = counts.at_least.shape[0]
     return SpendBound(
         mean_cost=max(mean - step, mean / 2),
-        max_spend=upper * replacements * quantity,
+        max_cost=upper,
+        replacements=replacements * quantity,
     )
 
 
@@ -116,19 +117,26 @@ def money_grid(bounds: Sequence[SpendBound], money_step: Money | None, currency:
     rounded down to 1, 2 or 5 times a power of ten (never below one smallest currency unit),
     so round costs land exactly on the grid. Every cost is rounded up by less than one step, so
     the portfolio's expected spend is overstated by less than `RELATIVE_ERROR` (0.5%). That
-    holds while the total spend bound is at most about `RELATIVE_ERROR * MAX_MONEY_POINTS`
-    (about 21,000) times the smallest mean cost, e.g. 100 assets of similar cost that each
-    replace up to 200 times. Beyond that the step widens to fit `MAX_MONEY_POINTS` points, and
-    the error bound grows in proportion.
+    holds while the smallest mean cost is at least 200 smallest currency units (the step is
+    never below 1, so a mean of 100 units, $1, can be 1% out), and the number of grid points
+    the bounds need stays within `MAX_MONEY_POINTS`: roughly the total replacements times the
+    largest cost over the step, at most about `RELATIVE_ERROR * MAX_MONEY_POINTS` (21,000)
+    times the smallest mean cost, e.g. 100 assets of similar cost that each replace up to 200
+    times. Beyond that the step widens to fit `MAX_MONEY_POINTS` points, and the error bound
+    grows in proportion.
     """
-    total = sum(b.max_spend for b in bounds)
+
+    def points(step: float) -> int:
+        # each replacement is rounded up to a whole number of steps, so count steps, not money
+        return sum(math.ceil(b.max_cost / step) * b.replacements for b in bounds) + 1
+
     if money_step is not None:
         if money_step.currency != currency:
             raise ValueError("money_step must be in the forecast's currency")
         step = float(money_step.amount.scaleb(currency.decimals))
         if not (math.isfinite(step) and step > 0):
             raise ValueError(f"money_step must be positive, got {money_step}")
-        size = math.ceil(total / step) + 1
+        size = points(step)
         if size > MAX_MONEY_POINTS:
             raise ValueError(
                 f"money_step {money_step.amount} needs {size} grid points, more than "
@@ -138,10 +146,16 @@ def money_grid(bounds: Sequence[SpendBound], money_step: Money | None, currency:
 
     means = [b.mean_cost for b in bounds if b.mean_cost > 0]
     step = _nice_floor(max(1.0, RELATIVE_ERROR * min(means))) if means else 1.0
-    size = math.ceil(total / step) + 1
+    size = points(step)
     if size > MAX_MONEY_POINTS:
-        size = MAX_MONEY_POINTS
-        step = total / (size - 1)
+        # Widen to the step that fits: the rounding of every cost up to a step adds at most
+        # one point per replacement, so ask for that many fewer money points' worth.
+        replacements = sum(b.replacements for b in bounds)
+        total = sum(b.max_cost * b.replacements for b in bounds)
+        step = total / max(MAX_MONEY_POINTS - 1 - replacements, 1)
+        while points(step) > MAX_MONEY_POINTS:
+            step *= 1.01
+        size = points(step)
     return Grid(Unit.MONEY, step, size)
 
 
@@ -183,15 +197,24 @@ def asset_spend(
             )
         previous = end
 
+    # The spend of `most` replacements must fit on the grid, or the FFT wraps it round onto small
+    # spends. Cost beyond the point where it would not fit may only be the cost tail the money
+    # grid was built to leave out (within `tail_tolerance`); more than that is a grid too short.
     most = counts.at_least.shape[0]
-    occupied = np.flatnonzero(cost.probabilities)
-    if occupied.size and int(occupied[-1]) * most > cost.grid.size - 1:
-        raise ValueError(
-            f"the money grid of {cost.grid.size} points is too short for {most} replacements "
-            f"costing up to point {int(occupied[-1])}; widen it"
+    cost_probabilities = cost.probabilities
+    if most:
+        fits_up_to = (cost.grid.size - 1) // most
+        dropped = float(cost_probabilities[fits_up_to + 1 :].sum())
+        if dropped > tail_tolerance:
+            raise ValueError(
+                f"the money grid of {cost.grid.size} points is too short for {most} "
+                f"replacements: {dropped:.3g} of the cost lies beyond point {fits_up_to}; widen it"
+            )
+        cost_probabilities = np.concatenate(
+            (cost_probabilities[: fits_up_to + 1], np.zeros(cost.grid.size - fits_up_to - 1))
         )
     fft_size = 1 << max(cost.grid.size - 1, 1).bit_length()
-    cost_spectrum = np.fft.rfft(cost.probabilities, fft_size)
+    cost_spectrum = np.fft.rfft(cost_probabilities, fft_size)
 
     def spend(count_probabilities: NDArray[np.float64]) -> Pmf:
         # sum_n P(n) * cost^n, by Horner's rule on the cost's spectrum

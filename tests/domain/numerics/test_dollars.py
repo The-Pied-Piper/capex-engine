@@ -237,13 +237,14 @@ def test_cost_tail_stays_in_the_missing_mass() -> None:
 def bound_of(dist: Distribution[Money], quantity: int = 1, replacements: int = 1) -> SpendBound:
     life = spike(time_grid(replacements * 10 + 1), 10)
     return spend_bound(
-        dist, replacement_counts(Lifetimes(life, life), TOL), quantity, kernels(), USD, TOL
+        dist, replacement_counts(Lifetimes(life, life), TOL), quantity, kernels(), TOL
     )
 
 
 def test_spend_bound_of_a_dirac_cost() -> None:
     bound = bound_of(Dirac(usd("25000")), quantity=3, replacements=4)
-    assert bound.max_spend == pytest.approx(2_500_000 * 4 * 3, rel=1e-3)
+    assert bound.max_cost == pytest.approx(2_500_000, rel=1e-3)
+    assert bound.replacements == 12
     assert 0.5 * 2_500_000 <= bound.mean_cost <= 2_500_000
 
 
@@ -262,7 +263,7 @@ def test_automatic_step_is_a_round_number_under_the_error_bound_and_holds_the_to
     assert grid.step <= RELATIVE_ERROR * smallest
     assert grid.step > RELATIVE_ERROR * smallest / 2.5
     assert grid.step in (1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000)
-    assert (grid.size - 1) * grid.step >= sum(b.max_spend for b in bounds)
+    assert grid.size > sum(b.max_cost * b.replacements for b in bounds) / grid.step
 
 
 @pytest.mark.parametrize("assets", [1, 10, 100, 1000])
@@ -279,18 +280,80 @@ def test_automatic_step_keeps_expected_spend_within_the_relative_bound(assets: i
 
 
 def test_automatic_step_widens_instead_of_overflowing() -> None:
-    bounds = [SpendBound(mean_cost=1000.0, max_spend=1e12)]
+    bounds = [SpendBound(mean_cost=1000.0, max_cost=1e9, replacements=1000)]
     grid = money_grid(bounds, None, USD)
-    assert grid.size == MAX_MONEY_POINTS
-    assert (grid.size - 1) * grid.step == pytest.approx(1e12)
+    assert 0.99 * MAX_MONEY_POINTS < grid.size <= MAX_MONEY_POINTS
+    assert grid.step * grid.size > 1e12
 
 
 def test_a_given_step_is_used_in_smallest_units_and_must_fit() -> None:
-    bounds = [SpendBound(mean_cost=1000.0, max_spend=100_000.0)]
+    bounds = [SpendBound(mean_cost=1000.0, max_cost=10_000.0, replacements=10)]
     grid = money_grid(bounds, usd("2.50"), USD)
     assert grid.step == 250.0
-    assert (grid.size - 1) * grid.step >= 100_000.0
+    assert grid.size >= 10 * 40 + 1  # ten replacements of up to 40 steps
     with pytest.raises(ValueError, match="grid points"):
-        money_grid([SpendBound(1000.0, 1e12)], usd("0.01"), USD)
+        money_grid([SpendBound(1000.0, 1e9, 1000)], usd("0.01"), USD)
     with pytest.raises(ValueError, match="currency"):
         money_grid(bounds, Money(Decimal(1), Currency("EUR")), USD)
+
+
+def test_the_automatic_grid_holds_the_spend_of_off_grid_costs() -> None:
+    # Each cost is rounded up to the grid, so ten replacements need more than ten times the cost.
+    for amount in ("123.45", "500.01", "99999.99"):
+        dist = Dirac(usd(amount))
+        grid_life = spike(time_grid(101), 10)
+        lifetimes, counts = counts_of(grid_life, grid_life)
+        bound = spend_bound(dist, counts, 1, kernels(), TOL)
+        grid = money_grid([bound], None, USD)
+        cost = DiracKernel().discretise(dist, grid)
+        spend = asset_spend(lifetimes, counts, cost, [100], TOL)
+        assert spend.cumulative[0].total == pytest.approx(1.0)
+
+
+def test_a_given_step_that_does_not_divide_the_cost_still_fits() -> None:
+    dist = Dirac(usd("101"))
+    life = spike(time_grid(101), 10)
+    lifetimes, counts = counts_of(life, life)
+    bound = spend_bound(dist, counts, 1, kernels(), TOL)
+    grid = money_grid([bound], usd("100"), USD)
+    spend = asset_spend(lifetimes, counts, DiracKernel().discretise(dist, grid), [100], TOL)
+    assert spend.cumulative[0].total == pytest.approx(1.0)
+
+
+class _Exponential:
+    family = "exponential"
+
+    def cdf(self, x: Money) -> float:
+        return 0.0
+
+    def params(self) -> Mapping[str, Param]:
+        return {}
+
+
+class _ExponentialKernel:
+    def discretise(self, dist: Distribution[Money], grid: Grid) -> Pmf:
+        cdf = 1 - np.exp(-grid.points() / 100_000.0)  # mean $1,000
+        return Pmf(grid, np.diff(cdf, prepend=0.0))
+
+
+def test_a_cost_with_an_unbounded_tail_fits_its_own_grid_and_leaves_the_tail_out() -> None:
+    registry = kernels()
+    registry.register("exponential", _ExponentialKernel())
+    life = spike(time_grid(101), 10)
+    lifetimes, counts = counts_of(life, life)
+    bound = spend_bound(_Exponential(), counts, 1, registry, TOL)
+    # the point holding all but TOL of an exponential is mean * ln(1 / TOL), about 2.07e6
+    assert bound.max_cost == pytest.approx(100_000.0 * np.log(1 / TOL), rel=1e-3)
+    assert bound.mean_cost == pytest.approx(100_000.0, rel=0.02)
+    grid = money_grid([bound], None, USD)
+    cost = _ExponentialKernel().discretise(_Exponential(), grid)
+    spend = asset_spend(lifetimes, counts, cost, [100], TOL)
+    assert spend.cumulative[0].total == pytest.approx(1.0, abs=1e-6)
+
+
+def test_cost_mass_that_does_not_fit_beyond_the_tolerance_raises() -> None:
+    life = spike(time_grid(101), 10)
+    lifetimes, counts = counts_of(life, life)
+    cost = _ExponentialKernel().discretise(_Exponential(), Grid(Unit.MONEY, 1000.0, 200))
+    with pytest.raises(ValueError, match="too short"):
+        asset_spend(lifetimes, counts, cost, [100], TOL)
