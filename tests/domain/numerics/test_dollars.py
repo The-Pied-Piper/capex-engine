@@ -357,3 +357,37 @@ def test_cost_mass_that_does_not_fit_beyond_the_tolerance_raises() -> None:
     cost = _ExponentialKernel().discretise(_Exponential(), Grid(Unit.MONEY, 1000.0, 200))
     with pytest.raises(ValueError, match="too short"):
         asset_spend(lifetimes, counts, cost, [100], TOL)
+
+
+def test_widening_is_exact_for_a_round_cost_and_never_wider_than_needed() -> None:
+    # 400,000 units of ten $1,000 replacements: a $1,000 step fits and is exact.
+    bounds = [SpendBound(mean_cost=100_000.0, max_cost=100_000.0, replacements=4_000_000)]
+    grid = money_grid(bounds, None, USD)
+    assert grid.size <= MAX_MONEY_POINTS
+    assert grid.step == pytest.approx(100_000.0, rel=1e-9)
+
+
+def test_more_replacements_than_grid_points_raises() -> None:
+    bounds = [SpendBound(mean_cost=1000.0, max_cost=1000.0, replacements=MAX_MONEY_POINTS)]
+    with pytest.raises(ValueError, match="cannot fit"):
+        money_grid(bounds, None, USD)
+
+
+def test_cost_tail_beyond_the_grid_is_left_out_of_the_spend() -> None:
+    life = spike(time_grid(101), 10)  # ten replacements
+    lifetimes, counts = counts_of(life, life)
+    probabilities = np.zeros(1000)
+    probabilities[5] = 1 - 1e-12
+    probabilities[900] = 1e-12  # ten of these would wrap past the 1000-point grid
+    spend = asset_spend(
+        lifetimes, counts, Pmf(Grid(Unit.MONEY, 1.0, 1000), probabilities), [100], TOL
+    )
+    assert spend.cumulative[0].probabilities[50] == pytest.approx(1.0)
+    assert spend.cumulative[0].probabilities[:50].sum() < 1e-12
+
+
+def test_no_periods_gives_no_spend() -> None:
+    life = spike(time_grid(20), 5)
+    lifetimes, counts = counts_of(life, life)
+    spend = asset_spend(lifetimes, counts, spike(Grid(Unit.MONEY, 1.0, 5), 1), [], TOL)
+    assert spend.per_period == () and spend.cumulative == ()

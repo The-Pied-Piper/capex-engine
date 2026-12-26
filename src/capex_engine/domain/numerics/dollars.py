@@ -122,8 +122,9 @@ def money_grid(bounds: Sequence[SpendBound], money_step: Money | None, currency:
     the bounds need stays within `MAX_MONEY_POINTS`: roughly the total replacements times the
     largest cost over the step, at most about `RELATIVE_ERROR * MAX_MONEY_POINTS` (21,000)
     times the smallest mean cost, e.g. 100 assets of similar cost that each replace up to 200
-    times. Beyond that the step widens to fit `MAX_MONEY_POINTS` points, and the error bound
-    grows in proportion.
+    times. Beyond that the step widens to the smallest that fits `MAX_MONEY_POINTS` points, and
+    the error bound grows in proportion while the replacements are few next to `MAX_MONEY_POINTS`. With
+    that many replacements or more, `ValueError` is raised.
     """
 
     def points(step: float) -> int:
@@ -148,13 +149,21 @@ def money_grid(bounds: Sequence[SpendBound], money_step: Money | None, currency:
     step = _nice_floor(max(1.0, RELATIVE_ERROR * min(means))) if means else 1.0
     size = points(step)
     if size > MAX_MONEY_POINTS:
-        # Widen to the step that fits: the rounding of every cost up to a step adds at most
-        # one point per replacement, so ask for that many fewer money points' worth.
-        replacements = sum(b.replacements for b in bounds)
-        total = sum(b.max_cost * b.replacements for b in bounds)
-        step = total / max(MAX_MONEY_POINTS - 1 - replacements, 1)
-        while points(step) > MAX_MONEY_POINTS:
-            step *= 1.01
+        # Widen to the smallest step that fits. At a step of the largest cost every replacement
+        # takes one point, so that is the widest that is ever needed.
+        if sum(b.replacements for b in bounds) + 1 > MAX_MONEY_POINTS:
+            raise ValueError(
+                f"{sum(b.replacements for b in bounds)} replacements cannot fit on "
+                f"{MAX_MONEY_POINTS} money grid points, even at one point each"
+            )
+        low, high = step, max(b.max_cost for b in bounds)
+        for _ in range(100):
+            middle = (low + high) / 2
+            if points(middle) > MAX_MONEY_POINTS:
+                low = middle
+            else:
+                high = middle
+        step = high
         size = points(step)
     return Grid(Unit.MONEY, step, size)
 
@@ -224,10 +233,12 @@ def asset_spend(
         spent = np.fft.irfft(result, fft_size)[: cost.grid.size]
         return Pmf(cost.grid, np.clip(spent, 0.0, 1.0))
 
+    if not ends:
+        return AssetSpend(per_period=(), cumulative=())
     cumulative = tuple(spend(_exactly(counts.at_least[:, end])) for end in ends)
     # fits[m, x] = P(m later lifetimes fit within x points), for m = 0, 1, ...; shared by periods
     rest = replacement_counts(Lifetimes(lifetimes.later, lifetimes.later), tail_tolerance)
-    fits = np.vstack((np.ones((1, time_grid.size)), rest.at_least))
+    fits = np.vstack((np.ones((1, time_grid.size)), rest.at_least[: max(most - 1, 0)]))
     per_period = tuple(
         spend(_exactly(_period_at_least(lifetimes, counts, fits, start, end)))
         for start, end in zip((-1, *ends[:-1]), ends, strict=True)
