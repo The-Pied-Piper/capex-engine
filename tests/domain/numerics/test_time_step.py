@@ -28,7 +28,7 @@ against the lifetimes' rounding, which puts the later ones late; the younger the
 the drift.
 
 Scope: annual reporting periods, the default. With monthly periods the weekly step drifts much
-more in the per-period mean (15% to 17% in two cases measured, 5% to 6% at the monthly step),
+more in the per-period mean (about 20% to 21% in two cases measured, about 9% at the monthly step),
 because a period end is then up to three days from its grid point in a period of about 30. With
 annual periods at the weekly step a period ends at the grid point nearest its end day, up to three
 days from it, so a replacement near the end can fall in the neighbouring period (architecture.md,
@@ -122,7 +122,7 @@ class Bound:
 # from the daily step's (no sampling noise, so no seed); the quantiles are the drift from the
 # simulation of `test_monte_carlo.py`'s seed and paths, in percentage points for P50, P90, P95,
 # P99, always the engine below the simulation unless said (they depend on that seed: another seed
-# can move a figure by a few hundredths of a pp, more where it is a few pp).
+# can move a figure by up to about 0.1 pp where it is under 1 pp, a few tenths where several pp).
 #   typical, WEEK:   mean 4.9%, per period 4.9% (a Weibull with a delay, aged inside it);
 #                    quantiles 0; engine above: P50 0.03 pp
 #   typical, MONTH:  mean 10.2%, per period 21.2% (both from the age of 1 day); cumulative
@@ -138,9 +138,9 @@ _NONE = (0.001, 0.001, 0.001, 0.001)
 _FLAT = (0.002, 0.002, 0.002, 0.002)
 BOUNDS: dict[tuple[str, Step], Bound] = {
     ("typical", Step.WEEK): Bound(0.07, 0.07, _FLAT, (0.001, 0.001, 0.001, 0.001), _FLAT, _FLAT),
-    ("typical", Step.MONTH): Bound(0.15, 0.30, (0.004, 0.005, 0.004, 0.001), _NONE, _FLAT, _FLAT),
+    ("typical", Step.MONTH): Bound(0.15, 0.30, (0.004, 0.005, 0.004, 0.002), _NONE, _FLAT, _FLAT),
     ("many", Step.WEEK): Bound(
-        0.02, 0.02, (0.06, 0.03, 0.015, 0.002), _NONE, (0.005, 0.002, 0.002, 0.002), _FLAT
+        0.015, 0.02, (0.06, 0.03, 0.015, 0.002), _NONE, (0.005, 0.002, 0.002, 0.002), _FLAT
     ),
     ("many", Step.MONTH): Bound(
         0.032,
@@ -185,8 +185,9 @@ def mean_gaps(name: str, step: Step) -> dict[str, tuple[float, int]]:
     the daily one, for the "cumulative" and "per period" views, with the period it is in.
 
     Read against the daily forecast and not the simulation: the expected spend has no sampling
-    noise there, so the figure does not depend on the seed (the daily step is within 0.6% of the
-    simulation in every case: `test_the_daily_step_is_within_the_oracle_tolerance`). Periods
+    noise there, so the figure does not depend on the seed (the daily step is inside the
+    oracle's tolerance, 0.6% plus four standard errors, of the simulation in every case:
+    `test_the_daily_step_is_within_the_oracle_tolerance`). Periods
     whose daily mean is under 1% of the final cumulative mean (0.1% for the per-period view) are
     skipped, and so is a last period that the horizon cuts under 30 days: they hold almost nothing.
     """
