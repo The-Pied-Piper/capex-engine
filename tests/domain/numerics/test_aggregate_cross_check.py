@@ -1,8 +1,8 @@
 """Cross-check of `replacement_counts` against the `aggregate` library.
 
 `aggregate` is a dev-only cross-check, never a runtime dependency (it is heavy: pandas, SciPy,
-matplotlib, IPython and more). It is installed from the `cross-check` dependency group in pyproject.toml, and
-this module is skipped when it is missing.
+matplotlib, IPython and more). It is installed from the `cross-check` dependency group in
+pyproject.toml, and this module is skipped when it is missing.
 
 Caution: `aggregate._renewal.renewal_count_pmf` is in a private module of a fast-moving library
 (2.1.0 at the time of writing; the ticket's "pre-1.0" is out of date). A new release may rename
