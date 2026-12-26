@@ -29,38 +29,54 @@ def _size(figure: Duration | Money | Rate) -> Decimal:
 
 @dataclass(frozen=True, slots=True)
 class Source:
-    """Where a preset's numbers come from. Every preset number needs one."""
+    """Where some of a preset's numbers come from. Every preset number needs one.
+
+    `covers` names the assumptions ("lifetime", "cost") this source backs. It is both by
+    default, so a preset whose life and cost come from one publisher needs one source; a
+    preset whose life and cost come from different publishers has one source for each.
+    """
 
     title: str
     url: str
     retrieved: date
+    covers: tuple[str, ...] = ASSUMPTIONS
 
     def __post_init__(self) -> None:
         if not self.title.strip():
             raise ValueError("a source needs a title")
         if not self.url.strip():
             raise ValueError("a source needs a url")
+        if not self.covers:
+            raise ValueError("a source must cover lifetime, cost or both")
+        for name in self.covers:
+            if name not in ASSUMPTIONS:
+                raise ValueError(f"covers {name!r}: must be one of {', '.join(ASSUMPTIONS)}")
 
 
 @dataclass(frozen=True, slots=True)
 class PresetOrigin:
-    """Which preset an event came from, what its distributions were fitted from, and the source.
+    """Which preset an event came from, what its distributions were fitted from, and the sources.
 
     `fitted_from` maps an assumption name, such as "lifetime", to the `Quantiles` that
     assumption was fitted from. `estimates` maps an assumption name ("lifetime" or "cost") to a
     note saying what was assumed rather than read from the source; it is empty when every
-    assumption is sourced.
+    assumption is sourced. `sources` lists the sources, and together they must cover both the
+    lifetime and the cost.
     """
 
     preset_id: str
     fitted_from: Mapping[str, FittedFrom]
-    source: Source
+    sources: tuple[Source, ...]
     estimates: Mapping[str, str] = MappingProxyType({})
 
     def __post_init__(self) -> None:
         # Keep read-only copies so the caller's dicts can't change this value later.
         object.__setattr__(self, "fitted_from", MappingProxyType(dict(self.fitted_from)))
         object.__setattr__(self, "estimates", MappingProxyType(dict(self.estimates)))
+        object.__setattr__(self, "sources", tuple(self.sources))
+        for name in ASSUMPTIONS:
+            if not any(name in source.covers for source in self.sources):
+                raise ValueError(f"no source covers the {name}")
         for name, note in self.estimates.items():
             if name not in ASSUMPTIONS:
                 raise ValueError(f"estimates {name!r}: must be one of {', '.join(ASSUMPTIONS)}")

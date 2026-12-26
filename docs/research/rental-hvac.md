@@ -107,7 +107,7 @@ No estimates were made to fill gaps. Anything below is an assumption a later tic
 
 1. **Reading a range's two ends as P10 and P90.** For EIA's ranges (11 to 25, 17 to 26, 16 to 25) the sources do not say what the ends are. Treating them as P10 and P90 is an assumption (see #53).
 2. **Which of several costs is "the" cost.** EIA gives costs for current-standard, typical, ENERGY STAR and high-efficiency units. A preset has to pick one. A unit bought today is closer to the "typical" column (2022 current-standard units are the cheapest legal units, not the average purchase). This note lists both.
-3. **Dollar year.** All costs are 2022 dollars. They have not been moved to a later year. Inflation is the caller's job in this engine.
+3. **Dollar year.** All costs are 2022 dollars. They have not been moved to a later year, and a preset must not do it: the preset sets `cost_as_of` to the cost's own date and the engine inflates from there (architecture.md).
 
 ## What could not be found (gaps)
 

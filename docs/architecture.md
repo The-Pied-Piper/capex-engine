@@ -32,7 +32,7 @@ flowchart LR
     end
     subgraph plugins
       dists["distributions/<br/>dirac, weibull, lognormal"]
-      packs["packs/<br/>general, trucking"]
+      packs["packs/<br/>general, rental, trucking"]
     end
   end
   caller --> factory
@@ -78,7 +78,7 @@ flowchart LR
 - **Registrations** is the one place that imports plugins. It lists them and builds fresh registries on every call, as tax-engine's `registrations.units()` does. The only module-level value is `PACKS`, an immutable list, like tax-engine's `JURISDICTIONS`.
   - `families() -> FamilyRegistry` maps a family name to its `DistributionFamily`, used to build distributions from YAML or wire data.
   - `kernels() -> KernelRegistry` maps a family name to its vectorised CDF.
-  - `PACKS`, a `PresetPacks` of the pack packages, e.g. `PresetPacks((packs.general, packs.trucking))`, whose `roots()` gives the pack folders. A pack is listed once it ships its first `presets.yaml` (the adapter rejects a pack folder without one), so `PACKS` is empty until the first preset pack lands.
+  - `PACKS`, a `PresetPacks` of the pack packages, e.g. `PresetPacks((packs.general, packs.rental, packs.trucking))`, whose `roots()` gives the pack folders. A pack is listed once it ships its first `presets.yaml` (the adapter rejects a pack folder without one), so `PACKS` lists only `rental` until `general` and `trucking` ship theirs.
   - `defaults() -> Defaults` gives the fallback assumptions.
 - **Composition root:** `build_forecaster()`, `build_preset_catalog()` and `build_families()` wire registrations and adapters into what callers use, like `build_tax_computation()`. `build_families()` gives callers such as capex-service the `FamilyRegistry` they need to parse and serialise distributions (`from_params`, `params()`) and to fit them from low/typical/high figures (`fit_quantiles`), without importing registrations or plugins.
 
@@ -110,6 +110,7 @@ capex_engine/
     lognormal/             model.py: Lognormal, LognormalFamily; kernel.py: LognormalKernel
   packs/                   plugins: each a package with YAML as package data
     general/
+    rental/                presets.yaml: the rental and homeowner pack
     trucking/
   registrations.py         lists the plugins; builds registries, PACKS and Defaults
   factory.py               build_forecaster(), build_preset_catalog(), build_families()
@@ -398,9 +399,28 @@ presets:
     source: { title: "<cited source>", url: "<url>", retrieved: 2026-11-20 }
 ```
 
+A preset whose life and cost come from different publishers gives `source` as a list, one entry per publisher, each saying what it backs:
+
+```yaml
+    source:
+      - { title: "<life source>", url: "<url>", retrieved: 2026-12-26, covers: [lifetime] }
+      - { title: "<cost source>", url: "<url>", retrieved: 2026-12-26, covers: [cost] }
+```
+
 - Every assumption has the same shape: `family`, `params`, an optional `fitted_from` and an optional `estimate` note (below). The adapter parses unit strings (`7.0y`, `25000 USD`), looks up `family` in the injected `FamilyRegistry` and calls `from_params(params)`, so no YAML reaches the domain. The adapter reads `presets.yaml` in each root it is given (a root is an `importlib.resources` folder, so packs work from an installed wheel). It checks everything when it is created and raises `PresetFileError`, which names the file, the preset id and the field, for a non-string `version`, a missing `source`, an unknown family, a malformed unit string or an unknown field. It also rejects a repeated YAML key, a duplicate pack name and a duplicate preset id within a pack. Rules about the values themselves live in the domain, not the adapter: `Preset` rejects a lifetime in money, a cost in time, or a cost whose `fitted_from` is in another currency than its params, and `PresetOrigin` rejects a `fitted_from` that is out of order or mixes currencies; the adapter turns those `ValueError`s into `PresetFileError`. `PresetCatalog.event_from()` raises `ValueError` if two packs offer the same preset id. `presets(pack)` raises `LookupError` for a pack it doesn't have.
 - `PresetCatalog.event_from()` gives an `EventDraft` with those values and `origin` set. The caller can change any field, and anything still empty is filled from `Defaults` at forecast time.
-- Every number needs a `source`. CI fails if one is missing, like the tax-engine rule that datasets are copied as printed. `tests/test_preset_sources.py` loads every pack in `PACKS` and fails, naming the preset, for a missing or blank source field, a blank estimate note, or a `fitted_from` that fitting again does not reproduce (P10, P50 and P90 within 1%, misfit at most 0.05; see Estimates). It cannot tell whether a figure ought to have been labelled an estimate; review does that.
+- Every number needs a `source`. A single mapping backs both the lifetime and the cost. A list has one entry per publisher and each entry has `covers`, a list drawn from `lifetime` and `cost`; together the entries must cover both, and `PresetOrigin.sources` holds them. When a shape is borrowed from another product (form (d)), its source is listed too, covering the lifetime. CI fails if a number has no source, like the tax-engine rule that datasets are copied as printed. `tests/test_preset_sources.py` loads every pack in `PACKS` and fails, naming the preset, for a missing or blank source field, an assumption no source covers, a blank estimate note, or a `fitted_from` that fitting again does not reproduce (P10, P50 and P90 within 1%, misfit at most 0.05; see Estimates). It cannot tell whether a figure ought to have been labelled an estimate; review does that.
+
+### Conventions for pack authors
+
+The rental pack set these; the general and trucking packs follow them.
+
+- A pack uses one category for its items, so a caller attaches one category inflation layer (`residential-building` for rental). Packs ship no inflation figures.
+- `cost_as_of` is 1 January of the year the source labels its dollars with. The preset never moves a cost to another year; the engine inflates from `cost_as_of`.
+- The cost is a `dirac`. When a source gives only a range of costs, the preset takes the midpoint and the cost carries an `estimate` note saying so. When a source gives a figure for a job that differs from the preset's item (an upscale job, a whole house), the note says how it differs.
+- A published Weibull is stored as printed even when its mean does not match the average printed beside it; a comment in the YAML records the mismatch. A shape borrowed for form (d) comes from a published fit of the nearest product, the donor is named in the `estimate` note, and the donor's source is listed with `covers: [lifetime]`.
+- An item that has a life but no usable cost, or a cost but no usable life, gets no preset. The research note says why.
+- Names and descriptions use no landlord-only or owner-only wording.
 
 ### Lifetimes are time only
 

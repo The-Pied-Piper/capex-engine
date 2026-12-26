@@ -51,7 +51,7 @@ def make_preset(**overrides: object) -> Preset:
         "cost": COST,
         "cost_as_of": date(2026, 1, 1),
         "renewal": Renewal.LIKE_NEW,
-        "origin": PresetOrigin("trucking.engine-overhaul", {"lifetime": LIFETIME_FIT}, SOURCE),
+        "origin": PresetOrigin("trucking.engine-overhaul", {"lifetime": LIFETIME_FIT}, (SOURCE,)),
     }
     fields.update(overrides)
     return Preset(**fields)  # type: ignore[arg-type]
@@ -72,14 +72,14 @@ def test_a_source_rejects_a_blank_title_or_url(title: str, url: str) -> None:
 
 
 def test_fitted_from_maps_an_assumption_name_to_quantiles() -> None:
-    origin = PresetOrigin("p", {"lifetime": LIFETIME_FIT}, SOURCE)
+    origin = PresetOrigin("p", {"lifetime": LIFETIME_FIT}, (SOURCE,))
     assert origin.fitted_from["lifetime"] == LIFETIME_FIT
-    assert PresetOrigin("p", {}, SOURCE).fitted_from == {}
+    assert PresetOrigin("p", {}, (SOURCE,)).fitted_from == {}
 
 
 def test_origin_keeps_its_own_read_only_copy_of_fitted_from() -> None:
     given = {"lifetime": LIFETIME_FIT}
-    origin = PresetOrigin("p", given, SOURCE)
+    origin = PresetOrigin("p", given, (SOURCE,))
     given.clear()
     assert "lifetime" in origin.fitted_from
     with pytest.raises(TypeError):
@@ -93,7 +93,7 @@ def test_a_preset_requires_renewal() -> None:
         "lifetime": LIFETIME,
         "cost": COST,
         "cost_as_of": date(2026, 1, 1),
-        "origin": PresetOrigin("x", {}, SOURCE),
+        "origin": PresetOrigin("x", {}, (SOURCE,)),
     }
     with pytest.raises(TypeError, match="renewal"):
         Preset(**fields)  # type: ignore[arg-type]
@@ -131,16 +131,16 @@ def usd(n: int) -> Money:
 
 def test_fitted_from_must_not_decrease() -> None:
     with pytest.raises(ValueError, match="must not decrease"):
-        PresetOrigin("p", {"lifetime": Quantiles(years(9), years(6), years(4))}, SOURCE)
+        PresetOrigin("p", {"lifetime": Quantiles(years(9), years(6), years(4))}, (SOURCE,))
     with pytest.raises(ValueError, match="must not decrease"):
-        PresetOrigin("p", {"cost": Quantiles(usd(3), usd(2), usd(5))}, SOURCE)
-    PresetOrigin("p", {"cost": Quantiles(usd(2), usd(2), usd(5))}, SOURCE)
+        PresetOrigin("p", {"cost": Quantiles(usd(3), usd(2), usd(5))}, (SOURCE,))
+    PresetOrigin("p", {"cost": Quantiles(usd(2), usd(2), usd(5))}, (SOURCE,))
 
 
 def test_fitted_from_must_be_in_one_currency() -> None:
     eur = Money(Decimal(2), Currency("EUR"))
     with pytest.raises(ValueError, match="one currency"):
-        PresetOrigin("p", {"cost": Quantiles(usd(1), eur, usd(5))}, SOURCE)
+        PresetOrigin("p", {"cost": Quantiles(usd(1), eur, usd(5))}, (SOURCE,))
 
 
 def test_a_preset_lifetime_is_in_time_and_its_cost_in_money() -> None:
@@ -152,15 +152,15 @@ def test_a_preset_lifetime_is_in_time_and_its_cost_in_money() -> None:
 
 def test_a_preset_cost_and_its_fit_share_a_currency() -> None:
     eur = Money(Decimal(2), Currency("EUR"))
-    origin = PresetOrigin("p", {"cost": Quantiles(eur, eur, eur)}, SOURCE)
+    origin = PresetOrigin("p", {"cost": Quantiles(eur, eur, eur)}, (SOURCE,))
     with pytest.raises(ValueError, match="one currency"):
         make_preset(cost=_WithParams({"value": usd(25000)}), origin=origin)
 
 
 def test_estimates_default_to_empty_and_are_read_only() -> None:
-    assert PresetOrigin("p", {}, SOURCE).estimates == {}
+    assert PresetOrigin("p", {}, (SOURCE,)).estimates == {}
     given = {"lifetime": "range read as P10 and P90"}
-    origin = PresetOrigin("p", {}, SOURCE, given)
+    origin = PresetOrigin("p", {}, (SOURCE,), given)
     given.clear()
     assert origin.estimates == {"lifetime": "range read as P10 and P90"}
     with pytest.raises(TypeError):
@@ -170,10 +170,35 @@ def test_estimates_default_to_empty_and_are_read_only() -> None:
 def test_an_estimate_needs_a_note() -> None:
     for note in ("", "   "):
         with pytest.raises(ValueError, match="needs a note"):
-            PresetOrigin("p", {}, SOURCE, {"lifetime": note})
+            PresetOrigin("p", {}, (SOURCE,), {"lifetime": note})
 
 
 def test_an_estimate_must_name_lifetime_or_cost() -> None:
-    PresetOrigin("p", {}, SOURCE, {"lifetime": "a", "cost": "b"})
+    PresetOrigin("p", {}, (SOURCE,), {"lifetime": "a", "cost": "b"})
     with pytest.raises(ValueError, match="'price'"):
-        PresetOrigin("p", {}, SOURCE, {"price": "a"})
+        PresetOrigin("p", {}, (SOURCE,), {"price": "a"})
+
+
+def test_a_source_covers_lifetime_and_cost_unless_told_otherwise() -> None:
+    assert SOURCE.covers == ("lifetime", "cost")
+    assert Source("t", "https://example.com", date(2026, 1, 1), ("cost",)).covers == ("cost",)
+
+
+@pytest.mark.parametrize("covers", [(), ("price",)])
+def test_a_source_rejects_covering_nothing_or_an_unknown_assumption(
+    covers: tuple[str, ...],
+) -> None:
+    with pytest.raises(ValueError):
+        Source("t", "https://example.com", date(2026, 1, 1), covers)
+
+
+def test_an_origin_needs_sources_that_cover_the_lifetime_and_the_cost() -> None:
+    life = Source("DOE", "https://example.com/doe", date(2026, 1, 1), ("lifetime",))
+    price = Source("EIA", "https://example.com/eia", date(2026, 1, 1), ("cost",))
+    assert PresetOrigin("p", {}, (life, price)).sources == (life, price)
+    with pytest.raises(ValueError, match="cost"):
+        PresetOrigin("p", {}, (life,))
+    with pytest.raises(ValueError, match="lifetime"):
+        PresetOrigin("p", {}, (price,))
+    with pytest.raises(ValueError):
+        PresetOrigin("p", {}, ())

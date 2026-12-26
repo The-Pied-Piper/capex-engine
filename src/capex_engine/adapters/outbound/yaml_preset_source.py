@@ -13,6 +13,7 @@ import yaml
 
 from capex_engine.application.ports import PresetSource
 from capex_engine.domain.model import (
+    ASSUMPTIONS,
     CategoryId,
     Currency,
     Distribution,
@@ -160,18 +161,38 @@ def _distribution[T: (Duration, Money)](
     return built, fitted, note
 
 
-def _source(raw: object, where: _Where) -> Source:
-    item = _mapping(raw, where, "source", {"title", "url", "retrieved"})
+def _one_source(raw: object, where: _Where, field: str, listed: bool) -> Source:
+    item = _mapping(raw, where, field, {"title", "url", "retrieved", "covers"})
+    covers = ASSUMPTIONS
+    if "covers" in item:
+        names = item["covers"]
+        if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
+            raise where.error(
+                f"{field}.covers", f"expected a list such as [lifetime], got {names!r}"
+            )
+        covers = tuple(names)
+    elif listed:
+        raise where.error(f"{field}.covers", "missing (needed when source is a list)")
     try:
         return Source(
-            _text(_required(item, "title", where, "source."), where, "source.title"),
-            _text(_required(item, "url", where, "source."), where, "source.url"),
-            _date(_required(item, "retrieved", where, "source."), where, "source.retrieved"),
+            _text(_required(item, "title", where, f"{field}."), where, f"{field}.title"),
+            _text(_required(item, "url", where, f"{field}."), where, f"{field}.url"),
+            _date(_required(item, "retrieved", where, f"{field}."), where, f"{field}.retrieved"),
+            covers,
         )
     except ValueError as exc:
         if isinstance(exc, PresetFileError):
             raise
-        raise where.error("source", str(exc)) from None
+        raise where.error(field, str(exc)) from None
+
+
+def _sources(raw: object, where: _Where) -> tuple[Source, ...]:
+    """One mapping backs the lifetime and the cost; a list has one entry per publisher."""
+    if isinstance(raw, list):
+        if not raw:
+            raise where.error("source", "expected at least one source")
+        return tuple(_one_source(item, where, f"source[{n}]", True) for n, item in enumerate(raw))
+    return (_one_source(raw, where, "source", False),)
 
 
 def _preset(raw: object, file: str, families: FamilyRegistry) -> Preset:
@@ -203,7 +224,7 @@ def _preset(raw: object, file: str, families: FamilyRegistry) -> Preset:
     except ValueError:
         known = ", ".join(r.value for r in Renewal)
         raise where.error("renewal", f"unknown renewal {renewal_text!r}; known: {known}") from None
-    source = _source(_required(item, "source", where), where)
+    sources = _sources(_required(item, "source", where), where)
     fitted_from = {
         key: fit for key, fit in (("lifetime", lifetime_fit), ("cost", cost_fit)) if fit is not None
     }
@@ -220,7 +241,7 @@ def _preset(raw: object, file: str, families: FamilyRegistry) -> Preset:
             cost=cost,
             cost_as_of=cost_as_of,
             renewal=renewal,
-            origin=PresetOrigin(preset_id, fitted_from, source, estimates),
+            origin=PresetOrigin(preset_id, fitted_from, sources, estimates),
             category=category,
         )
     except ValueError as exc:

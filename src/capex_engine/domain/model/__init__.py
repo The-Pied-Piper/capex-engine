@@ -14,6 +14,7 @@ from capex_engine.domain.model.forecast import PeriodDistribution, ReserveForeca
 from capex_engine.domain.model.inflation import CategoryInflation, InflationModel
 from capex_engine.domain.model.portfolio import Portfolio
 from capex_engine.domain.model.presets import (
+    ASSUMPTIONS,
     FittedFrom,
     PackInfo,
     Preset,
@@ -31,6 +32,7 @@ from capex_engine.domain.model.values import (
 )
 
 __all__ = [
+    "ASSUMPTIONS",
     "DAYS_PER_YEAR",
     "CapexEvent",
     "CategoryId",
