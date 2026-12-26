@@ -19,7 +19,7 @@ level. With inflation, the known gaps of architecture.md (step 4, "What the one 
 out") widen the quantiles, never the expected spend, which stays exact:
 
 - `PERIOD_GAP` (2%): per-period quantiles. One factor per period, though the factor moves by
-  about 3% across a year at 3%: measured up to 1.4% either way.
+  about 3% across a year at 3%: measured up to 1.4% either way, 2.0% in the 4% case.
 - `CUMULATIVE_GAP_80`: cumulative quantiles, issue #80. Pricing a cumulative window with one
   factor reads its upper quantiles low (7% at P95 and 9.5% at P99 for lifetimes of 8 to 14 years
   over 30 years at 3%, as the architecture says; this simulator measures 6.9% and 9.4%) and some
@@ -221,7 +221,7 @@ INFLATION: dict[str, tuple[Portfolio, int, float, float]] = {
         ),
         20,
         0.02,  # certain lifetimes: the rate is the only spread. A rate drawn for each event or
-        # unit separately instead of once would be 39 disagreements
+        # unit separately instead of once gives 16 or more disagreements
         0.05,  # measured 0.033: the 16-point rule matches the rate's moments, not its quantiles
     ),
     "cost dated two years before the start": (
