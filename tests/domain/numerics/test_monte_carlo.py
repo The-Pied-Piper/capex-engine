@@ -1,9 +1,10 @@
 """`forecast()` against a Monte Carlo simulation of the same model (the oracle of issue #19).
 
 The simulator is `monte_carlo.py`. Each case builds a `Portfolio`, runs `forecast()` at daily
-steps (the oracle is only meaningful there: monthly steps were measured up to about 1 percentage
-point off) and `simulate()` on the same model, and compares the two with `compare()`: the expected
-spend of every period, per period and cumulatively, and the P50, P90, P95 and P99 of every period.
+steps (the oracle is only meaningful there; the error of the coarser steps is measured in
+`test_time_step.py`) and `simulate()` on the same model, and compares the two with `compare()`:
+the expected spend of every period, per period and cumulatively, and the P50, P90, P95 and P99
+of every period.
 
 Budget and seed: every case plays `PATHS` (200,000) paths from `SEED`. A case takes about 0.2 to
 10 s for the pipeline and under a second to a few seconds for the simulator on one core, so the
