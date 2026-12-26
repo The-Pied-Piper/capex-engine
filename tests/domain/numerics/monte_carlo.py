@@ -308,9 +308,8 @@ class Tolerance:
 
     `cumulative_gap`: the extra relative gap allowed, either way, on the *quantiles* of
     cumulative spend. It is 0 except for the cases that inflation affects (issue #80): the
-    pipeline scales a cumulative window by one inflation factor, which keeps the mean exact
-    and reads the upper quantiles low (and some middle ones high, where the count of
-    replacements by a date and the dates they fall on go together). It never applies to an
+    pipeline prices a cumulative window by date on time bins and a private money grid, which
+    keeps the mean exact and moves the quantiles by up to a few percent. It never applies to an
     expected spend.
 
     `period_gap`: the same, for the quantiles of per-period spend with inflation. The pipeline

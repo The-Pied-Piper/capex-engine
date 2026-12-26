@@ -165,7 +165,7 @@ CASES: dict[str, tuple[PortfolioDraft, int, Tolerance]] = {
             ),
         ),
         20,
-        Tolerance(period_gap=PERIOD_GAP, cumulative_gap=0.06),  # measured 0.04
+        Tolerance(period_gap=PERIOD_GAP, cumulative_gap=0.03),
     ),
 }
 

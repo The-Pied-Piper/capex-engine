@@ -22,7 +22,7 @@ level. With inflation the expected spend stays exact, and the quantiles are held
   about 3% across a year at 3%: measured up to 1.4% either way, 2.0% in the 4% case.
 - `CUMULATIVE_GAP` (3%): cumulative quantiles, which are priced by date (issue #80; measured
   within 2% in every case). Before that, one factor read the upper quantiles of cumulative spend
-  7% to 19% low for the cases of issue #80.
+  7% to 29% low for the cases of issue #80.
 
 Findings are not hidden: a disagreement beyond these tolerances in any other case is a failure.
 """
@@ -275,6 +275,16 @@ INFLATION |= {
         portfolio(event("a", UniformLifetime(days(2000), days(2600))), rate="0.05"),
         30,
         PERIOD_GAP,
+    ),
+    "long horizon (Weibull shape 3, scale 6 years, 60 years, 5%)": (
+        portfolio(event("a", Weibull(3.0, years(6))), rate="0.05"),
+        60,
+        PERIOD_GAP,
+    ),
+    "high uncertain rate (Weibull shape 3, scale 8 years, uniform 0% to 15%)": (
+        portfolio(event("a", Weibull(3.0, years(8))), rate=UniformRate(Rate("0"), Rate("0.15"))),
+        30,
+        0.05,  # the 16-point rule matches the rate's moments, not its quantiles
     ),
     "early failures (Weibull shape 0.5, scale 8 years, 5%)": (
         portfolio(event("a", Weibull(0.5, years(8))), rate="0.05"),

@@ -38,7 +38,7 @@ from capex_engine.domain.numerics.discretiser import Lifetimes
 from capex_engine.domain.numerics.portfolio import convolve_windows
 from capex_engine.domain.numerics.window import SpendWindow
 
-MONEY_POINTS = 4096
+MONEY_POINTS = 16384
 """The points of the private money grid the biggest spend of one asset is put on."""
 
 _AT_ONCE = 0.3
@@ -112,7 +112,7 @@ def bin_width(lifetimes: Lifetimes, widest: int) -> int:
 def is_narrow(lifetimes: Lifetimes) -> bool:
     """Whether both lifetimes are certain: all but 1e-6 of each on one point. The number of
     replacements by any date is then certain too, and the one factor of step 4 is exact, so
-    `forecast()` prices such an asset by count whatever the setting. A lifetime on even two
+    `forecast()` prices such an asset by count. A lifetime on even two
     neighbouring points is not certain: a period end between them makes the count uncertain."""
     return all(_spread(pmf.probabilities) == 0 for pmf in (lifetimes.first, lifetimes.later))
 

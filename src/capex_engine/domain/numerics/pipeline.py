@@ -399,8 +399,8 @@ def _blend_dated(
         binned = None if is_narrow(one) else bin_lifetimes(one, bin_width(one, widest))
         if binned is None:
             # A lifetime that is certain has no gap to close (one factor is exact for it), and
-            # one that fails early and often cannot be binned: both are priced by count, as
-            # `AVERAGE` does.
+            # one that ends on the first point of the grid too often cannot be binned: both are
+            # priced by count.
             by_count = [
                 period.cumulative
                 for period in asset_spend_by_period(
