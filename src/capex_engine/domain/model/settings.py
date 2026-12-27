@@ -6,8 +6,8 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
+from capex_engine.base.values import Currency, Duration, Money
 from capex_engine.domain.model.enums import Period, Step, View
-from capex_engine.domain.model.values import Currency, Duration, Money
 
 
 @dataclass(frozen=True, slots=True)

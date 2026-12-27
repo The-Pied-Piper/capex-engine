@@ -1,9 +1,9 @@
 from decimal import Decimal
 
 from capex_engine import registrations
-from capex_engine.distributions.dirac.kernel import DiracKernel
-from capex_engine.distributions.lognormal.kernel import LognormalKernel
-from capex_engine.distributions.weibull.kernel import WeibullKernel
+from capex_engine.distributions.dirac.numerics import DiracKernel
+from capex_engine.distributions.lognormal.numerics import LognormalKernel
+from capex_engine.distributions.weibull.numerics import WeibullKernel
 from capex_engine.domain.model import Duration, Rate, Renewal
 
 

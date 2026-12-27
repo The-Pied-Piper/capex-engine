@@ -2,7 +2,8 @@ from decimal import Decimal
 
 import pytest
 
-from capex_engine.distributions.dirac.model import Dirac, DiracFamily
+from capex_engine.base.families.dirac import Dirac
+from capex_engine.distributions.dirac.forecast import DiracFamily
 from capex_engine.domain.model import (
     Currency,
     Distribution,

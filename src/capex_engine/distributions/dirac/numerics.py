@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from capex_engine.distributions.dirac.model import Dirac, DiracValue
+from capex_engine.base.families.dirac import Dirac, DiracValue
 from capex_engine.domain.model import Distribution, Duration, Money
 from capex_engine.domain.numerics import Grid, Pmf, Unit
 

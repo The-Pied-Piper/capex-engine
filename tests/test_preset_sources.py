@@ -93,7 +93,7 @@ def check_packs(packs: PresetPacks, families: FamilyRegistry) -> list[str]:
     A pack file that fails to load gives one message, since nothing can be read from it.
     """
     try:
-        source = YamlPresetSource(packs.roots(), families)
+        source = YamlPresetSource(packs.roots())
     except PresetFileError as exc:  # a missing source or blank estimate note fails to load
         return [str(exc)]
     problems: list[str] = []

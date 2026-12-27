@@ -2,7 +2,7 @@
 
 Accepted by the owner on 2026-12-27. This is the reference design for milestone 8, “Two hexagons and parallel compute”. `docs/architecture.md` still describes the engine as it is on `main`.
 
-This is the top-level design: what each piece is in hexagonal terms, who owns it, and what data crosses each boundary. It follows the 14-step flow the owner set on 2026-12-27: adapters convert between DTOs and domain values, and neither service ever sees a DTO. The module layout and the import-linter rules for it are at the end. Nothing is built yet.
+This is the top-level design: what each piece is in hexagonal terms, who owns it, and what data crosses each boundary. It follows the 14-step flow the owner set on 2026-12-27: adapters convert between DTOs and domain values, and neither service ever sees a DTO. The module layout and the import-linter rules for it are at the end. Built so far: the shared base package (`capex_engine.base`, ticket #103). Nothing else is built yet.
 
 ## Terms used
 
@@ -77,7 +77,7 @@ Both hexagons import one small third part of the engine, the shared base, and it
 | --- | --- |
 | The basic value types both sides use: duration, money, currency, rate, and the kinds a parameter can have. Each value gives and takes its own plain form, such as a duration in whole days or money in the currency’s smallest unit | NumPy, grids, FFTs and everything that works on arrays. They stay in the compute domain |
 | Each distribution family’s definition: an immutable value with its family name, its typed parameters and its validity rules | Portfolios, events, settings, report periods and results. They stay in the forecast domain |
-| The interface every definition meets, with the single-number functions that define what the distribution means. Through it a definition also gives its family name and its named values with their kinds, which is what a mapping writes into a packet and what the compute side hashes for a key | Work units, compute requests, packets and every other type that exists for a port or for the wire |
+| The interface every definition meets, with the single-number functions that define what the distribution means. Through it a definition also gives its family name and its named values, and `kinds_of` gives their kinds (a function over the interface, so a definition written outside the base, such as a test double, needs no extra method). That is what a mapping writes into a packet and what the compute side hashes for a key | Work units, compute requests, packets and every other type that exists for a port or for the wire |
 | A fixed lookup that picks the family by its name and builds the definition from typed values. The definition checks itself as it is built | Fitting, reading files, presets. They stay in the forecast hexagon |
 
 It has no ports, no services, no I/O, no clock, and no NumPy. The lookup is a fixed table, and no composition root fills it. Four places call it, each where a distribution arrives as a name and values: the forecast hexagon’s distribution catalog, the compute-side packet mapping, the YAML preset adapter, and the request adapter in step 2. In the forecast hexagon only the distribution catalog imports it. No domain module and nothing in the compute hexagon imports it. The caller passes a family name and typed values, the lookup picks the family, and the definition checks itself as it is built. The code of every rule stays in the shared base or a hexagon. An adapter that gets an error from it turns the error into its own reply.

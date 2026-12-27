@@ -33,12 +33,12 @@ import pytest
 from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
-from capex_engine.distributions.dirac.kernel import DiracKernel
-from capex_engine.distributions.dirac.model import Dirac
-from capex_engine.distributions.lognormal.kernel import LognormalKernel
-from capex_engine.distributions.lognormal.model import Lognormal
-from capex_engine.distributions.weibull.kernel import WeibullKernel
-from capex_engine.distributions.weibull.model import Weibull
+from capex_engine.base.families.dirac import Dirac
+from capex_engine.base.families.lognormal import Lognormal
+from capex_engine.base.families.weibull import Weibull
+from capex_engine.distributions.dirac.numerics import DiracKernel
+from capex_engine.distributions.lognormal.numerics import LognormalKernel
+from capex_engine.distributions.weibull.numerics import WeibullKernel
 from capex_engine.domain.model import (
     CapexEvent,
     CategoryInflation,

@@ -1,11 +1,22 @@
-"""Domain model: pure-Python types, no arrays."""
+"""Domain model: pure-Python types, no arrays.
 
+The value types and the `Distribution` protocol are in the shared base (`capex_engine.base`) and
+are re-exported here so callers keep their imports.
+"""
+
+from capex_engine.base.distribution import Distribution, Param
+from capex_engine.base.values import (
+    DAYS_PER_YEAR,
+    CategoryId,
+    Currency,
+    Duration,
+    Money,
+    Rate,
+)
 from capex_engine.domain.model.distribution import (
-    Distribution,
     DistributionFamily,
     FamilyRegistry,
     Fit,
-    Param,
     Quantiles,
 )
 from capex_engine.domain.model.enums import Period, Renewal, Step, View
@@ -22,14 +33,6 @@ from capex_engine.domain.model.presets import (
     Source,
 )
 from capex_engine.domain.model.settings import ForecastSettings
-from capex_engine.domain.model.values import (
-    DAYS_PER_YEAR,
-    CategoryId,
-    Currency,
-    Duration,
-    Money,
-    Rate,
-)
 
 __all__ = [
     "ASSUMPTIONS",

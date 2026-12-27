@@ -10,18 +10,18 @@ from decimal import Decimal
 
 from capex_engine.adapters.outbound.preset_packs import PresetPacks
 from capex_engine.application.inputs import Defaults
-from capex_engine.distributions.dirac.kernel import DiracKernel
-from capex_engine.distributions.dirac.model import FAMILY as DIRAC
-from capex_engine.distributions.dirac.model import Dirac, DiracFamily
-from capex_engine.distributions.lognormal.kernel import LognormalKernel
-from capex_engine.distributions.lognormal.model import FAMILY as LOGNORMAL
-from capex_engine.distributions.lognormal.model import LognormalFamily
-from capex_engine.distributions.weibull.kernel import WeibullKernel
-from capex_engine.distributions.weibull.model import FAMILY as WEIBULL
-from capex_engine.distributions.weibull.model import WeibullFamily
+from capex_engine.base.lookup import build_distribution
+from capex_engine.distributions.dirac.forecast import DiracFamily
+from capex_engine.distributions.dirac.numerics import DiracKernel
+from capex_engine.distributions.lognormal.forecast import LognormalFamily
+from capex_engine.distributions.lognormal.numerics import LognormalKernel
+from capex_engine.distributions.weibull.forecast import WeibullFamily
+from capex_engine.distributions.weibull.numerics import WeibullKernel
 from capex_engine.domain.model import Duration, FamilyRegistry, Rate, Renewal
 from capex_engine.domain.numerics import KernelRegistry
 from capex_engine.packs import general, rental
+
+_DIRAC = DiracFamily().name
 
 PACKS = PresetPacks((general, rental))
 """The preset packs on offer, immutable.
@@ -34,7 +34,7 @@ once it ships its first `presets.yaml`; `trucking` is not listed yet.
 
 
 def families() -> FamilyRegistry:
-    """A new registry of every distribution family."""
+    """A new registry of the forecast half (fitting) of every distribution family."""
     registry = FamilyRegistry()
     registry.register(DiracFamily())
     registry.register(LognormalFamily())
@@ -45,18 +45,18 @@ def families() -> FamilyRegistry:
 def kernels() -> KernelRegistry:
     """A new registry of the kernel of every distribution family."""
     registry = KernelRegistry()
-    registry.register(DIRAC, DiracKernel())
-    registry.register(LOGNORMAL, LognormalKernel())
-    registry.register(WEIBULL, WeibullKernel())
+    registry.register(DiracFamily().name, DiracKernel())
+    registry.register(LognormalFamily().name, LognormalKernel())
+    registry.register(WeibullFamily().name, WeibullKernel())
     return registry
 
 
 def defaults() -> Defaults:
     """What a draft gets for each assumption it leaves empty."""
     return Defaults(
-        economy_inflation=Dirac(Rate(Decimal("0.02"))),
-        category_offset=Dirac(Rate(Decimal(0))),
-        current_age=Dirac(Duration(Decimal(0))),
+        economy_inflation=build_distribution(_DIRAC, {"value": Rate(Decimal("0.02"))}),
+        category_offset=build_distribution(_DIRAC, {"value": Rate(Decimal(0))}),
+        current_age=build_distribution(_DIRAC, {"value": Duration(Decimal(0))}),
         quantity=1,
         renewal=Renewal.LIKE_NEW,
     )
