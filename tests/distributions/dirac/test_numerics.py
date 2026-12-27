@@ -2,8 +2,8 @@ from decimal import Decimal
 
 import pytest
 
-from capex_engine.distributions.dirac.kernel import DiracKernel
-from capex_engine.distributions.dirac.model import Dirac
+from capex_engine.base.families.dirac import Dirac
+from capex_engine.distributions.dirac.numerics import DiracKernel
 from capex_engine.domain.model import Currency, Duration, Money, Rate
 from capex_engine.domain.numerics import Grid, Kernel, Unit
 

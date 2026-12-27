@@ -38,8 +38,8 @@ from typing import Any
 
 import pytest
 
-from capex_engine.distributions.dirac.model import Dirac
-from capex_engine.distributions.weibull.model import Weibull
+from capex_engine.base.families.dirac import Dirac
+from capex_engine.base.families.weibull import Weibull
 from capex_engine.domain.model import (
     CapexEvent,
     CategoryInflation,

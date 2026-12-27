@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from capex_engine.distributions.weibull.model import Weibull
+from capex_engine.base.families.weibull import Weibull
 from capex_engine.domain.model import Distribution, Duration
 from capex_engine.domain.numerics import Grid, Pmf, Unit
 

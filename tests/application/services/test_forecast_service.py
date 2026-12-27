@@ -7,8 +7,8 @@ import pytest
 from capex_engine.application.inputs import Defaults, EventDraft, InflationDraft, PortfolioDraft
 from capex_engine.application.services import ForecastService
 from capex_engine.application.services import forecast_service as module
-from capex_engine.distributions.dirac.kernel import DiracKernel
-from capex_engine.distributions.dirac.model import Dirac
+from capex_engine.base.families.dirac import Dirac
+from capex_engine.distributions.dirac.numerics import DiracKernel
 from capex_engine.domain.model import (
     CategoryInflation,
     Currency,

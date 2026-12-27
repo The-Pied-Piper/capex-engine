@@ -14,7 +14,7 @@ def build_forecaster() -> ForecastService:
 
 
 def build_families() -> FamilyRegistry:
-    """A new registry of every distribution family.
+    """A new registry of the families that can build and fit distributions.
 
     For callers that parse or write distributions (`from_params`, `params()`) or fit them
     (`fit_quantiles`) without importing registrations or plugins.
@@ -27,5 +27,5 @@ def build_preset_catalog() -> PresetCatalog:
 
     Raises `PresetFileError` if a pack file is invalid.
     """
-    source = YamlPresetSource(registrations.PACKS.roots(), registrations.families())
+    source = YamlPresetSource(registrations.PACKS.roots())
     return PresetCatalog(source)

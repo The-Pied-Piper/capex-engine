@@ -10,10 +10,10 @@ from typing import Any
 import numpy as np
 import pytest
 
-from capex_engine.distributions.dirac.kernel import DiracKernel
-from capex_engine.distributions.dirac.model import Dirac
-from capex_engine.distributions.weibull.kernel import WeibullKernel
-from capex_engine.distributions.weibull.model import Weibull
+from capex_engine.base.families.dirac import Dirac
+from capex_engine.base.families.weibull import Weibull
+from capex_engine.distributions.dirac.numerics import DiracKernel
+from capex_engine.distributions.weibull.numerics import WeibullKernel
 from capex_engine.domain.model import (
     CapexEvent,
     CategoryInflation,

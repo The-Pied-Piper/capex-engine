@@ -12,14 +12,13 @@ from typing import cast
 import yaml
 
 from capex_engine.application.ports import PresetSource
+from capex_engine.base.lookup import build_distribution, family_names
 from capex_engine.domain.model import (
     ASSUMPTIONS,
     CategoryId,
     Currency,
     Distribution,
-    DistributionFamily,
     Duration,
-    FamilyRegistry,
     FittedFrom,
     Money,
     PackInfo,
@@ -135,7 +134,7 @@ def _quantiles(raw: object, where: _Where, field: str, kind: type) -> FittedFrom
 
 
 def _distribution[T: (Duration, Money)](
-    raw: object, where: _Where, field: str, families: FamilyRegistry, kind: type[T]
+    raw: object, where: _Where, field: str, kind: type[T]
 ) -> tuple[Distribution[T], FittedFrom | None, str | None]:
     """Build one assumption. `kind` is `Duration` or `Money`, the value type it must have."""
     item = _mapping(raw, where, field, {"family", "params", "fitted_from", "estimate"})
@@ -146,12 +145,11 @@ def _distribution[T: (Duration, Money)](
     params: dict[str, Param] = {
         str(key): _value(value, where, f"{field}.params.{key}") for key, value in params_raw.items()
     }
-    if name not in families:
-        known = ", ".join(sorted(families)) or "none"
+    if name not in family_names():
+        known = ", ".join(family_names())
         raise where.error(f"{field}.family", f"unknown family {name!r}; registered: {known}")
-    family: DistributionFamily[T] = families.get(name)
     try:
-        built: Distribution[T] = family.from_params(params)
+        built: Distribution[T] = build_distribution(name, params)
     except ValueError as exc:
         raise where.error(f"{field}.params", str(exc)) from None
     fitted = None
@@ -195,7 +193,7 @@ def _sources(raw: object, where: _Where) -> tuple[Source, ...]:
     return (_one_source(raw, where, "source", False),)
 
 
-def _preset(raw: object, file: str, families: FamilyRegistry) -> Preset:
+def _preset(raw: object, file: str) -> Preset:
     where = _Where(file)
     if not isinstance(raw, Mapping):
         raise where.error("presets", f"expected each preset to be a mapping, got {raw!r}")
@@ -212,11 +210,9 @@ def _preset(raw: object, file: str, families: FamilyRegistry) -> Preset:
     if "category" in item:
         category = _text(item["category"], where, "category")
     lifetime, lifetime_fit, lifetime_note = _distribution(
-        _required(item, "lifetime", where), where, "lifetime", families, Duration
+        _required(item, "lifetime", where), where, "lifetime", Duration
     )
-    cost, cost_fit, cost_note = _distribution(
-        _required(item, "cost", where), where, "cost", families, Money
-    )
+    cost, cost_fit, cost_note = _distribution(_required(item, "cost", where), where, "cost", Money)
     cost_as_of = _date(_required(item, "cost_as_of", where), where, "cost_as_of")
     renewal_text = _text(_required(item, "renewal", where), where, "renewal")
     try:
@@ -249,7 +245,9 @@ def _preset(raw: object, file: str, families: FamilyRegistry) -> Preset:
 
 
 class YamlPresetSource(PresetSource):
-    """Reads each pack folder in `roots` (its `presets.yaml`) and builds presets through `families`.
+    """Reads each pack folder in `roots` (its `presets.yaml`) and builds presets.
+
+    Each distribution comes from the shared base lookup.
 
     A root is a folder as `importlib.resources.files` gives it, so a pack shipped as package
     data works from an installed wheel as well as from a checkout. Every file is read and checked
@@ -257,19 +255,17 @@ class YamlPresetSource(PresetSource):
     `PresetFileError` naming the file, the preset id and the field.
     """
 
-    def __init__(self, roots: Iterable[Traversable], families: FamilyRegistry) -> None:
+    def __init__(self, roots: Iterable[Traversable]) -> None:
         self._packs: dict[str, tuple[PackInfo, tuple[Preset, ...]]] = {}
         for root in roots:
             file = f"{root.name}/{PRESETS_FILE}"
-            info, presets = self._read(root / PRESETS_FILE, file, families)
+            info, presets = self._read(root / PRESETS_FILE, file)
             if info.name in self._packs:
                 raise _Where(file).error("pack", f"pack {info.name!r} is defined twice")
             self._packs[info.name] = (info, presets)
 
     @staticmethod
-    def _read(
-        path: Traversable, file: str, families: FamilyRegistry
-    ) -> tuple[PackInfo, tuple[Preset, ...]]:
+    def _read(path: Traversable, file: str) -> tuple[PackInfo, tuple[Preset, ...]]:
         where = _Where(file)
         if not path.is_file():
             raise where.error("file", "not found")
@@ -285,7 +281,7 @@ class YamlPresetSource(PresetSource):
         raw_presets = _required(top, "presets", where)
         if not isinstance(raw_presets, list):
             raise where.error("presets", f"expected a list, got {raw_presets!r}")
-        presets = tuple(_preset(raw, file, families) for raw in raw_presets)
+        presets = tuple(_preset(raw, file) for raw in raw_presets)
         ids = [p.id for p in presets]
         for preset_id in ids:
             if ids.count(preset_id) > 1:

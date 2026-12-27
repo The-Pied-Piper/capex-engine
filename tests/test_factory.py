@@ -7,8 +7,8 @@ import pytest
 from capex_engine import registrations
 from capex_engine.adapters.outbound.preset_packs import PresetPacks
 from capex_engine.application.inputs import EventDraft, PortfolioDraft
-from capex_engine.distributions.dirac.model import Dirac
-from capex_engine.distributions.weibull.model import Weibull
+from capex_engine.base.families.dirac import Dirac
+from capex_engine.base.families.weibull import Weibull
 from capex_engine.domain.model import (
     Currency,
     DistributionFamily,
