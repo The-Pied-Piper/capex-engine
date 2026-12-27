@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from capex_engine.application.inputs import Defaults, EventDraft, InflationDraft, PortfolioDraft
+from capex_engine.compute.domain.kernel import KernelRegistry
+from capex_engine.compute.legacy_forecast import forecast
 from capex_engine.domain.model import (
     CapexEvent,
     CategoryInflation,
@@ -11,7 +13,6 @@ from capex_engine.domain.model import (
     Portfolio,
     ReserveForecast,
 )
-from capex_engine.domain.numerics import KernelRegistry, forecast
 
 
 class ForecastService:

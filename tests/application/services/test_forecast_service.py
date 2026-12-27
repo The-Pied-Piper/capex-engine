@@ -8,6 +8,7 @@ from capex_engine.application.inputs import Defaults, EventDraft, InflationDraft
 from capex_engine.application.services import ForecastService
 from capex_engine.application.services import forecast_service as module
 from capex_engine.base.families.dirac import Dirac
+from capex_engine.compute.domain.kernel import KernelRegistry
 from capex_engine.distributions.dirac.numerics import DiracKernel
 from capex_engine.domain.model import (
     CategoryInflation,
@@ -21,7 +22,6 @@ from capex_engine.domain.model import (
     Renewal,
     Source,
 )
-from capex_engine.domain.numerics import KernelRegistry
 
 USD = Currency("USD")
 SETTINGS = ForecastSettings(start=date(2030, 1, 1), horizon=Duration.from_years(3), currency=USD)

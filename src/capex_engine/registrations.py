@@ -11,13 +11,9 @@ from decimal import Decimal
 from capex_engine.adapters.outbound.preset_packs import PresetPacks
 from capex_engine.application.inputs import Defaults
 from capex_engine.distributions.dirac.forecast import DiracFamily
-from capex_engine.distributions.dirac.numerics import DiracKernel
 from capex_engine.distributions.lognormal.forecast import LognormalFamily
-from capex_engine.distributions.lognormal.numerics import LognormalKernel
 from capex_engine.distributions.weibull.forecast import WeibullFamily
-from capex_engine.distributions.weibull.numerics import WeibullKernel
 from capex_engine.domain.model import Duration, FamilyRegistry, Rate, Renewal
-from capex_engine.domain.numerics import KernelRegistry
 from capex_engine.packs import general, rental
 
 PACKS = PresetPacks((general, rental))
@@ -36,15 +32,6 @@ def families() -> FamilyRegistry:
     registry.register(DiracFamily())
     registry.register(LognormalFamily())
     registry.register(WeibullFamily())
-    return registry
-
-
-def kernels() -> KernelRegistry:
-    """A new registry of the kernel of every distribution family."""
-    registry = KernelRegistry()
-    registry.register(DiracFamily().name, DiracKernel())
-    registry.register(LognormalFamily().name, LognormalKernel())
-    registry.register(WeibullFamily().name, WeibullKernel())
     return registry
 
 

@@ -57,7 +57,7 @@ Repository = "https://github.com/The-Pied-Piper/capex-engine"
 Issues = "https://github.com/The-Pied-Piper/capex-engine/issues"
 
 # Not part of the package: a PEP 735 group stays out of the wheel metadata (an extra would not).
-# Only the cross-check test uses it. See tests/domain/numerics/test_aggregate_cross_check.py.
+# Only the cross-check test uses it. See tests/compute/domain/test_aggregate_cross_check.py.
 [dependency-groups]
 cross-check = ["aggregate>=2.1"]
 
@@ -115,12 +115,10 @@ ignore_imports = ["capex_engine.adapters.** -> capex_engine.application.ports"]
 
 [[tool.importlinter.contracts]]
 id = "model-stays-plain"
-name = "Numerics may use the model, never the reverse"
-type = "layers"
-layers = [
-    "capex_engine.domain.numerics",
-    "capex_engine.domain.model",
-]
+name = "The forecast model never imports the compute hexagon"
+type = "forbidden"
+source_modules = ["capex_engine.domain.model"]
+forbidden_modules = ["capex_engine.compute"]
 
 [[tool.importlinter.contracts]]
 id = "plugins-stay-plugins"
@@ -149,12 +147,12 @@ modules = [
 
 [[tool.importlinter.contracts]]
 id = "packs-are-data"
-name = "Packs never import distributions or numerics"
+name = "Packs never import distributions or the compute hexagon"
 type = "forbidden"
 source_modules = ["capex_engine.packs"]
 forbidden_modules = [
     "capex_engine.distributions",
-    "capex_engine.domain.numerics",
+    "capex_engine.compute",
 ]
 
 [[tool.importlinter.contracts]]
@@ -169,15 +167,21 @@ modules = [
 
 [[tool.importlinter.contracts]]
 id = "no-file-access"
-name = "No file access in the core"
+name = "No file, process or clock access in the core, the compute hexagon or the plugin halves"
 type = "forbidden"
 source_modules = [
     "capex_engine.domain",
     "capex_engine.application",
+    "capex_engine.compute",
+    "capex_engine.distributions",
 ]
 # import-linter can't name importlib.resources itself, so importlib as a whole is forbidden.
 # The builtin open() can't be caught by an import contract and is left to review.
-forbidden_modules = ["pathlib", "io", "importlib"]
+forbidden_modules = [
+    "pathlib", "io", "importlib", "os", "subprocess", "sys",
+    "multiprocessing", "concurrent", "threading", "asyncio",
+    "shutil", "tempfile", "glob", "socket", "urllib", "http", "sqlite3", "time", "logging",
+]
 
 [[tool.importlinter.contracts]]
 id = "yaml-only-in-adapters"
@@ -186,6 +190,8 @@ type = "forbidden"
 source_modules = [
     "capex_engine.domain",
     "capex_engine.application",
+    "capex_engine.compute",
+    "capex_engine.composition",
     "capex_engine.distributions",
     "capex_engine.packs",
     "capex_engine.registrations",
@@ -202,6 +208,7 @@ source_modules = [
     "capex_engine.domain",
     "capex_engine.application",
     "capex_engine.adapters",
+    "capex_engine.compute",
 ]
 forbidden_modules = [
     "capex_engine.distributions",
@@ -210,43 +217,41 @@ forbidden_modules = [
 
 [[tool.importlinter.contracts]]
 id = "forecast-halves-pure"
-name = "Forecast halves never import numerics halves or the numerics domain"
+name = "Forecast halves never import numerics halves or the compute hexagon"
 type = "forbidden"
 source_modules = ["capex_engine.distributions.*.forecast"]
 forbidden_modules = [
     "capex_engine.distributions.*.numerics",
-    "capex_engine.domain.numerics",
+    "capex_engine.compute",
 ]
 
 [[tool.importlinter.contracts]]
-id = "numpy-contained"
-name = "NumPy only in domain.numerics and numerics halves"
+id = "numpy-only-in-compute-domain"
+name = "NumPy only in the compute domain and the numerics halves"
 type = "forbidden"
 source_modules = [
     "capex_engine.base",
     "capex_engine.domain.model",
     "capex_engine.application",
     "capex_engine.adapters",
+    "capex_engine.compute.application",
+    "capex_engine.compute.legacy_forecast",
+    "capex_engine.composition",
     "capex_engine.registrations",
     "capex_engine.factory",
     "capex_engine.packs",
-    "capex_engine.distributions",
+    "capex_engine.distributions.*.forecast",
 ]
 forbidden_modules = ["numpy"]
 allow_indirect_imports = true
-ignore_imports = ["capex_engine.distributions.*.numerics -> numpy"]
-# Use `*.numerics.**` if a numerics half becomes a package.
 
 [[tool.importlinter.contracts]]
-id = "scipy-contained"
-name = "SciPy only in plugin kernels"
+id = "no-scipy"
+name = "SciPy nowhere"
 type = "forbidden"
 source_modules = ["capex_engine"]
 forbidden_modules = ["scipy"]
 allow_indirect_imports = true
-# SciPy is optional and unused in v1, so there is no ignore_imports yet (import-linter fails on
-# an ignore that matches nothing). When a kernel first needs SciPy, add
-# `ignore_imports = ["capex_engine.distributions.*.numerics -> scipy"]` in the same PR.
 
 # ---- The shared base (milestone 8, from docs/parallel-design/import-contracts.toml) ----
 
@@ -303,12 +308,14 @@ modules = ["capex_engine.base.families.*"]
 
 [[tool.importlinter.contracts]]
 id = "family-modules-stay-in-plugins"
-name = "Only the base and a plugin's own halves import a family definition"
+name = "Only the base and a plugin's own halves import a family definition, and the compute hexagon and composition roots import none"
 type = "forbidden"
 source_modules = [
     "capex_engine.domain",
     "capex_engine.application",
     "capex_engine.adapters",
+    "capex_engine.compute",
+    "capex_engine.composition",
     "capex_engine.registrations",
     "capex_engine.factory",
     "capex_engine.packs",
@@ -333,12 +340,14 @@ exhaustive = true
 
 [[tool.importlinter.contracts]]
 id = "lookup-only-in-yaml-adapter"
-name = "Only the YAML preset adapter imports the lookup (the other callers arrive with later tickets)"
+name = "Only the YAML preset adapter imports the lookup (the other callers arrive with later tickets); nothing in the compute hexagon does"
 type = "forbidden"
 source_modules = [
     "capex_engine.domain",
     "capex_engine.application",
     "capex_engine.adapters",
+    "capex_engine.compute",
+    "capex_engine.composition",
     "capex_engine.distributions",
     "capex_engine.packs",
     "capex_engine.registrations",
@@ -347,3 +356,191 @@ source_modules = [
 forbidden_modules = ["capex_engine.base.lookup"]
 allow_indirect_imports = true
 ignore_imports = ["capex_engine.adapters.outbound.yaml_preset_source -> capex_engine.base.lookup"]
+
+# ---- The compute hexagon (milestone 8, ticket #104; from docs/parallel-design/import-contracts.toml) ----
+
+[[tool.importlinter.contracts]]
+id = "compute-hexagon-closed"
+name = "The compute hexagon imports only itself, the shared base and NumPy"
+type = "forbidden"
+source_modules = ["capex_engine.compute"]
+forbidden_modules = [
+    "capex_engine.domain",
+    "capex_engine.application",
+    "capex_engine.distributions",
+    "capex_engine.packs",
+    "capex_engine.adapters",
+    "capex_engine.composition",
+    "capex_engine.registrations",
+    "capex_engine.factory",
+    "scipy",
+    "yaml",
+]
+# TEMPORARY (until ticket 5, #106 removes the old forecast() entry): the old entry builds the
+# compute requests from the forecast model.
+ignore_imports = ["capex_engine.compute.legacy_forecast -> capex_engine.domain.model"]
+
+[[tool.importlinter.contracts]]
+id = "compute-layers"
+name = "Compute: the domain never imports the application layer"
+type = "layers"
+layers = ["capex_engine.compute.application", "capex_engine.compute.domain"]
+
+[[tool.importlinter.contracts]]
+id = "compute-application-order"
+name = "Compute application: services use ports, ports use nothing above them"
+type = "layers"
+containers = ["capex_engine.compute.application"]
+layers = ["services", "ports"]
+exhaustive = true
+
+[[tool.importlinter.contracts]]
+id = "compute-ports-independent"
+name = "The compute driver port and driven port never import each other"
+type = "independence"
+modules = [
+    "capex_engine.compute.application.ports.driver",
+    "capex_engine.compute.application.ports.driven",
+]
+
+[[tool.importlinter.contracts]]
+id = "compute-driver-ports-shape"
+name = "The compute driver port is stage computing, nothing else"
+type = "layers"
+containers = ["capex_engine.compute.application.ports.driver"]
+layers = ["stage_computing"]
+exhaustive = true
+
+[[tool.importlinter.contracts]]
+id = "compute-driven-ports-shape"
+name = "The compute driven port is stage results, nothing else"
+type = "layers"
+containers = ["capex_engine.compute.application.ports.driven"]
+layers = ["stage_results"]
+exhaustive = true
+
+[[tool.importlinter.contracts]]
+id = "compute-port-names-published-values-only"
+name = "The compute driver port names only the compute domain's requests and results"
+type = "forbidden"
+source_modules = ["capex_engine.compute.application.ports.driver"]
+forbidden_modules = ["capex_engine.compute.domain", "capex_engine.base"]
+allow_indirect_imports = true
+ignore_imports = [
+    "capex_engine.compute.application.ports.driver.* -> capex_engine.compute.domain.requests",
+    "capex_engine.compute.application.ports.driver.* -> capex_engine.compute.domain.results",
+]
+unmatched_ignore_imports_alerting = "none"
+
+[[tool.importlinter.contracts]]
+id = "store-port-plain"
+name = "The store port holds no domain or shared-base type"
+type = "forbidden"
+source_modules = ["capex_engine.compute.application.ports.driven"]
+forbidden_modules = ["capex_engine.compute.domain", "capex_engine.base", "datetime", "decimal"]
+
+[[tool.importlinter.contracts]]
+id = "published-values-plain"
+name = "Compute requests and results import only shared-base values and definitions and plain standard-library types"
+type = "forbidden"
+source_modules = [
+    "capex_engine.compute.domain.requests",
+    "capex_engine.compute.domain.results",
+]
+forbidden_modules = ["*", "capex_engine.**"]
+as_packages = false
+ignore_imports = [
+    "capex_engine.compute.domain.* -> capex_engine.base.values",
+    "capex_engine.compute.domain.* -> capex_engine.base.distribution",
+    "capex_engine.compute.domain.* -> capex_engine.base.kinds",
+    "capex_engine.compute.domain.* -> dataclasses",
+    "capex_engine.compute.domain.* -> typing",
+    "capex_engine.compute.domain.* -> enum",
+    "capex_engine.compute.domain.* -> datetime",
+    "capex_engine.compute.domain.* -> __future__",
+    "capex_engine.compute.domain.* -> collections",
+    # the one adaptation: a request carries what stage 0 found, which `results` defines
+    "capex_engine.compute.domain.requests -> capex_engine.compute.domain.results",
+]
+unmatched_ignore_imports_alerting = "none"
+
+[[tool.importlinter.contracts]]
+id = "compute-store-driven-port-only"
+name = "The stage results store imports only its driven port"
+type = "forbidden"
+source_modules = ["capex_engine.adapters.compute.driven"]
+forbidden_modules = [
+    "capex_engine.compute.application.ports.driver",
+    "capex_engine.compute.domain",
+    "capex_engine.base",
+]
+
+[[tool.importlinter.contracts]]
+id = "compute-adapters-never-touch-forecast"
+name = "Compute-side adapters never import the forecast side"
+type = "forbidden"
+source_modules = ["capex_engine.adapters.compute"]
+forbidden_modules = [
+    "capex_engine.domain",
+    "capex_engine.application",
+    "capex_engine.adapters.outbound",
+]
+
+[[tool.importlinter.contracts]]
+id = "forecast-adapters-never-touch-compute"
+name = "Forecast-side adapters never import the compute hexagon or its adapters"
+type = "forbidden"
+source_modules = ["capex_engine.adapters.outbound"]
+forbidden_modules = ["capex_engine.compute", "capex_engine.adapters.compute"]
+
+[[tool.importlinter.contracts]]
+id = "numerics-halves-stay-compute"
+name = "A numerics half imports only the shared base, the compute domain and NumPy"
+type = "forbidden"
+source_modules = ["capex_engine.distributions.*.numerics"]
+forbidden_modules = [
+    "capex_engine.domain",
+    "capex_engine.application",
+    "capex_engine.compute.application",
+    "capex_engine.compute.legacy_forecast",
+    "capex_engine.distributions.*.forecast",
+    "capex_engine.adapters",
+    "capex_engine.composition",
+    "capex_engine.registrations",
+    "capex_engine.factory",
+    "capex_engine.packs",
+    "yaml",
+]
+
+[[tool.importlinter.contracts]]
+id = "compute-roots-stay-compute"
+name = "The compute side's composition roots never import the forecast side"
+type = "forbidden"
+source_modules = [
+    "capex_engine.composition.compute_registrations",
+    "capex_engine.composition.compute_factory",
+]
+forbidden_modules = [
+    "capex_engine.domain",
+    "capex_engine.application",
+    "capex_engine.adapters.outbound",
+    "capex_engine.distributions.*.forecast",
+    "capex_engine.packs",
+    "capex_engine.registrations",
+    "capex_engine.factory",
+]
+
+[[tool.importlinter.contracts]]
+id = "nothing-imports-composition"
+name = "Only a composition root imports a composition root"
+type = "forbidden"
+source_modules = [
+    "capex_engine.base",
+    "capex_engine.domain",
+    "capex_engine.application",
+    "capex_engine.compute",
+    "capex_engine.distributions",
+    "capex_engine.packs",
+    "capex_engine.adapters",
+]
+forbidden_modules = ["capex_engine.composition"]

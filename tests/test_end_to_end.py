@@ -1,7 +1,7 @@
 """The engine end to end (issue #24): drafts through the public entry points, and no NumPy out.
 
 `build_forecaster().forecast(draft, settings)` is run on a few representative drafts and compared
-with the Monte Carlo oracle of issue #19 (`tests/domain/numerics/monte_carlo.py`), at daily steps,
+with the Monte Carlo oracle of issue #19 (`tests/compute/domain/monte_carlo.py`), at daily steps,
 with the oracle's tolerances and the inflation allowances of `test_monte_carlo.py` (the known gap
 of issue #80; no new kind of allowance). The cases with inflation state their own figure for the
 cumulative quantiles where it differs from the general 3%. The oracle gets the portfolio the draft
@@ -45,7 +45,7 @@ from capex_engine.domain.model import (
     ReserveForecast,
 )
 from capex_engine.factory import build_forecaster
-from tests.domain.numerics.monte_carlo import (
+from tests.compute.domain.monte_carlo import (
     Tolerance,
     UniformRate,
     compare,
@@ -53,7 +53,7 @@ from tests.domain.numerics.monte_carlo import (
     period_ends,
     simulate,
 )
-from tests.domain.numerics.test_monte_carlo import PATHS, PERIOD_GAP, SEED
+from tests.compute.domain.test_monte_carlo import PATHS, PERIOD_GAP, SEED
 
 USD = Currency("USD")
 START = date(2030, 1, 1)

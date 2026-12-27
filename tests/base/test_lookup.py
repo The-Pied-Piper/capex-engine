@@ -7,6 +7,7 @@ from capex_engine.base.distribution import Distribution, kinds_of
 from capex_engine.base.kinds import Kind
 from capex_engine.base.lookup import build_distribution, family_names
 from capex_engine.base.values import Currency, Duration, Money, Rate
+from capex_engine.composition import compute_registrations
 
 Y = Duration.from_years
 
@@ -17,10 +18,10 @@ def test_the_lookup_lists_the_three_families() -> None:
 
 def test_every_family_in_the_lookup_has_both_plugin_halves_registered() -> None:
     fitting = registrations.families()
-    kernels = registrations.kernels()
+    kernels = compute_registrations.kernels()
     for name in family_names():
         assert name in fitting, f"{name} has no forecast half in registrations.families()"
-        assert name in kernels, f"{name} has no numerics half in registrations.kernels()"
+        assert name in kernels, f"{name} has no numerics half in compute_registrations.kernels()"
     assert sorted(fitting) == sorted(family_names())
     assert len(kernels) == len(family_names())
 

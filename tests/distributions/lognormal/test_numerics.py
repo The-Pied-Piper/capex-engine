@@ -6,9 +6,10 @@ import numpy as np
 import pytest
 
 from capex_engine.base.families.lognormal import Lognormal
+from capex_engine.compute.domain.grid import Grid, Unit
+from capex_engine.compute.domain.kernel import Kernel, KernelRegistry
 from capex_engine.distributions.lognormal.numerics import LognormalKernel
 from capex_engine.domain.model import Duration, Param
-from capex_engine.domain.numerics import Grid, Kernel, KernelRegistry, Unit
 
 Y = Duration.from_years
 
