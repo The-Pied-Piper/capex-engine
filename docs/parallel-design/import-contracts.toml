@@ -652,6 +652,9 @@ ignored_imports = [
     "capex_engine.compute.** -> __future__", "capex_engine.compute.** -> datetime", "capex_engine.compute.** -> collections",
     "capex_engine.compute.** -> enum", "capex_engine.compute.** -> types",
     "capex_engine.compute.application.services.** -> hashlib",
+    # added with ticket #104 (reasons in parallel-design.md): the stage key, money arithmetic, calendar periods
+    "capex_engine.compute.domain.** -> hashlib", "capex_engine.compute.domain.** -> decimal",
+    "capex_engine.compute.domain.** -> calendar", "capex_engine.compute.domain.** -> numbers",
     "capex_engine.compute.domain.** -> math", "capex_engine.compute.domain.** -> bisect",
     "capex_engine.compute.domain.** -> heapq", "capex_engine.compute.domain.** -> itertools",
     "capex_engine.distributions.*.* -> __future__", "capex_engine.distributions.*.* -> typing",
@@ -844,6 +847,10 @@ ignored_imports = [
     "capex_engine.adapters.forecast.driver.* -> decimal",
     "capex_engine.adapters.compute.driven.folder_stage_store -> pathlib",
     "capex_engine.adapters.compute.driven.folder_stage_store -> os",
+    # added with ticket #104: removing a run folder, a name for each writer, a lock
+    "capex_engine.adapters.compute.driven.folder_stage_store -> shutil",
+    "capex_engine.adapters.compute.driven.folder_stage_store -> uuid",
+    "capex_engine.adapters.compute.driven.memory_stage_store -> threading",
     "capex_engine.composition.* -> typing", "capex_engine.composition.* -> dataclasses",
     "capex_engine.composition.* -> __future__", "capex_engine.composition.* -> collections",
     "capex_engine.composition.* -> importlib", "capex_engine.composition.* -> os",
