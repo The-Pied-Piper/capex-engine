@@ -126,9 +126,9 @@ def test_quantity_costs_the_renewal_step_of_one_unit(monkeypatch: pytest.MonkeyP
     fifty = forecast(portfolio(event(lifetime=lifetime, quantity=50)), settings(), kernels())
     assert len(seen) == 2  # one call for each forecast, however many units
     assert (seen[0].at_least == seen[1].at_least).all()
-    # and the spend is that of 50 units: the mean is 50 times that of one, to 1e-8
+    # and the spend is that of 50 units: the mean is exactly 50 times that of one
     assert float(fifty.cumulative[-1].expected.amount) == pytest.approx(
-        50 * float(one.cumulative[-1].expected.amount), rel=1e-8
+        50 * float(one.cumulative[-1].expected.amount), rel=1e-9
     )
     assert fifty.cumulative[-1].quantile(0.5) > one.cumulative[-1].quantile(0.5)
 

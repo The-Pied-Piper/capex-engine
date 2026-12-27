@@ -317,13 +317,13 @@ class _DatedEvent:
     mean: NDArray[np.float64]  # the mean spend at each period end without inflation, in steps
 
 
-def _onto(window: SpendWindow, ratio: float, size: int, room: int, tolerance: float) -> SpendWindow:
+def _onto(window: SpendWindow, ratio: float, size: int, room: int) -> SpendWindow:
     """A window of an event's private money grid on the portfolio's grid of `size` points, cut at
     the `room` points that the grid leaves one unit of the event (its biggest spend, as the grid
     was sized): a private step covers several of the grid's, so the window can end above that,
     into the room of the other events, and the sum of them would pass the grid's end and be
     dropped. The bins can also place a replacement more than step 2 counted, which the room may
-    not hold: probability past it, beyond `tolerance`, is kept on its last point, so it still
+    not hold: probability past it is kept on its last point, so it still
     counts (that point reads as the most the room holds)."""
     size = min(size, room)
     scaled = scale_window(window, ratio, size, 1.0) if ratio > 1.0 else window
@@ -331,7 +331,7 @@ def _onto(window: SpendWindow, ratio: float, size: int, room: int, tolerance: fl
     if scaled.start + scaled.probabilities.size > size:  # the private grid is the grid's size
         scaled = SpendWindow(scaled.start, scaled.probabilities[: size - scaled.start])
         lost = window.total - scaled.total
-    if lost <= tolerance:
+    if lost <= 1e-15:  # rounding noise
         return scaled
     top = np.zeros(size - scaled.start)
     top[: scaled.probabilities.size] = scaled.probabilities
@@ -478,7 +478,7 @@ def _blend_dated(
             exact = ready.mean * np.asarray(period_factors(c, own, ends)[1])
             spends.append(
                 [
-                    _matched(_onto(w, ready.ratio, size, ready.room, tolerance), m)
+                    _matched(_onto(w, ready.ratio, size, ready.room), m)
                     for w, m in zip(windows, exact, strict=True)
                 ]
             )

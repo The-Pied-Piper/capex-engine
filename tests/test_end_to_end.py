@@ -4,7 +4,7 @@
 with the Monte Carlo oracle of issue #19 (`tests/domain/numerics/monte_carlo.py`), at daily steps,
 with the oracle's tolerances and the inflation allowances of `test_monte_carlo.py` (the known gap
 of issue #80; no new kind of allowance). The cases with inflation state their own figure for the
-cumulative quantiles, each the measured gap with a margin. The oracle gets the portfolio the draft
+cumulative quantiles where it differs from the general 3%. The oracle gets the portfolio the draft
 means, written out by hand: where a draft leaves age, quantity or renewal empty, the expected
 values here are the literals 0 days, 1 and "like new" (the registered defaults), so a changed
 default shows up as a disagreement.
@@ -179,7 +179,7 @@ def test_build_forecaster_matches_the_oracle(name: str) -> None:
 def test_uncertain_inflation_matches_the_oracle() -> None:
     """The portfolio of test_monte_carlo's "one uncertain rate shared by two events and three
     units" (certain lifetimes, so the rate is the only spread: a rate drawn per event or unit
-    instead of once for the path would disagree), with the same allowances."""
+    instead of once for the path would disagree), with tighter allowances (2%)."""
     draft = PortfolioDraft(
         (
             draft_event("a", Dirac(years(9)), quantity=3),
