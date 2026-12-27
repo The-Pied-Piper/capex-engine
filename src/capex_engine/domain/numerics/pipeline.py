@@ -112,8 +112,9 @@ def forecast(
 
     Identical units (`quantity`) share one computation of steps 1 to 4: `replacement_counts` is
     called once per event. `ValueError` is raised for a portfolio without events, two events
-    with one id, a `settings.tail_trim` too large for the portfolio (`6 * tail_trim * units`
-    more than `tail_tolerance`), and for whatever the steps raise (a grid too big, a rate of -100%).
+    with one id, a `settings.tail_trim` too large for the portfolio (above today's rule and with
+    `6 * tail_trim * units` more than `tail_tolerance`), and for whatever the steps raise (a grid
+    too big, a rate of -100%).
     """
     events = portfolio.events
     if not events:
@@ -158,10 +159,11 @@ def forecast(
         for e, c in zip(events, counts, strict=True)
     ]
     money = money_grid(bounds, settings.money_step, settings.currency)
-    trim = (
-        settings.tail_trim if settings.tail_trim is not None else min(tolerance * _TRIM, _MAX_TRIM)
-    )
-    if settings.tail_trim is not None and 6 * trim * sum(e.quantity for e in events) > tolerance:
+    usual = min(tolerance * _TRIM, _MAX_TRIM)
+    trim = usual if settings.tail_trim is None else settings.tail_trim
+    # a trim no bigger than today's rule is always allowed; a bigger one must keep its bound
+    # (6 * trim * units) inside the tolerance
+    if trim > usual and 6 * trim * sum(e.quantity for e in events) > tolerance:
         raise ValueError(
             f"tail_trim {trim} is too large for this portfolio: the probability it can cut, "
             f"6 * tail_trim * the number of units, must not pass tail_tolerance ({tolerance}); "

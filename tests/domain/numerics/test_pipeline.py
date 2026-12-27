@@ -695,6 +695,11 @@ def _tables(result: Any) -> list[list[float]]:
     return [[float(a.amount) for _, a in r.table] for r in (*result.per_period, *result.cumulative)]
 
 
+def test_an_explicit_trim_at_the_default_rule_is_accepted_for_any_portfolio() -> None:
+    many = portfolio(event("a", quantity=500))  # 6e-12 * 500 passes 1e-9, but the rule is today's
+    forecast(many, settings(tail_trim=1e-12), kernels())
+
+
 def test_the_default_trim_is_the_rule_it_always_was() -> None:
     p = portfolio(event("a", lifetime=Weibull(3.0, Duration.from_years(7)), quantity=5), rate=0.02)
     default = forecast(p, settings(money_step=usd(5)), kernels())
@@ -727,7 +732,7 @@ def test_a_trim_that_can_cut_more_than_the_tolerance_is_rejected_by_name() -> No
     many = portfolio(event("a", quantity=100))
     with pytest.raises(ValueError, match="tail_trim"):
         forecast(many, settings(tail_tolerance=1e-3, tail_trim=1e-3), kernels())
-    # the same trim on one unit is inside the limit (6e-4 is below 1e-3)
+    # a smaller trim on one unit is inside the limit (6e-4 is below 1e-3)
     forecast(portfolio(event("a")), settings(tail_tolerance=1e-3, tail_trim=1e-4), kernels())
 
 
