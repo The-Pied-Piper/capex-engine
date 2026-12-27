@@ -738,7 +738,7 @@ def test_a_trim_that_can_cut_more_than_the_tolerance_is_rejected_by_name() -> No
 
 def test_the_largest_accepted_trim_runs_and_a_larger_one_is_named_in_the_error() -> None:
     # 6 * trim * units may reach tail_tolerance; beyond it the cumulative view (which loses up to
-    # 150 times a trim) could fail with an error that names no setting
+    # about 200 times a trim) could fail with an error that names no setting
     life = Weibull(2.0, Duration.from_years(1))
     horizon = Duration.from_years(12)
     tol = 1e-9
@@ -756,21 +756,26 @@ def test_the_largest_accepted_trim_runs_and_a_larger_one_is_named_in_the_error()
 
 
 @pytest.mark.parametrize(("trim", "expected"), [(None, 1e-12), (0.0, 0.0), (3e-11, 3e-11)])
-def test_forecast_passes_the_setting_to_every_convolution(
+def test_forecast_passes_the_setting_to_every_stage_that_trims(
     monkeypatch: pytest.MonkeyPatch, trim: float | None, expected: float
 ) -> None:
-    seen: list[float] = []
-    original = pipeline.convolve_windows
+    seen: dict[str, set[float]] = {}
 
-    def spy(windows: Any, quantities: Any, size: int, trim: float) -> Any:
-        seen.append(trim)
-        return original(windows, quantities, size, trim)
+    def spy(name: str) -> None:
+        original = getattr(pipeline, name)
 
-    monkeypatch.setattr(pipeline, "convolve_windows", spy)
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
+            seen.setdefault(name, set()).add(args[-1] if "trim" not in kwargs else kwargs["trim"])
+            return original(*args, **kwargs)
+
+        monkeypatch.setattr(pipeline, name, wrapper)
+
+    for name in ("convolve_windows", "asset_spend_by_period", "dated_cumulative"):
+        spy(name)
     p = portfolio(event("a", lifetime=Weibull(3.0, Duration.from_years(7))), rate=0.02)
     forecast(p, settings(tail_trim=trim), kernels())
-    assert seen
-    assert set(seen) == {expected}
+    assert seen.keys() == {"convolve_windows", "asset_spend_by_period", "dated_cumulative"}
+    assert all(values == {expected} for values in seen.values())
 
 
 def test_inflation_is_applied_per_period_and_cumulatively_alike() -> None:
