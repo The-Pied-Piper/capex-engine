@@ -338,7 +338,7 @@ def _matched(window: SpendWindow, mean: float) -> SpendWindow:
     """`window` with its probabilities tilted, each by `exp(lambda * amount)` and then divided so
     that the total is what it was, to the `lambda` that gives it the mean `mean` (in grid steps).
 
-    The bins and the private grid move the mean of a spend priced by date a little, in the
+    The bins move the mean of a spend priced by date a little, in the
     probability of one more replacement or one fewer, not in the amount of any: a tilt corrects
     that where it is (a window of a few atoms stays a few atoms; scaling the amounts would split
     every atom over two grid points). `lambda` is found by Newton's method, for which the mean

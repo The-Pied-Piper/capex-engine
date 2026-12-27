@@ -20,7 +20,8 @@ errors, and each quantile within 1% of a band of four standard errors in probabi
 level. With inflation the expected spend stays exact, and the quantiles are held to:
 
 - `PERIOD_GAP` (2%): per-period quantiles. One factor per period, though the factor moves by
-  about 3% across a year at 3%: measured up to 1.4% either way, 2.0% in the 4% case.
+  about 3% across a year at 3%: measured up to 1.4% either way at 3% or less, 2.0% in the 4%
+  case and 2.7% in the 5% cases (the comparison allows 1% of rounding on top).
 - `CUMULATIVE_GAP` (3%): cumulative quantiles, which are priced by date (issue #80; measured
   at most 0.6% in most cases, 2.4% for the shared uncertain rate (the 16-point rule) and 3.4%
   in the worst, 80 years at 5%, beyond the simulation's
