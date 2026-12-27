@@ -10,7 +10,6 @@ from decimal import Decimal
 
 from capex_engine.adapters.outbound.preset_packs import PresetPacks
 from capex_engine.application.inputs import Defaults
-from capex_engine.base.lookup import build_distribution
 from capex_engine.distributions.dirac.forecast import DiracFamily
 from capex_engine.distributions.dirac.numerics import DiracKernel
 from capex_engine.distributions.lognormal.forecast import LognormalFamily
@@ -20,8 +19,6 @@ from capex_engine.distributions.weibull.numerics import WeibullKernel
 from capex_engine.domain.model import Duration, FamilyRegistry, Rate, Renewal
 from capex_engine.domain.numerics import KernelRegistry
 from capex_engine.packs import general, rental
-
-_DIRAC = DiracFamily().name
 
 PACKS = PresetPacks((general, rental))
 """The preset packs on offer, immutable.
@@ -53,10 +50,11 @@ def kernels() -> KernelRegistry:
 
 def defaults() -> Defaults:
     """What a draft gets for each assumption it leaves empty."""
+    dirac = DiracFamily()
     return Defaults(
-        economy_inflation=build_distribution(_DIRAC, {"value": Rate(Decimal("0.02"))}),
-        category_offset=build_distribution(_DIRAC, {"value": Rate(Decimal(0))}),
-        current_age=build_distribution(_DIRAC, {"value": Duration(Decimal(0))}),
+        economy_inflation=dirac.from_params({"value": Rate(Decimal("0.02"))}),
+        category_offset=dirac.from_params({"value": Rate(Decimal(0))}),
+        current_age=dirac.from_params({"value": Duration(Decimal(0))}),
         quantity=1,
         renewal=Renewal.LIKE_NEW,
     )

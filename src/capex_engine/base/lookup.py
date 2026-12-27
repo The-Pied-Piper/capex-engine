@@ -8,16 +8,19 @@ The definition checks itself as it is built, so a value it rejects raises here.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+from types import MappingProxyType
 from typing import Never, cast
 
 from capex_engine.base.distribution import Distribution, Param
 from capex_engine.base.families import dirac, lognormal, weibull
 
-_FAMILIES: Mapping[str, Callable[[Mapping[str, Param]], Distribution[Never]]] = {
-    dirac.FAMILY: dirac.Dirac.from_params,
-    lognormal.FAMILY: lognormal.Lognormal.from_params,
-    weibull.FAMILY: weibull.Weibull.from_params,
-}
+_FAMILIES: Mapping[str, Callable[[Mapping[str, Param]], Distribution[Never]]] = MappingProxyType(
+    {
+        dirac.FAMILY: dirac.Dirac.from_params,
+        lognormal.FAMILY: lognormal.Lognormal.from_params,
+        weibull.FAMILY: weibull.Weibull.from_params,
+    }
+)
 
 
 def family_names() -> tuple[str, ...]:

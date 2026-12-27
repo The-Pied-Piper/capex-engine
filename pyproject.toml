@@ -299,11 +299,7 @@ exhaustive = true
 id = "base-families-independent"
 name = "Family definitions in the shared base never import each other"
 type = "independence"
-modules = [
-    "capex_engine.base.families.dirac",
-    "capex_engine.base.families.weibull",
-    "capex_engine.base.families.lognormal",
-]
+modules = ["capex_engine.base.families.*"]
 
 [[tool.importlinter.contracts]]
 id = "family-modules-stay-in-plugins"
@@ -334,3 +330,20 @@ type = "layers"
 containers = ["capex_engine.distributions.*"]
 layers = ["forecast | numerics"]
 exhaustive = true
+
+[[tool.importlinter.contracts]]
+id = "lookup-only-in-yaml-adapter"
+name = "Only the YAML preset adapter imports the lookup (the other callers arrive with later tickets)"
+type = "forbidden"
+source_modules = [
+    "capex_engine.domain",
+    "capex_engine.application",
+    "capex_engine.adapters",
+    "capex_engine.distributions",
+    "capex_engine.packs",
+    "capex_engine.registrations",
+    "capex_engine.factory",
+]
+forbidden_modules = ["capex_engine.base.lookup"]
+allow_indirect_imports = true
+ignore_imports = ["capex_engine.adapters.outbound.yaml_preset_source -> capex_engine.base.lookup"]

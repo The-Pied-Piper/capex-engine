@@ -67,4 +67,4 @@ class Dirac[T: DiracValue]:
         value = params["value"]
         if not isinstance(value, Duration | Money | Rate):
             raise ValueError(f"dirac value must be a Duration, Money or Rate, got {type(value)}")
-        return Dirac[DiracValue](value)
+        return Dirac(value)

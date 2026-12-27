@@ -73,3 +73,5 @@ def test_kinds_of_names_the_kind_of_each_value() -> None:
         "dirac", {"value": Money(Decimal(5), Currency("USD"))}
     )
     assert kinds_of(money) == {"value": Kind.MONEY}
+    rate: Distribution[Rate] = build_distribution("dirac", {"value": Rate(Decimal("0.02"))})
+    assert kinds_of(rate) == {"value": Kind.RATE}
