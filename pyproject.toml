@@ -494,7 +494,6 @@ ignore_imports = [
     "capex_engine.adapters.outbound.stage_forecast_runner -> capex_engine.compute.application.ports.driver.stage_computing",
     "capex_engine.adapters.outbound.stage_forecast_runner -> capex_engine.compute.domain.requests",
     "capex_engine.adapters.outbound.stage_forecast_runner -> capex_engine.compute.domain.results",
-    "capex_engine.adapters.outbound.stage_forecast_runner -> capex_engine.compute.domain.periods",
 ]
 
 [[tool.importlinter.contracts]]

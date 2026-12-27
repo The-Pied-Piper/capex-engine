@@ -249,6 +249,7 @@ def size_grids(request: Stage0Request, kernels: KernelRegistry) -> GridDescripti
         points=points,
         factors=tuple(factors),
         replacements=sum(b.replacements for b in bounds),  # counted for every unit
+        periods=len(line.periods),
     )
 
 
@@ -488,11 +489,22 @@ def total_report_date(request: Stage2Request, loaded: Mapping[str, Stage1Output]
     ids = [i for part in groups[0] for i in part.asset_ids]
     if any([i for part in group for i in part.asset_ids] != ids for group in groups):
         raise ValueError("every inflation point must name the same assets in the same order")
+    keys = [part.key for part in request.parts]
+    if len(set(keys)) != len(keys):
+        raise ValueError("a stage 1 result is named twice")
+    if any(part.weight < 0 or part.weight != group[0].weight for group in groups for part in group):
+        raise ValueError("the parts of one inflation point need the same, non-negative weight")
     if abs(sum(group[0].weight for group in groups) - 1.0) > 1e-9:
         raise ValueError("the weights of the inflation points must add up to 1")
     cumulative = request.view is View.CUMULATIVE
     has_own = True if cumulative else line.owned[j]
     k = line.owner[j]
+    if has_own and any(
+        (request.view, k) not in loaded[part.key].windows
+        or (request.view, k) not in loaded[part.key].means
+        for part in request.parts
+    ):
+        raise ValueError("a stage 1 result does not hold the view or period asked for")
     if has_own:
         total = np.zeros(size)
         mean = np.zeros(len(ids))

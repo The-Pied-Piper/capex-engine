@@ -52,7 +52,11 @@ class FolderStageStore:
                 f"cannot read {key!r} of run {run_id!r}: {error}"
             ) from error
         header, _, data = content.partition(b"\n")
-        return StoredStage(tuple(int(n) for n in header.decode().split(",") if n), data)
+        try:
+            shape = tuple(int(n) for n in header.decode().split(",") if n)
+        except ValueError as error:  # also a damaged file that is not text
+            raise StageResultStoreError(f"{key!r} of run {run_id!r} is damaged") from error
+        return StoredStage(shape, data)
 
     def remove_run(self, run_id: str) -> None:
         run = self._run(run_id)
@@ -69,5 +73,5 @@ class FolderStageStore:
 
 def _name(text: str) -> str:
     if not text or not all(c.isascii() and (c.isalnum() or c in "-_") for c in text):
-        raise ValueError(f"{text!r} is not a plain name (letters, digits, - and _ only)")
+        raise StageResultStoreError(f"{text!r} is not a plain name (letters, digits, - and _ only)")
     return text

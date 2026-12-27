@@ -51,6 +51,7 @@ class GridDescription:
     points: tuple[InflationPoint, ...]
     factors: tuple[AssetFactors, ...]
     replacements: int
+    periods: int  # how many report periods the forecast has
 
 
 @dataclass(frozen=True, slots=True)

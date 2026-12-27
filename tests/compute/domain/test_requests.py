@@ -57,7 +57,7 @@ def assert_plain(value: Any, where: str = "value") -> None:
 POINT = InflationPoint(1.0, 0.03, (("roof", 0.01),))
 MONEY = MoneyGrid(100.0, 5000)
 FACTORS = AssetFactors(0.9, 1.4, 1.5)
-GRIDS = GridDescription(MONEY, (POINT,), (FACTORS,), 3)
+GRIDS = GridDescription(MONEY, (POINT,), (FACTORS,), 3, 4)
 TABLE = PeriodTable(
     date(2030, 1, 1),
     date(2030, 12, 31),

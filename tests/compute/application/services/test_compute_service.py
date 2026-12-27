@@ -387,6 +387,30 @@ def test_stage_2_refuses_parts_that_do_not_fit_together(tmp_path: Path) -> None:
 
     assert "add up to 1" in total(Stage1Part(key, 0, 0.5, ("a",)))
     assert "same assets" in total(Stage1Part(key, 0, 0.5, ("a",)), Stage1Part(key, 1, 0.5, ("b",)))
+    assert "twice" in total(Stage1Part(key, 0, 0.5, ("a",)), Stage1Part(key, 1, 0.5, ("a",)))
+    assert "non-negative" in total(Stage1Part(key, 0, -1.0, ("a",)))
+
+
+def test_stage_2_refuses_a_stage_1_result_without_the_view(tmp_path: Path) -> None:
+    service = folder_service(tmp_path)
+    only = settings(views=frozenset({View.CUMULATIVE}))
+    run_stages(service, (asset("a"),), inflation(), only)
+    key = next((tmp_path / RUN).iterdir()).name
+    grids = service.size_grids(Stage0Request(RUN, only, (asset("a"),), inflation())).grids
+    assert grids is not None
+    both = settings(views=frozenset({View.CUMULATIVE, View.PER_PERIOD}))
+    result = service.total_report_date(
+        Stage2Request(
+            RUN,
+            both,
+            grids.money,
+            grids.replacements,
+            0,
+            View.PER_PERIOD,
+            (Stage1Part(key, 0, 1.0, ("a",)),),
+        )
+    )
+    assert "view or period" in str(result.error)
 
 
 def test_settings_check_themselves() -> None:

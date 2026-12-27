@@ -75,7 +75,7 @@ def test_a_name_cannot_point_out_of_the_folder(tmp_path: Path, name: str) -> Non
         lambda: store.load("run", name),
         lambda: store.remove_run(name),
     ):
-        with pytest.raises(ValueError, match="plain name"):
+        with pytest.raises(StageResultStoreError, match="plain name"):
             call()
     assert not (tmp_path / "root").exists()
 
@@ -116,3 +116,11 @@ def test_two_writers_of_one_key_do_not_share_a_temporary_file(tmp_path: Path) ->
     store.save("run", "key", STORED)
     store.save("run", "key", STORED)
     assert [p.name for p in (tmp_path / "run").iterdir()] == ["key"]
+
+
+def test_a_damaged_file_raises_the_port_error(tmp_path: Path) -> None:
+    store = FolderStageStore(tmp_path)
+    store.save("run", "k", STORED)
+    (tmp_path / "run" / "k").write_bytes(b"\xff\xfe\nxx")
+    with pytest.raises(StageResultStoreError):
+        store.load("run", "k")

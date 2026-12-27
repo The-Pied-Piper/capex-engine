@@ -1,7 +1,9 @@
 """The driven port for keeping stage results.
 
 A stage result is kept in plain form: bytes with their shape, under a run id and a key. The port
-names no domain type and no technology.
+names no domain type and no technology. A run id and a key are plain
+names (letters, digits, `-` and `_`); any other name, and any failure to keep, read or remove, is
+a `StageResultStoreError`.
 """
 
 from __future__ import annotations

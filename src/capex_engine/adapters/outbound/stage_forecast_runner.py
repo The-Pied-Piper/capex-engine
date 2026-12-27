@@ -12,7 +12,6 @@ from __future__ import annotations
 import uuid
 
 from capex_engine.compute.application.ports.driver.stage_computing import StageComputing
-from capex_engine.compute.domain.periods import timeline
 from capex_engine.compute.domain.requests import (
     AssetRequest,
     CategoryOffset,
@@ -89,7 +88,7 @@ class StageForecastRunner:
             parts.append(Stage1Part(priced.key, index, point.weight, tuple(a.id for a in assets)))
         totals: dict[View, list[PeriodDistribution]] = {v: [] for v in stage_settings.views}
         for view in totals:
-            for period in range(len(timeline(stage_settings).periods)):
+            for period in range(grids.periods):
                 total = stages.total_report_date(
                     Stage2Request(
                         run,
