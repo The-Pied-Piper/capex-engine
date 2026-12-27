@@ -1,4 +1,4 @@
-"""`Pmf`: probabilities on a `Grid`. It wraps an array and never leaves `domain.numerics`
+"""`Pmf`: probabilities on a `Grid`. It wraps an array and never leaves `compute.domain`
 and the plugin kernels."""
 
 from __future__ import annotations

@@ -98,7 +98,7 @@ tail (99.9%, 99.95%, 99.98%, 99.99% and so on to 1 - 1e-9), where reserves are r
 
 @dataclass(frozen=True, slots=True)
 class _DatedEvent:
-    """What `_blend_dated` prepares once for an event: its binned lifetimes and its cost on the
+    """What `_price_cumulative` prepares once for an event: its binned lifetimes and its cost on the
     private money grid (`private` points, `ratio` fine steps to a private one), or, for a
     certain lifetime, its cumulative spend built by count (`by_count`, one window per period end).
     """

@@ -1,4 +1,4 @@
-"""`Grid`: evenly spaced points with a unit. NumPy stays inside `domain.numerics`."""
+"""`Grid`: evenly spaced points with a unit. NumPy stays inside `compute.domain`."""
 
 from __future__ import annotations
 
