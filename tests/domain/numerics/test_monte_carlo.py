@@ -22,7 +22,8 @@ level. With inflation the expected spend stays exact, and the quantiles are held
 - `PERIOD_GAP` (2%): per-period quantiles. One factor per period, though the factor moves by
   about 3% across a year at 3%: measured up to 1.4% either way, 2.0% in the 4% case.
 - `CUMULATIVE_GAP` (3%): cumulative quantiles, which are priced by date (issue #80; measured
-  at most 0.6% in most cases and 3.4% in the worst, 80 years at 5%, beyond the simulation's
+  at most 0.6% in most cases, 2.4% for the shared uncertain rate (the 16-point rule) and 3.4%
+  in the worst, 80 years at 5%, beyond the simulation's
   noise band). Before that, one factor read the upper quantiles of cumulative spend 7% to 29%
   low for the cases of issue #80.
 
@@ -260,10 +261,11 @@ INFLATION: dict[str, tuple[Portfolio, int, float]] = {
 
 CUMULATIVE_GAP = 0.03
 """Cumulative quantiles, priced by date (issue #80): measured at most 0.6% beyond the
-simulation's noise band in most cases, 3.4% in the worst (80 years at 5%)."""
+simulation's noise band in most cases, 2.4% for the shared uncertain rate, 3.4% in the worst
+(80 years at 5%)."""
 
 INFLATION |= {
-    # the other cases of issue #80's table, where one factor reads P95 and P99 10% to 26% low
+    # the other cases of issue #80's table, where one factor reads P95 and P99 9.5% to 29% low
     "uniform 15 to 30 years, 3%": (
         portfolio(event("a", UniformLifetime(days(15 * 365), days(30 * 365))), rate="0.03"),
         30,
