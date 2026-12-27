@@ -5,7 +5,6 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Any
 
 from capex_engine.base.distribution import Param
 from capex_engine.base.values import Duration, Money, Rate
@@ -61,11 +60,11 @@ class Dirac[T: DiracValue]:
         return {"value": self.value}
 
     @classmethod
-    def from_params(cls, params: Mapping[str, Param]) -> Dirac[Any]:
+    def from_params(cls, params: Mapping[str, Param]) -> Dirac[DiracValue]:
         """Build a Dirac from `{"value": ...}`. Raises `ValueError` on anything else."""
         if set(params) != {"value"}:
             raise ValueError(f"dirac takes exactly one parameter, 'value'; got {sorted(params)}")
         value = params["value"]
         if not isinstance(value, Duration | Money | Rate):
             raise ValueError(f"dirac value must be a Duration, Money or Rate, got {type(value)}")
-        return Dirac(value)
+        return Dirac[DiracValue](value)

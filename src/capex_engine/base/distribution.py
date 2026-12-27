@@ -9,7 +9,7 @@ function that defines what the distribution means (`cdf`). The families themselv
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, Protocol, runtime_checkable
+from typing import Never, Protocol, runtime_checkable
 
 from capex_engine.base.kinds import Kind
 from capex_engine.base.values import Duration, Money, Rate
@@ -47,6 +47,6 @@ class Distribution[T](Protocol):
         ...
 
 
-def kinds_of(distribution: Distribution[Any]) -> Mapping[str, Kind]:
+def kinds_of(distribution: Distribution[Never]) -> Mapping[str, Kind]:
     """The kind of each named value in `distribution.params()`, under the same names."""
     return {name: kind_of(value) for name, value in distribution.params().items()}
