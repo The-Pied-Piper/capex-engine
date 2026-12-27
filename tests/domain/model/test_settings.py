@@ -29,6 +29,7 @@ def test_defaults_match_the_architecture() -> None:
     assert s.money_step is None
     assert s.tail_tolerance == 1e-9
     assert s.inflation_points == 16
+    assert s.tail_trim is None
 
 
 @pytest.mark.parametrize(
@@ -41,8 +42,20 @@ def test_defaults_match_the_architecture() -> None:
         {"tail_tolerance": 0.0},
         {"tail_tolerance": 1.0},
         {"inflation_points": 0},
+        {"tail_trim": -1e-12},
+        {"tail_trim": 1e-8},
     ],
 )
 def test_invalid_settings_are_rejected(change: dict[str, object]) -> None:
     with pytest.raises(ValueError):
         replace(make(), **change)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("trim", [0.0, 1e-12, 1e-9])
+def test_valid_tail_trims_are_accepted(trim: float) -> None:
+    assert replace(make(), tail_trim=trim).tail_trim == trim
+
+
+def test_an_invalid_tail_trim_is_rejected_by_name() -> None:
+    with pytest.raises(ValueError, match="tail_trim"):
+        replace(make(), tail_trim=-1.0)

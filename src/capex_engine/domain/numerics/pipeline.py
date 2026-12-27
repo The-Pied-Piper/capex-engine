@@ -72,8 +72,8 @@ replacements counted, times the quantity, summed over the events."""
 _NOISE_PER_REPLACEMENT = 2e-13
 
 _TRIM = 1e-3
-"""The probability cut from each end of every event's spend before the spends are convolved:
-`min(tail_tolerance * _TRIM, _MAX_TRIM)`."""
+"""The probability cut from each end of every event's spend before the spends are convolved, when
+`settings.tail_trim` is `None`: `min(tail_tolerance * _TRIM, _MAX_TRIM)`."""
 
 _MAX_TRIM = 1e-12
 """The most that is cut, however large `tail_tolerance` is."""
@@ -112,7 +112,9 @@ def forecast(
 
     Identical units (`quantity`) share one computation of steps 1 to 4: `replacement_counts` is
     called once per event. `ValueError` is raised for a portfolio without events, two events
-    with one id, and for whatever the steps raise (a grid too big, a rate of -100%).
+    with one id, a `settings.tail_trim` too large for the portfolio (above today's rule and with
+    `6 * tail_trim * units` more than `tail_tolerance`), and for whatever the steps raise (a grid
+    too big, a rate of -100%).
     """
     events = portfolio.events
     if not events:
@@ -157,7 +159,16 @@ def forecast(
         for e, c in zip(events, counts, strict=True)
     ]
     money = money_grid(bounds, settings.money_step, settings.currency)
-    trim = min(tolerance * _TRIM, _MAX_TRIM)
+    usual = min(tolerance * _TRIM, _MAX_TRIM)
+    trim = usual if settings.tail_trim is None else settings.tail_trim
+    # a trim no bigger than today's rule is always allowed; a bigger one must keep its bound
+    # (6 * trim * units) inside the tolerance
+    if trim > usual and 6 * trim * sum(e.quantity for e in events) > tolerance:
+        raise ValueError(
+            f"tail_trim {trim} is too large for this portfolio: the probability it can cut, "
+            f"6 * tail_trim * the number of units, must not pass tail_tolerance ({tolerance}); "
+            "use a smaller tail_trim"
+        )
     # the cumulative view is priced by date: it comes from `_blend_dated`, not from the counts
     by_count_views = settings.views - {View.CUMULATIVE}
     by_period = []
