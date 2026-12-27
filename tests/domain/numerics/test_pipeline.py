@@ -691,6 +691,41 @@ def test_trimming_the_spends_moves_a_quantile_by_at_most_a_money_step(
             )
 
 
+def _tables(result: Any) -> list[list[float]]:
+    return [[float(a.amount) for _, a in r.table] for r in (*result.per_period, *result.cumulative)]
+
+
+def test_the_default_trim_is_the_rule_it_always_was() -> None:
+    p = portfolio(event("a", lifetime=Weibull(3.0, Duration.from_years(7)), quantity=5), rate=0.02)
+    default = forecast(p, settings(money_step=usd(5)), kernels())
+    explicit = forecast(p, settings(money_step=usd(5), tail_trim=1e-12), kernels())
+    assert _tables(default) == _tables(explicit)  # min(1e-9 * 1e-3, 1e-12) is 1e-12
+
+
+def test_a_zero_trim_runs_and_stays_within_a_step_of_the_default() -> None:
+    p = portfolio(
+        event("a", lifetime=Weibull(3.0, Duration.from_years(7)), quantity=20),
+        event("b", lifetime=Weibull(2.0, Duration.from_years(11)), cost=4000),
+        rate=0.02,
+    )
+    step = usd(5)
+    default = forecast(p, settings(money_step=step), kernels())
+    zero = forecast(p, settings(money_step=step, tail_trim=0.0), kernels())
+    for views, allowed in (
+        ((default.per_period, zero.per_period), 1),
+        ((default.cumulative, zero.cumulative), 3),
+    ):
+        for got, want in zip(*views, strict=True):
+            for (_, a), (_, b) in zip(got.table, want.table, strict=True):
+                assert abs(float(a.amount) - float(b.amount)) <= allowed * float(step.amount)
+
+
+def test_a_trim_that_makes_the_loss_bound_empty_is_rejected_by_name() -> None:
+    p = portfolio(event("a", quantity=10))
+    with pytest.raises(ValueError, match="tail_trim"):
+        forecast(p, settings(tail_tolerance=0.5, tail_trim=0.2), kernels())
+
+
 def test_inflation_is_applied_per_period_and_cumulatively_alike() -> None:
     p = portfolio(event("a", lifetime=Weibull(3.0, Duration.from_years(6)), quantity=3), rate=0.04)
     result = forecast(p, settings(), kernels())

@@ -26,6 +26,9 @@ class ForecastSettings:
     """Probability mass the calculation may cut off in the tails."""
     inflation_points: int = 16
     """Quadrature points used to integrate the shared (inflation) assumptions."""
+    tail_trim: float | None = None
+    """Probability cut from each end of every spend window before windows are convolved. `None`
+    (the default) cuts `min(tail_tolerance * 1e-3, 1e-12)`; 0 cuts only what is exactly 0."""
 
     def __post_init__(self) -> None:
         if self.horizon.days <= Decimal(0):
@@ -43,3 +46,5 @@ class ForecastSettings:
             raise ValueError("tail_tolerance must be between 0 and 1, exclusive")
         if self.inflation_points < 1:
             raise ValueError("inflation_points must be at least 1")
+        if self.tail_trim is not None and not 0.0 <= self.tail_trim <= self.tail_tolerance:
+            raise ValueError("tail_trim must be between 0 and tail_tolerance, inclusive")

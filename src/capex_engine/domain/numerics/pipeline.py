@@ -72,8 +72,8 @@ replacements counted, times the quantity, summed over the events."""
 _NOISE_PER_REPLACEMENT = 2e-13
 
 _TRIM = 1e-3
-"""The probability cut from each end of every event's spend before the spends are convolved:
-`min(tail_tolerance * _TRIM, _MAX_TRIM)`."""
+"""The probability cut from each end of every event's spend before the spends are convolved, when
+`settings.tail_trim` is `None`: `min(tail_tolerance * _TRIM, _MAX_TRIM)`."""
 
 _MAX_TRIM = 1e-12
 """The most that is cut, however large `tail_tolerance` is."""
@@ -157,7 +157,14 @@ def forecast(
         for e, c in zip(events, counts, strict=True)
     ]
     money = money_grid(bounds, settings.money_step, settings.currency)
-    trim = min(tolerance * _TRIM, _MAX_TRIM)
+    trim = (
+        settings.tail_trim if settings.tail_trim is not None else min(tolerance * _TRIM, _MAX_TRIM)
+    )
+    if 6 * trim * sum(e.quantity for e in events) >= 1.0:
+        raise ValueError(
+            "tail_trim is too large for this portfolio: the probability it can cut, "
+            "6 * tail_trim * the number of units, must stay below 1"
+        )
     # the cumulative view is priced by date: it comes from `_blend_dated`, not from the counts
     by_count_views = settings.views - {View.CUMULATIVE}
     by_period = []
