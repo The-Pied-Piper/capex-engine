@@ -1,0 +1,222 @@
+init_app_reexport forecast.application.__init__=.forecast.application.services.forecast_service adapters.forecast.driven.worker_process_dispatcher=.forecast.application
+init_fc_reexport forecast.__init__=.forecast.application.services.forecast_service adapters.forecast.driven.worker_process_dispatcher=.forecast
+init_cmp_reexport compute.application.__init__=.compute.application.services.compute_service adapters.compute.driver.packet_worker=.compute.application
+root_init __init__=.composition.forecast_factory __init__=.composition.compute_factory
+root_init_used __init__=.composition.forecast_factory packets.wire=
+new_adapter adapters.forecast.driven.inprocess_dispatcher=.adapters.compute.driven.folder_stage_store
+new_adapter2 adapters.forecast.driven.step_dispatcher=.adapters.forecast.driven.worker_process_dispatcher
+adapters_util adapters.util= adapters.forecast.driven.worker_process_dispatcher=.adapters.util adapters.compute.driven.folder_stage_store=.adapters.util
+new_family distributions.gamma.forecast= distributions.gamma.numerics=.distributions.weibull.numerics
+family_common distributions.weibull.common=math distributions.weibull.forecast=.distributions.weibull.common distributions.weibull.numerics=.distributions.weibull.common
+family_init distributions.weibull.__init__=.packets.wire
+family_init2 distributions.weibull.__init__=.forecast.application.inputs
+family_init3 distributions.weibull.__init__=.distributions.weibull.forecast distributions.weibull.__init__=.distributions.weibull.numerics
+half_pathlib distributions.weibull.forecast=pathlib
+half_subprocess distributions.weibull.numerics=subprocess
+hex_multiproc forecast.application.services.forecast_service=multiprocessing
+hex_concurrent forecast.application.services.forecast_service=concurrent.futures
+hex_socket compute.domain.pipeline=socket
+hex_shutil forecast.domain.events=shutil
+hex_requests forecast.domain.events=requests
+base_thirdparty base.values=pydantic
+base_time base.values=time
+top_shared shared= forecast.domain.events=.shared compute.domain.requests=.shared
+top_shared2 utils=json forecast.application.services.forecast_service=.utils adapters.compute.driver.packet_worker=.utils
+port_new_module compute.application.ports.driver.discard=.base.values compute.application.services.compute_service=.compute.application.ports.driver.discard
+dispatcher_base adapters.forecast.driven.worker_process_dispatcher=.base.values
+dispatcher_lookup adapters.forecast.driven.worker_process_dispatcher=.base.lookup
+preset_compute adapters.forecast.driven.yaml_preset_source=.compute.application.ports.driver.stage_computing
+preset_wire adapters.forecast.driven.yaml_preset_source=.packets.wire
+preset_mapping adapters.forecast.driven.yaml_preset_source=.adapters.forecast.packet_mapping
+comp_shared_reg composition.registrations=.distributions.weibull.forecast composition.registrations=.distributions.weibull.numerics composition.forecast_registrations=.composition.registrations
+comp_host composition.local_host=.composition.compute_factory composition.forecast_factory=.composition.local_host
+new_yaml adapters.forecast.driven.json_preset_source=yaml
+fc_new_pkg forecast.infra=numpy
+cmp_new_mod compute.util=.compute.application.services.compute_service compute.domain.pipeline=.compute.util
+new_app_module forecast.application.assemblers= adapters.forecast.driven.worker_process_dispatcher=.forecast.application.assemblers
+init_app_asm forecast.application.__init__=.forecast.domain.work_breakdown adapters.forecast.driven.worker_process_dispatcher=.forecast.application
+init_app_wb forecast.application.__init__=.forecast.domain.work_breakdown adapters.forecast.driven.yaml_preset_source=.forecast.application
+init_fc_domain forecast.__init__=.forecast.domain.portfolio adapters.forecast.driven.worker_process_dispatcher=.forecast
+init_app_svc_mapping forecast.application.__init__=.forecast.application.services.preset_catalog adapters.forecast.packet_mapping=.forecast.application
+ports_init_driver forecast.application.ports.__init__=.forecast.application.ports.driver.forecasting adapters.forecast.packet_mapping=.forecast.application.ports
+store_new_mod adapters.compute.driven.s3like_store=.adapters.compute.driven.folder_stage_store
+worker_main_fc composition.__init__=.composition.forecast_factory composition.__init__=.composition.compute_factory
+cmp_driven_port_base compute.application.ports.driven.keys=.compute.domain.grid compute.application.services.compute_service=.compute.application.ports.driven.keys
+fc_half_json distributions.weibull.forecast=json
+base_families_cross base.families.weibull=.base.families.dirac
+store_yaml adapters.compute.driven.folder_stage_store=yaml
+fc_driver_port_workplan forecast.application.ports.driver.forecasting=.forecast.domain.work_units
+dispatcher_preset_port adapters.forecast.driven.worker_process_dispatcher=.forecast.application.ports.driven.preset_source
+pkg_file_reexport_numpy compute.application.__init__=.compute.application.services.compute_service
+pkg_file_shared_code adapters.__init__=json adapters.compute.driver.packet_worker=.adapters adapters.compute.driven.folder_stage_store=.adapters
+family_pkg_shared distributions.weibull.__init__=math distributions.weibull.forecast=.distributions.weibull distributions.weibull.numerics=.distributions.weibull
+root_numpy __init__=numpy
+mapping_third_party adapters.forecast.packet_mapping=pydantic
+wire_third_party packets.wire=msgpack
+new_pack_cross packs.mining=.packs.general
+new_preset_adapter_compute adapters.forecast.driven.json_preset_source=.compute.application.ports.driver.stage_computing
+new_root composition.lambda_main=.composition.compute_factory composition.lambda_main=.forecast.application.services.forecast_service
+host_loads_worker composition.forecast_factory=.composition.worker_main
+ports_pkg_file_base forecast.application.ports.driven.__init__=.base.values
+new_stage_types_module forecast.application.ports.driven.stage_requests=.base.values
+yaml_imports_stage_port adapters.forecast.driven.yaml_preset_source=.forecast.application.ports.driven.work_computing
+service_imports_bare_package forecast.application.services.forecast_service=.forecast.application
+factory_imports_bare_composition composition.forecast_factory=.composition
+compute_root_preset_packs composition.compute_factory=.composition.preset_packs
+base_new_module base.stage_plan= forecast.domain.work_units=.base.stage_plan compute.application.services.compute_service=.base.stage_plan
+domain_init_reexport compute.domain.__init__=.compute.domain.pipeline adapters.compute.packet_mapping=.compute.domain
+fc_domain_init_reexport forecast.domain.__init__=.forecast.domain.portfolio adapters.forecast.packet_mapping=.forecast.domain
+packets_new_module packets.schema= adapters.forecast.packet_mapping=.packets.schema
+packets_init packets.__init__=.packets.dto forecast.application.services.forecast_service=.packets
+new_compute_values compute.domain.grids_plain=numpy compute.domain.requests=.compute.domain.grids_plain
+new_adapter_reads_units adapters.forecast.driven.step_dispatcher=.forecast.domain.work_units
+new_compute_adapter_requests adapters.compute.driver.lambda_handler=.compute.domain.requests
+new_compute_adapter_domain adapters.compute.driver.lambda_handler=.compute.domain.pipeline
+mapping_services adapters.compute.packet_mapping=.compute.application.services.compute_service
+port_new_values compute.application.ports.driver.stage_computing=.compute.domain.kernel
+work_units_new_dep forecast.domain.work_shapes=.forecast.domain.portfolio forecast.domain.work_units=.forecast.domain.work_shapes
+store_port_datetime compute.application.ports.driven.stage_results=datetime
+compute_adapter_shared adapters.compute.common=json
+forecast_adapter_shared adapters.forecast.common=json
+adapters_top_shared adapters.wire_format=json
+packets_third_party packets.wire=msgpack
+r_base_init_reexport base.__init__=.base.lookup forecast.domain.events=.base
+r_base_fam_init base.families.__init__=.base.values distributions.weibull.forecast=.base.families
+r_services_init forecast.application.services.__init__=.forecast.application.services.forecast_service composition.forecast_factory=.forecast.application.services
+r_csvc_init compute.application.services.__init__=.compute.application.services.compute_service composition.compute_factory=.compute.application.services
+r_packs_init packs.__init__=json composition.forecast_registrations=.packs
+r_new_cmp_driven_port compute.application.ports.driven.engine=typing
+r_new_cmp_driver_port compute.application.ports.driver.other=typing
+r_new_fc_driver_port forecast.application.ports.driver.other=.forecast.domain.portfolio
+r_preset_port_portfolio forecast.application.ports.driven.preset_source=.forecast.domain.portfolio
+r_worker_json adapters.compute.driver.packet_worker=json
+r_yaml_subprocess adapters.forecast.driven.yaml_preset_source=subprocess
+r_packs_pandas packs.general=pandas
+r_mapping_families adapters.compute.packet_mapping=.base.families.weibull
+r_yaml_families adapters.forecast.driven.yaml_preset_source=.base.families.weibull
+r_requests_pkg2 compute.domain.requests.stage1=.compute.domain.grid compute.domain.requests=.compute.domain.requests.stage1
+r2_p1_root_lookup composition.forecast_factory=.base.lookup
+r2_p2_half_lookup distributions.weibull.forecast=.base.lookup
+r2_p2b_numhalf_lookup distributions.weibull.numerics=.base.lookup
+r2_p3_presetport_definition forecast.application.ports.driven.preset_source=.base.distribution
+r2_p4_presetport_inputs forecast.application.ports.driven.preset_source=.forecast.application.inputs
+r2_p8_croot_lookup composition.compute_registrations=.base.lookup
+r2_p10_driverport_lookup forecast.application.ports.driver.forecasting=.base.lookup
+r2_p10b_inputs_lookup forecast.application.inputs=.base.lookup
+r3_P2_port_family forecast.application.ports.driver.presets=.base.families.weibull
+r3_P3_enums_leak forecast.domain.enums=.forecast.domain.inflation
+r3_P7_preset_packs_compute composition.preset_packs=.compute.domain.grid
+r3_P7b_preset_packs_adapter composition.preset_packs=.adapters.compute.driven.folder_stage_store
+r3_P8_worker_numpy composition.worker_main=numpy
+r3_P15_nested_adapter adapters.forecast.driven.sub.x=.packets.wire
+r3_P47_one_half distributions.gamma.forecast=math
+r3_P52_uuid forecast.application.services.forecast_service=uuid
+r3_P60_store_port_enum compute.application.ports.driven.stage_results=.compute.application.services.compute_service
+r3_P61_worker_wire composition.worker_main=.packets.wire
+r3_P62_yaml_pathlib adapters.forecast.driven.yaml_preset_source=pathlib
+r3_P63_mapping_port_c adapters.compute.packet_mapping=.compute.application.ports.driver.stage_computing
+r3_P64_comp_subprocess composition.forecast_factory=subprocess
+r3_P65_packs_sub packs.general.sub=.base.values
+r3_P66_fc_service_random forecast.domain.work_breakdown=random
+r3_P67_dom_lookup forecast.domain.work_units=.base.lookup
+r3_P68_presets_port_forecast forecast.application.ports.driver.presets=.forecast.domain.forecast
+r3_P69_work_port_inputs forecast.application.ports.driven.work_computing=.forecast.domain.assembly
+r3_P71_yaml_inputs adapters.forecast.driven.yaml_preset_source=.forecast.application.inputs
+r3_P72_worker_fc_port adapters.compute.driver.packet_worker=.forecast.application.ports.driver.forecasting
+r5_events_family forecast.domain.events=.base.families.weibull
+r5_presets_family forecast.domain.presets=.base.families.weibull
+r5_settings_family forecast.domain.settings=.base.families.weibull
+r5_fitting_family forecast.domain.fitting=.base.families.weibull
+r5_figures_family forecast.domain.figures=.base.families.weibull
+r5_events_lookup forecast.domain.events=.base.lookup
+r5_presets_lookup forecast.domain.presets=.base.lookup
+r5_events_breakdown forecast.domain.events=.forecast.domain.work_breakdown
+r5_presets_assembly forecast.domain.presets=.forecast.domain.assembly
+r5_presets_portfolio forecast.domain.presets=.forecast.domain.portfolio
+r5_figures_fitting forecast.domain.figures=.forecast.domain.fitting
+r5_yaml_fitting adapters.forecast.driven.yaml_preset_source=.forecast.domain.fitting
+r5_yaml_settings adapters.forecast.driven.yaml_preset_source=.forecast.domain.settings
+r5_dispatcher_breakdown adapters.forecast.driven.worker_process_dispatcher=.forecast.domain.work_breakdown
+r5_dispatcher_events adapters.forecast.driven.worker_process_dispatcher=.forecast.domain.events
+r5_worker_pipeline adapters.compute.driver.packet_worker=.compute.domain.pipeline
+r5_worker_kernel adapters.compute.driver.packet_worker=.compute.domain.kernel
+r5_worker_base adapters.compute.driver.packet_worker=.base.distribution
+r5_cservice_lookup compute.application.services.compute_service=.base.lookup
+r5_cdomain_lookup compute.domain.pipeline=.base.lookup
+r5_cservice_family compute.application.services.compute_service=.base.families.weibull
+r5_wire_struct packets.wire=struct
+r5_distport_fitting forecast.application.ports.driver.distributions=.forecast.domain.fitting
+r5_store_requests adapters.compute.driven.folder_stage_store=.compute.domain.requests
+r6_fservice_lookup forecast.application.services.forecast_service=.base.lookup
+r6_pcatalog_lookup forecast.application.services.preset_catalog=.base.lookup
+r6_half_other_family distributions.weibull.forecast=.base.families.lognormal
+r6_numhalf_other_family distributions.weibull.numerics=.base.families.dirac
+r6_froot_family composition.forecast_registrations=.base.families.weibull
+r6_croot_family composition.compute_registrations=.base.families.weibull
+r7_api_base api.dto=.base.values
+r7_api_domain api.dto=.forecast.domain.events
+r7_api_json api.dto=json
+r7_api_decimal api.dto=decimal
+r7_api_init api.__init__=.api.dto
+r7_api_new api.other=dataclasses
+r7_service_api forecast.application.services.forecast_service=.api.dto
+r7_port_api forecast.application.ports.driver.forecasting=.api.dto
+r7_inputs_api forecast.application.inputs=.api.dto
+r7_dispatcher_api adapters.forecast.driven.worker_process_dispatcher=.api.dto
+r7_factory_api composition.forecast_factory=.api.dto
+r7_packets_api packets.dto=.api.dto
+r7_worker_api adapters.compute.driver.packet_worker=.api.dto
+r7_ra_packets adapters.forecast.driver.request_adapter=.packets.dto
+r7_ra_compute adapters.forecast.driver.request_adapter=.compute.domain.requests
+r7_ra_service adapters.forecast.driver.request_adapter=.forecast.application.services.forecast_service
+r7_ra_portfolio adapters.forecast.driver.request_adapter=.forecast.domain.portfolio
+r7_ra_workunits adapters.forecast.driver.request_adapter=.forecast.domain.work_units
+r7_ra_breakdown adapters.forecast.driver.request_adapter=.forecast.domain.work_breakdown
+r7_ra_family adapters.forecast.driver.request_adapter=.base.families.weibull
+r7_ra_yaml adapters.forecast.driver.request_adapter=yaml
+r7_ra_json adapters.forecast.driver.request_adapter=json
+r7_ra_dispatcher adapters.forecast.driver.request_adapter=.adapters.forecast.driven.worker_process_dispatcher
+r7_ra_mapping adapters.forecast.driver.request_adapter=.adapters.forecast.packet_mapping
+r7_ra_drivenport adapters.forecast.driver.request_adapter=.forecast.application.ports.driven.preset_source
+r7_ra_fitting adapters.forecast.driver.request_adapter=.forecast.domain.fitting
+r7_ra_half adapters.forecast.driver.request_adapter=.distributions.weibull.forecast
+r7_ra_factory adapters.forecast.driver.request_adapter=.composition.forecast_factory
+r7_yaml_driverport adapters.forecast.driven.yaml_preset_source=.forecast.application.ports.driver.forecasting
+r7_driver_new adapters.forecast.driver.other=.forecast.domain.portfolio
+r8_driver_other_imports_ra adapters.forecast.driver.other=.adapters.forecast.driver.request_adapter
+r8_driver_other_api adapters.forecast.driver.other=.api.dto
+r8_freg_adapter composition.forecast_registrations=.adapters.forecast.driver.request_adapter
+r8_freg_yaml composition.forecast_registrations=.adapters.forecast.driven.yaml_preset_source
+r8_creg_store composition.compute_registrations=.adapters.compute.driven.folder_stage_store
+r8_packs_adapter composition.preset_packs=.adapters.forecast.driver.request_adapter
+r9_pa_forecasting adapters.forecast.driver.preset_adapter=.forecast.application.ports.driver.forecasting
+r9_pa_distport adapters.forecast.driver.preset_adapter=.forecast.application.ports.driver.distributions
+r9_pa_lookup adapters.forecast.driver.preset_adapter=.base.lookup
+r9_pa_family adapters.forecast.driver.preset_adapter=.base.families.weibull
+r9_pa_fitting adapters.forecast.driver.preset_adapter=.forecast.domain.fitting
+r9_pa_settings adapters.forecast.driver.preset_adapter=.forecast.domain.settings
+r9_pa_portfolio adapters.forecast.driver.preset_adapter=.forecast.domain.portfolio
+r9_pa_drivenport adapters.forecast.driver.preset_adapter=.forecast.application.ports.driven.preset_source
+r9_pa_yaml adapters.forecast.driver.preset_adapter=.adapters.forecast.driven.yaml_preset_source
+r9_pa_service adapters.forecast.driver.preset_adapter=.forecast.application.services.preset_catalog
+r9_pa_ra adapters.forecast.driver.preset_adapter=.adapters.forecast.driver.request_adapter
+r9_pa_json adapters.forecast.driver.preset_adapter=json
+r9_pa_packets adapters.forecast.driver.preset_adapter=.packets.dto
+r9_da_forecasting adapters.forecast.driver.distribution_adapter=.forecast.application.ports.driver.forecasting
+r9_da_presetport adapters.forecast.driver.distribution_adapter=.forecast.application.ports.driver.presets
+r9_da_lookup adapters.forecast.driver.distribution_adapter=.base.lookup
+r9_da_family adapters.forecast.driver.distribution_adapter=.base.families.weibull
+r9_da_fitting adapters.forecast.driver.distribution_adapter=.forecast.domain.fitting
+r9_da_events adapters.forecast.driver.distribution_adapter=.forecast.domain.events
+r9_da_presets adapters.forecast.driver.distribution_adapter=.forecast.domain.presets
+r9_da_service adapters.forecast.driver.distribution_adapter=.forecast.application.services.distribution_catalog
+r9_da_half adapters.forecast.driver.distribution_adapter=.distributions.weibull.forecast
+r9_da_pa adapters.forecast.driver.distribution_adapter=.adapters.forecast.driver.preset_adapter
+r9_ra_presetport adapters.forecast.driver.request_adapter=.forecast.application.ports.driver.presets
+r9_ra_distport adapters.forecast.driver.request_adapter=.forecast.application.ports.driver.distributions
+r9_ra_presets adapters.forecast.driver.request_adapter=.forecast.domain.presets
+r9_driver_sub adapters.forecast.driver.sub.mod=dataclasses
+r10_distport_inputs forecast.application.ports.driver.distributions=.forecast.application.inputs
+r10_da_inputs adapters.forecast.driver.distribution_adapter=.forecast.application.inputs
+r10_pa_result adapters.forecast.driver.preset_adapter=.forecast.domain.forecast
+r10_drivenport_inputs forecast.application.ports.driven.preset_source=.forecast.application.inputs
