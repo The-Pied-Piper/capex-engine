@@ -17,8 +17,7 @@ def build_families() -> FamilyRegistry:
     """A new registry of the families that can build and fit distributions.
 
     For callers that parse or write distributions (`from_params`, `params()`) or fit them
-    (`fit_quantiles`) without importing registrations or plugins. To build a distribution by
-    family name alone, `capex_engine.base.lookup.build_distribution` needs no registry.
+    (`fit_quantiles`) without importing registrations or plugins.
     """
     return registrations.families()
 

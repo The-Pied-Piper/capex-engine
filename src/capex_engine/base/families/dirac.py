@@ -67,4 +67,6 @@ class Dirac[T: DiracValue]:
         value = params["value"]
         if not isinstance(value, Duration | Money | Rate):
             raise ValueError(f"dirac value must be a Duration, Money or Rate, got {type(value)}")
+        # Not `Dirac[DiracValue](value)`: a subscripted call sets `__orig_class__`, which fails on
+        # a frozen slots dataclass before Python 3.12.3.
         return Dirac(value)

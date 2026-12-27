@@ -71,7 +71,6 @@ flowchart LR
   dists --> base
   model --> base
   yaml --> base
-  registrations --> base
 ```
 
 - **Application** holds two use cases. Both are concrete classes that callers hold directly, as tax-engine's `TaxComputationService` is; there is no separate inbound port.
@@ -80,13 +79,13 @@ flowchart LR
   - `PresetSource` is the outbound port, owned by application, like tax-engine's `JurisdictionSource`: `packs() -> tuple[PackInfo, ...]` and `presets(pack: str) -> tuple[Preset, ...]`.
   - **Input types** live in application: `EventDraft`, `InflationDraft` and `PortfolioDraft` mirror the domain types. `id`, `name`, `lifetime`, `cost` and `cost_as_of` are required; `current_age`, `quantity`, `renewal` and the inflation assumptions are optional, each with a fallback in `Defaults`. The domain never sees a draft or a default.
 - **Domain** is pure calculation with no I/O.
-  - `domain.model`: the `DistributionFamily` protocol, `FamilyRegistry` (the registry of the forecast halves, for fitting), `Fit`, `Quantiles`, events, `InflationModel`, `CategoryInflation`, portfolio, settings (`ForecastSettings`, `Period`, `View`, `Step`, `Currency`), presets (`Preset`, `PackInfo`, `PresetOrigin`, `Source`, `FittedFrom`), the forecast types and `Renewal`. It re-exports the value types, `Distribution` and `Param` from the shared base so callers keep their imports. Pure Python and `Decimal`.
+  - `domain.model`: the `DistributionFamily` protocol, `FamilyRegistry` (the registry of the forecast halves, for fitting), `Fit`, `Quantiles`, events, `InflationModel`, `CategoryInflation`, portfolio, settings (`ForecastSettings`, `Period`, `View`, `Step`), presets (`Preset`, `PackInfo`, `PresetOrigin`, `Source`, `FittedFrom`), the forecast types and `Renewal`. It re-exports the value types, `Distribution` and `Param` from the shared base so callers keep their imports. Pure Python and `Decimal`.
   - `capex_engine.base`, the **shared base**, sits under the domain and imports nothing of the engine (see "The shared base" below).
   - `domain.numerics`: the forecast pipeline, `forecast(portfolio, settings, kernels) -> ReserveForecast`, and its parts: discretiser, FFT renewal, dollar mapping, convolution, quadrature over shared assumptions, and the pricing of cumulative spend by replacement date. It also defines `Grid`, `Pmf`, the `Kernel` protocol and `KernelRegistry`, which plugin kernels import.
 - **Adapters:** `YamlPresetSource(roots)` reads the pack folders it is given and builds distributions through the shared base's lookup (`build_distribution`). `PresetPacks` holds the list of pack packages and gives their folders (`roots()`), as tax-engine's `JurisdictionPackages` does. Neither imports a plugin.
 - **Plugin packages:** `distributions/` (Dirac, Weibull, lognormal) and `packs/`, the equivalent of tax-engine's `jurisdictions/`. Each distribution plugin has two halves: a pure `forecast.py` (fitting and whatever else only the forecast side needs) and a vectorised `numerics.py` (the kernel). The distribution's definition is not in the plugin: it is in the shared base. Each pack is a Python package whose YAML ships as package data.
 - **Registrations** is the one place that imports plugins. It lists them and builds fresh registries on every call, as tax-engine's `registrations.units()` does. The only module-level value is `PACKS`, an immutable list, like tax-engine's `JURISDICTIONS`.
-  - `families() -> FamilyRegistry` maps a family name to the forecast half of the family (its `DistributionFamily`), used to fit distributions. Building a distribution from a name does not use it: that is the shared base's lookup, a fixed table that no composition root fills.
+  - `families() -> FamilyRegistry` maps a family name to the forecast half of the family (its `DistributionFamily`), used to fit distributions. It is not how a distribution is built from a name (that is the shared base's lookup, a fixed table that no composition root fills), though each forecast half still offers `from_params`, which calls its definition.
   - `kernels() -> KernelRegistry` maps a family name to its vectorised CDF.
   - `PACKS`, a `PresetPacks` of the pack packages, e.g. `PresetPacks((packs.general, packs.rental, packs.trucking))`, whose `roots()` gives the pack folders. A pack is listed once it ships its first `presets.yaml` (the adapter rejects a pack folder without one), so `PACKS` lists `general` and `rental` until `trucking` ships its own.
   - `defaults() -> Defaults` gives the fallback assumptions.
@@ -202,14 +201,16 @@ FamilyRegistry   # family name -> DistributionFamily (the forecast half); built 
 Fit[D](distribution: D, misfit: float)   # what a fitter returns
 Quantiles[T](p10: T, p50: T, p90: T)     # plain-language low / typical / high
 
-# value types and settings enums (domain.model)
+# value types (capex_engine.base.values, re-exported by domain.model)
 Money(amount: Decimal, currency: Currency)
 Currency(code: str)                          # ISO 4217; only the supported codes, else ValueError
                                              # supported: USD CAD EUR GBP AUD CHF JPY CNY (coded in
-                                             # the domain); .decimals = 2, or 0 for JPY
+                                             # the base); .decimals = 2, or 0 for JPY
 Rate(Decimal)                                # 0.02 = 2% a year
 Duration(days: Decimal)                      # "7.0y" parses to this; a year is 365.25 days
 CategoryId = str
+
+# settings enums (domain.model)
 Renewal = Enum(LIKE_NEW)                     # more kinds later
 Period = Enum(MONTH, QUARTER, YEAR)
 View = Enum(PER_PERIOD, CUMULATIVE)
