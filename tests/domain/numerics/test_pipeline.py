@@ -720,10 +720,52 @@ def test_a_zero_trim_runs_and_stays_within_a_step_of_the_default() -> None:
                 assert abs(float(a.amount) - float(b.amount)) <= allowed * float(step.amount)
 
 
-def test_a_trim_that_makes_the_loss_bound_empty_is_rejected_by_name() -> None:
+def test_a_trim_that_can_cut_more_than_the_tolerance_is_rejected_by_name() -> None:
     p = portfolio(event("a", quantity=10))
     with pytest.raises(ValueError, match="tail_trim"):
         forecast(p, settings(tail_tolerance=0.5, tail_trim=0.2), kernels())
+    many = portfolio(event("a", quantity=100))
+    with pytest.raises(ValueError, match="tail_trim"):
+        forecast(many, settings(tail_tolerance=1e-3, tail_trim=1e-3), kernels())
+    # the same trim on one unit is inside the limit (6e-4 is below 1e-3)
+    forecast(portfolio(event("a")), settings(tail_tolerance=1e-3, tail_trim=1e-4), kernels())
+
+
+def test_the_largest_accepted_trim_runs_and_a_larger_one_is_named_in_the_error() -> None:
+    # 6 * trim * units may reach tail_tolerance; beyond it the cumulative view (which loses up to
+    # 150 times a trim) could fail with an error that names no setting
+    life = Weibull(2.0, Duration.from_years(1))
+    horizon = Duration.from_years(12)
+    tol = 1e-9
+    forecast(
+        portfolio(event("a", lifetime=life, quantity=3)),
+        settings(tail_tolerance=tol, tail_trim=tol / 18, horizon=horizon),
+        kernels(),
+    )
+    with pytest.raises(ValueError, match="tail_trim"):
+        forecast(
+            portfolio(event("a", lifetime=life, quantity=3)),
+            settings(tail_tolerance=tol, tail_trim=1e-9, horizon=horizon),
+            kernels(),
+        )
+
+
+@pytest.mark.parametrize(("trim", "expected"), [(None, 1e-12), (0.0, 0.0), (3e-11, 3e-11)])
+def test_forecast_passes_the_setting_to_every_convolution(
+    monkeypatch: pytest.MonkeyPatch, trim: float | None, expected: float
+) -> None:
+    seen: list[float] = []
+    original = pipeline.convolve_windows
+
+    def spy(windows: Any, quantities: Any, size: int, trim: float) -> Any:
+        seen.append(trim)
+        return original(windows, quantities, size, trim)
+
+    monkeypatch.setattr(pipeline, "convolve_windows", spy)
+    p = portfolio(event("a", lifetime=Weibull(3.0, Duration.from_years(7))), rate=0.02)
+    forecast(p, settings(tail_trim=trim), kernels())
+    assert seen
+    assert set(seen) == {expected}
 
 
 def test_inflation_is_applied_per_period_and_cumulatively_alike() -> None:

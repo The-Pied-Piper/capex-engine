@@ -112,7 +112,8 @@ def forecast(
 
     Identical units (`quantity`) share one computation of steps 1 to 4: `replacement_counts` is
     called once per event. `ValueError` is raised for a portfolio without events, two events
-    with one id, and for whatever the steps raise (a grid too big, a rate of -100%).
+    with one id, a `settings.tail_trim` too large for the portfolio (`6 * tail_trim * units`
+    more than `tail_tolerance`), and for whatever the steps raise (a grid too big, a rate of -100%).
     """
     events = portfolio.events
     if not events:
@@ -160,10 +161,11 @@ def forecast(
     trim = (
         settings.tail_trim if settings.tail_trim is not None else min(tolerance * _TRIM, _MAX_TRIM)
     )
-    if 6 * trim * sum(e.quantity for e in events) >= 1.0:
+    if settings.tail_trim is not None and 6 * trim * sum(e.quantity for e in events) > tolerance:
         raise ValueError(
-            "tail_trim is too large for this portfolio: the probability it can cut, "
-            "6 * tail_trim * the number of units, must stay below 1"
+            f"tail_trim {trim} is too large for this portfolio: the probability it can cut, "
+            f"6 * tail_trim * the number of units, must not pass tail_tolerance ({tolerance}); "
+            "use a smaller tail_trim"
         )
     # the cumulative view is priced by date: it comes from `_blend_dated`, not from the counts
     by_count_views = settings.views - {View.CUMULATIVE}
