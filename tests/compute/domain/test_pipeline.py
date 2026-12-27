@@ -699,6 +699,93 @@ def test_trimming_the_spends_moves_a_quantile_by_at_most_a_money_step(
             )
 
 
+def _tables(result: Any) -> list[list[float]]:
+    return [[float(a.amount) for _, a in r.table] for r in (*result.per_period, *result.cumulative)]
+
+
+def test_an_explicit_trim_at_the_default_rule_is_accepted_for_any_portfolio() -> None:
+    many = portfolio(event("a", quantity=500))  # 6e-12 * 500 passes 1e-9, but the rule is today's
+    forecast(many, settings(tail_trim=1e-12), kernels())
+
+
+def test_the_default_trim_is_the_rule_it_always_was() -> None:
+    p = portfolio(event("a", lifetime=Weibull(3.0, Duration.from_years(7)), quantity=5), rate=0.02)
+    default = forecast(p, settings(money_step=usd(5)), kernels())
+    explicit = forecast(p, settings(money_step=usd(5), tail_trim=1e-12), kernels())
+    assert _tables(default) == _tables(explicit)  # min(1e-9 * 1e-3, 1e-12) is 1e-12
+
+
+def test_a_zero_trim_runs_and_stays_within_a_step_of_the_default() -> None:
+    p = portfolio(
+        event("a", lifetime=Weibull(3.0, Duration.from_years(7)), quantity=20),
+        event("b", lifetime=Weibull(2.0, Duration.from_years(11)), cost=4000),
+        rate=0.02,
+    )
+    step = usd(5)
+    default = forecast(p, settings(money_step=step), kernels())
+    zero = forecast(p, settings(money_step=step, tail_trim=0.0), kernels())
+    for views, allowed in (
+        ((default.per_period, zero.per_period), 1),
+        ((default.cumulative, zero.cumulative), 3),
+    ):
+        for got, want in zip(*views, strict=True):
+            for (_, a), (_, b) in zip(got.table, want.table, strict=True):
+                assert abs(float(a.amount) - float(b.amount)) <= allowed * float(step.amount)
+
+
+def test_a_trim_that_can_cut_more_than_the_tolerance_is_rejected_by_name() -> None:
+    p = portfolio(event("a", quantity=10))
+    with pytest.raises(ValueError, match="tail_trim"):
+        forecast(p, settings(tail_tolerance=0.5, tail_trim=0.2), kernels())
+    many = portfolio(event("a", quantity=100))
+    with pytest.raises(ValueError, match="tail_trim"):
+        forecast(many, settings(tail_tolerance=1e-3, tail_trim=1e-3), kernels())
+    # a smaller trim on one unit is inside the limit (6e-4 is below 1e-3)
+    forecast(portfolio(event("a")), settings(tail_tolerance=1e-3, tail_trim=1e-4), kernels())
+
+
+def test_the_largest_accepted_trim_runs_and_a_larger_one_is_named_in_the_error() -> None:
+    # 6 * trim * units may reach tail_tolerance; beyond it the cumulative view (which loses up to
+    # about 200 times a trim) could fail with an error that names no setting
+    life = Weibull(2.0, Duration.from_years(1))
+    horizon = Duration.from_years(12)
+    tol = 1e-9
+    forecast(
+        portfolio(event("a", lifetime=life, quantity=3)),
+        settings(tail_tolerance=tol, tail_trim=tol / 18, horizon=horizon),
+        kernels(),
+    )
+    with pytest.raises(ValueError, match="tail_trim"):
+        forecast(
+            portfolio(event("a", lifetime=life, quantity=3)),
+            settings(tail_tolerance=tol, tail_trim=1e-9, horizon=horizon),
+            kernels(),
+        )
+
+
+@pytest.mark.parametrize(("trim", "expected"), [(None, 1e-12), (0.0, 0.0), (3e-11, 3e-11)])
+def test_forecast_passes_the_setting_to_every_stage_that_trims(
+    monkeypatch: pytest.MonkeyPatch, trim: float | None, expected: float
+) -> None:
+    seen: dict[str, set[float]] = {}
+
+    def spy(name: str) -> None:
+        original = getattr(pipeline, name)
+
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
+            seen.setdefault(name, set()).add(args[-1] if "trim" not in kwargs else kwargs["trim"])
+            return original(*args, **kwargs)
+
+        monkeypatch.setattr(pipeline, name, wrapper)
+
+    for name in ("convolve_windows", "asset_spend_by_period", "dated_cumulative"):
+        spy(name)
+    p = portfolio(event("a", lifetime=Weibull(3.0, Duration.from_years(7))), rate=0.02)
+    forecast(p, settings(tail_trim=trim), kernels())
+    assert seen.keys() == {"convolve_windows", "asset_spend_by_period", "dated_cumulative"}
+    assert all(values == {expected} for values in seen.values())
+
+
 def test_inflation_is_applied_per_period_and_cumulatively_alike() -> None:
     p = portfolio(event("a", lifetime=Weibull(3.0, Duration.from_years(6)), quantity=3), rate=0.04)
     result = forecast(p, settings(), kernels())

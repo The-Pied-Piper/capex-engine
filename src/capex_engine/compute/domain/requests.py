@@ -87,6 +87,9 @@ class StageSettings:
     money_step: Money | None
     tail_tolerance: float
     inflation_points: int
+    tail_trim: float | None = None
+    """Probability cut from each end of every spend window before windows are convolved; `None`
+    cuts `min(tail_tolerance * 1e-3, 1e-12)` and 0 cuts only what is exactly 0."""
 
 
 @dataclass(frozen=True, slots=True)

@@ -23,9 +23,9 @@ class FolderStageStore:
 
     def save(self, run_id: str, key: str, stored: StoredStage) -> None:
         run = self._run(run_id)
-        run.mkdir(parents=True, exist_ok=True)
         target = run / _name(key)
         partial = run / f".{_name(key)}.part"
+        run.mkdir(parents=True, exist_ok=True)
         header = ",".join(str(n) for n in stored.shape).encode() + b"\n"
         partial.write_bytes(header + stored.data)
         partial.replace(target)  # a reader never sees half a file

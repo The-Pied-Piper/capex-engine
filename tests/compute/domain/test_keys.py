@@ -6,6 +6,7 @@ import dataclasses
 import subprocess
 import sys
 import textwrap
+from typing import Any
 
 import pytest
 
@@ -17,7 +18,7 @@ from tests.compute.support import RUN, asset, settings
 POINT = InflationPoint(0.5, 0.03, (("roof", 0.01),))
 
 
-def request(**changes: object) -> Stage1Request:
+def request(**changes: Any) -> Stage1Request:
     base = Stage1Request(
         RUN,
         settings(),
@@ -54,7 +55,7 @@ def test_the_run_id_is_not_part_of_the_key() -> None:
         {"factors": (AssetFactors(0.9, 1.4, 1.6),) * 2},
     ],
 )
-def test_any_change_of_content_changes_the_key(changes: dict[str, object]) -> None:
+def test_any_change_of_content_changes_the_key(changes: dict[str, Any]) -> None:
     assert stage1_key(request(**changes)) != stage1_key(request())
 
 

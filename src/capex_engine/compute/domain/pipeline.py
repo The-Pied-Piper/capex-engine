@@ -79,8 +79,8 @@ replacements counted, times the quantity, summed over the events."""
 _NOISE_PER_REPLACEMENT = 2e-13
 
 _TRIM = 1e-3
-"""The probability cut from each end of every event's spend before the spends are convolved:
-`min(tail_tolerance * _TRIM, _MAX_TRIM)`."""
+"""The probability cut from each end of every event's spend before the spends are convolved, when
+`settings.tail_trim` is `None`: `min(tail_tolerance * _TRIM, _MAX_TRIM)`."""
 
 _MAX_TRIM = 1e-12
 """The most that is cut, however large `tail_tolerance` is."""
@@ -172,7 +172,8 @@ def _matched(window: SpendWindow, mean: float) -> SpendWindow:
 
 
 def _trim(settings: StageSettings) -> float:
-    return min(settings.tail_tolerance * _TRIM, _MAX_TRIM)
+    usual = min(settings.tail_tolerance * _TRIM, _MAX_TRIM)
+    return usual if settings.tail_trim is None else settings.tail_trim
 
 
 def _scenario(point: InflationPoint) -> Scenario:
@@ -184,8 +185,9 @@ def size_grids(request: Stage0Request, kernels: KernelRegistry) -> GridDescripti
 
     Steps 1, 2 and 4 are run for every asset to find how big its spend can get, and the money
     grid is sized for the biggest. `ValueError` is raised for a request without assets, two
-    assets with one id, a cost in another currency than the forecast's, and for whatever the
-    steps raise (a grid too big, a rate of -100%).
+    assets with one id, a cost in another currency than the forecast's, a `settings.tail_trim`
+    too large for the portfolio (above today's rule and with `6 * tail_trim * units` more than
+    `tail_tolerance`), and for whatever the steps raise (a grid too big, a rate of -100%).
     """
     assets, settings = request.assets, request.settings
     if not assets:
@@ -229,6 +231,16 @@ def size_grids(request: Stage0Request, kernels: KernelRegistry) -> GridDescripti
         bound = spend_bound(a.cost, c, a.quantity, kernels, tolerance)
         bounds.append(bound.inflated(smallest, largest))
     money = money_grid(bounds, settings.money_step, settings.currency)
+    # a trim no bigger than today's rule is always allowed; a bigger one must keep its bound
+    # (6 * trim * units) inside the tolerance
+    trim = _trim(settings)
+    usual = min(tolerance * _TRIM, _MAX_TRIM)
+    if trim > usual and 6 * trim * sum(a.quantity for a in assets) > tolerance:
+        raise ValueError(
+            f"tail_trim {trim} is too large for this portfolio: the probability it can cut, "
+            f"6 * tail_trim * the number of units, must not pass tail_tolerance ({tolerance}); "
+            "use a smaller tail_trim"
+        )
     points = tuple(
         InflationPoint(s.weight, s.economy, tuple(sorted(s.offsets.items()))) for s in scenarios
     )

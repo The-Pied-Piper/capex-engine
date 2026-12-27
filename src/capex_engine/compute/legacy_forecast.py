@@ -136,6 +136,7 @@ def _settings(settings: ForecastSettings) -> StageSettings:
         money_step=settings.money_step,
         tail_tolerance=settings.tail_tolerance,
         inflation_points=settings.inflation_points,
+        tail_trim=settings.tail_trim,
     )
 
 

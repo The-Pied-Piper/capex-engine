@@ -9,12 +9,16 @@ from pathlib import Path
 import pytest
 
 from capex_engine.adapters.compute.driven.folder_stage_store import FolderStageStore
-from capex_engine.base.values import Money
+from capex_engine.base.distribution import Distribution
+from capex_engine.base.values import Money, Rate
+from capex_engine.composition import compute_factory
+from capex_engine.composition.compute_registrations import kernels
 from capex_engine.compute.application.ports.driven.stage_results import StoredStage
 from capex_engine.compute.application.ports.driver.stage_computing import StageComputing
 from capex_engine.compute.application.services.compute_service import ComputeService
+from capex_engine.compute.domain.kernel import KernelRegistry
 from capex_engine.compute.domain.requests import (
-    CategoryOffset,
+    AssetRequest,
     DiscardRequest,
     ReportPeriod,
     Stage0Request,
@@ -23,11 +27,19 @@ from capex_engine.compute.domain.requests import (
     Stage2Request,
     View,
 )
-from capex_engine.compute.domain.results import AssetFactors
-from capex_engine.composition import compute_factory
-from capex_engine.composition.compute_registrations import kernels
+from capex_engine.compute.domain.results import AssetFactors, PeriodTable
+from capex_engine.compute.legacy_forecast import forecast
 from capex_engine.distributions.dirac.numerics import DiracKernel
-from tests.compute.support import RUN, asset, inflation, run_stages, settings, years
+from capex_engine.domain.model import (
+    CapexEvent,
+    ForecastSettings,
+    InflationModel,
+    Portfolio,
+    Renewal,
+    ReserveForecast,
+)
+from tests.compute.domain import monte_carlo
+from tests.compute.support import RUN, START, USD, asset, inflation, run_stages, settings, years
 
 
 def folder_service(root: Path) -> ComputeService:
@@ -39,30 +51,83 @@ def test_the_service_meets_the_driver_port(tmp_path: Path) -> None:
     assert service.size_grids is not None
 
 
+def forecast_of(
+    assets: tuple[AssetRequest, ...],
+    rate: Distribution[Rate],
+    points: int,
+    kernels_: KernelRegistry,
+) -> ReserveForecast:
+    """The same portfolio through today's `forecast()` entry (stages with an in-memory store)."""
+    events = tuple(
+        CapexEvent(
+            id=a.id,
+            name=a.id,
+            lifetime=a.lifetime,
+            cost=a.cost,
+            cost_as_of=a.cost_as_of,
+            current_age=a.current_age,
+            quantity=a.quantity,
+            category=a.category,
+            renewal=Renewal.LIKE_NEW,
+            origin=None,
+        )
+        for a in assets
+    )
+    model = InflationModel(economy=rate, categories={})
+    forecast_settings = ForecastSettings(
+        start=START, horizon=years(10), currency=USD, inflation_points=points
+    )
+    return forecast(Portfolio(events, model), forecast_settings, kernels_)
+
+
+def assert_same_tables(got: dict[View, list[PeriodTable]], want: ReserveForecast) -> None:
+    for view, tables in ((View.CUMULATIVE, want.cumulative), (View.PER_PERIOD, want.per_period)):
+        assert len(got[view]) == len(tables)
+        for table, one in zip(got[view], tables, strict=True):
+            assert table.table == one.table
+            assert table.expected == one.expected
+            assert dict(table.drivers) == dict(one.drivers)
+            assert (table.start, table.end) == (one.start, one.end)
+
+
 def test_the_stages_through_the_port_give_the_numbers_of_forecast(tmp_path: Path) -> None:
     """`forecast()` runs the same stages with an in-memory store; the folder store keeps the
     stage 1 results as files and gives exactly the same tables."""
-    from capex_engine.compute.legacy_forecast import forecast
-    from tests.compute.domain.test_pipeline import event, portfolio
-    from tests.compute.domain.test_pipeline import settings as forecast_settings
+    assets = (
+        asset("a"),
+        asset("b", shape=2.5, scale=7, cost=2500, quantity=4, category=None),
+        asset("c", shape=3.5, scale=9, cost=400, quantity=2),
+    )
+    got = run_stages(folder_service(tmp_path), assets, inflation(), settings())
+    want = forecast_of(assets, inflation().economy, 16, kernels())
+    assert_same_tables(got, want)
 
-    p = portfolio(event("a"), event("b", quantity=4), rate=0.03)
-    expected = forecast(p, forecast_settings(), kernels())
-    assets = tuple(
-        dataclasses.replace(asset(e.id), lifetime=e.lifetime, cost=e.cost, quantity=e.quantity)
-        for e in p.events
-    )
+
+def test_several_inflation_points_through_the_port_give_the_numbers_of_forecast(
+    tmp_path: Path,
+) -> None:
+    """An uncertain rate: four inflation points, each priced by its own stage 1 request."""
+    registry = monte_carlo.kernels()
+    spread = monte_carlo.UniformRate(Rate("0.0"), Rate("0.06"))
+    assets = (asset("a"), asset("b", shape=2.5, scale=7, cost=2500, quantity=3))
+    service = ComputeService(registry, FolderStageStore(tmp_path))
     got = run_stages(
-        folder_service(tmp_path), assets, inflation(), settings(horizon=10), bundle_size=None
+        service,
+        assets,
+        dataclasses.replace(inflation(), economy=spread),
+        settings(inflation_points=4),
     )
-    assert len(got[View.CUMULATIVE]) == len(expected.cumulative)
-    for table, want in zip(got[View.CUMULATIVE], expected.cumulative, strict=True):
-        assert table.table == want.table
-        assert table.expected == want.expected
-        assert dict(table.drivers) == dict(want.drivers)
-    for table, want in zip(got[View.PER_PERIOD], expected.per_period, strict=True):
-        assert table.table == want.table
-        assert (table.start, table.end) == (want.start, want.end)
+    sized = service.size_grids(
+        Stage0Request(
+            RUN,
+            settings(inflation_points=4),
+            assets,
+            dataclasses.replace(inflation(), economy=spread),
+        )
+    )
+    assert sized.grids is not None and len(sized.grids.points) == 4
+    assert sum(p.weight for p in sized.grids.points) == pytest.approx(1.0)
+    assert_same_tables(got, forecast_of(assets, spread, 4, registry))
 
 
 def test_bundles_give_the_same_forecast_up_to_rounding(tmp_path: Path) -> None:
@@ -81,22 +146,7 @@ def test_bundles_give_the_same_forecast_up_to_rounding(tmp_path: Path) -> None:
             assert dict(b.drivers) == dict(a.drivers)
             for (p, x), (q, y) in zip(a.table, b.table, strict=True):
                 assert p == q
-                assert float(y.amount) == pytest.approx(float(x.amount), abs=2.0)
-
-
-def test_inflation_points_are_blended_by_their_weights(tmp_path: Path) -> None:
-    from capex_engine.base.families.lognormal import Lognormal
-    from capex_engine.base.values import Rate
-
-    spread = Lognormal(Rate(Decimal("-3.5")), 0.3)  # type: ignore[call-arg]
-    request = dataclasses.replace(inflation(), economy=spread)
-    got = run_stages(
-        folder_service(tmp_path),
-        (asset("a", category="roof"), asset("b")),
-        dataclasses.replace(request, categories=(CategoryOffset("roof", inflation().economy),)),
-        settings(inflation_points=4),
-    )
-    assert all(t.expected.amount > 0 for t in got[View.CUMULATIVE][1:])
+                assert float(y.amount) == pytest.approx(float(x.amount), rel=2e-3)
 
 
 def test_stage_0_gives_plain_grids(tmp_path: Path) -> None:
@@ -193,7 +243,10 @@ def test_a_rate_of_minus_100_percent_is_a_failed_stage_0(tmp_path: Path) -> None
 
     result = folder_service(tmp_path).size_grids(
         Stage0Request(
-            RUN, settings(), (asset("a"),), dataclasses.replace(inflation(), economy=Dirac(Rate(-1)))
+            RUN,
+            settings(),
+            (asset("a"),),
+            dataclasses.replace(inflation(), economy=Dirac(Rate(-1))),
         )
     )
     assert result.grids is None and result.error
@@ -220,9 +273,7 @@ def test_a_failed_stage_1_and_stage_2_come_back_as_data(tmp_path: Path) -> None:
     failed = service.price_assets(short)
     assert failed.key is None and "factors" in str(failed.error)
     bad = AssetFactors(2.0, 1.0, 1.0)  # smallest above largest
-    failed = service.price_assets(
-        dataclasses.replace(short, factors=(bad,))
-    )
+    failed = service.price_assets(dataclasses.replace(short, factors=(bad,)))
     assert failed.key is None and failed.error
     run_stages(service, (asset("a"),), inflation(), settings())
     parts = (Stage1Part(next((tmp_path / RUN).iterdir()).name, 0, 1.0, ("a",)),)
