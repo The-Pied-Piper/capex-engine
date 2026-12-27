@@ -106,9 +106,9 @@ def test_a_view_asked_alone_is_built_alone() -> None:
     "lifetime, rate",
     [
         (SPREAD, "0.03"),
-        (Weibull(0.5, years(8)), "0.05"),  # fails early: a third of the bins' mass near 0
+        (Weibull(0.5, years(8)), "0.05"),  # fails early: much of its mass ends in the first bin
         (Weibull(1.0, Duration(Decimal(440))), "0.03"),  # a tenth of it ends within a bin
-        (Weibull(1.0, Duration(Decimal(457))), "0.03"),  # near a bin edge
+        (Weibull(1.0, Duration(Decimal(457))), "0.03"),  # a lifetime of a few hundred days
         (Weibull(0.9, years(2)), "0.03"),  # replaced many times, early failures
         (Weibull(3.0, years(8)), "0.05"),
     ],
@@ -381,3 +381,12 @@ def test_a_dear_asset_beside_a_cheap_one_loses_no_probability_without_inflation(
     # Probability is not lost at the top: the P95 is a whole replacement of the dear asset or more
     p95 = next(a for p, a in last.table if p >= 0.95)
     assert float(p95.amount) > 47_000 + 69
+
+
+def test_many_units_at_a_large_tail_tolerance_keep_their_mean() -> None:
+    """The tail a unit's spend leaves out (up to `tail_tolerance` for each replacement counted)
+    is kept on its last point, so that 300 units do not lose it 300 times over."""
+    p = portfolio(event(Weibull(1.0, Duration(Decimal(1069))), quantity=300), Dirac(Rate("0")))
+    means_agree(
+        p, 10, rel=5e-3, tail_tolerance=1e-2
+    )  # main's own gap is 0.3%; losing it per unit gave 22%

@@ -179,7 +179,8 @@ def test_build_forecaster_matches_the_oracle(name: str) -> None:
 def test_uncertain_inflation_matches_the_oracle() -> None:
     """The portfolio of test_monte_carlo's "one uncertain rate shared by two events and three
     units" (certain lifetimes, so the rate is the only spread: a rate drawn per event or unit
-    instead of once for the path would disagree), with tighter allowances (2%)."""
+    instead of once for the path would disagree), with a tighter allowance
+    on the cumulative quantiles (2%)."""
     draft = PortfolioDraft(
         (
             draft_event("a", Dirac(years(9)), quantity=3),

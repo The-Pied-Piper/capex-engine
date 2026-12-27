@@ -323,15 +323,16 @@ def _onto(window: SpendWindow, ratio: float, size: int, room: int) -> SpendWindo
     was sized): a private step covers several of the grid's, so the window can end above that,
     into the room of the other events, and the sum of them would pass the grid's end and be
     dropped. The bins can also place a replacement more than step 2 counted, which the room may
-    not hold: probability past it is kept on its last point, so it still
-    counts (that point reads as the most the room holds)."""
+    not hold. What the window lacks of 1 (past the room, or the tail that `dated_cumulative` left
+    out, up to `tail_tolerance` for each replacement counted) is kept on its last point, so that
+    the mean of many units does not fall short (that point reads as the most the room holds)."""
     size = min(size, room)
     scaled = scale_window(window, ratio, size, 1.0) if ratio > 1.0 else window
-    lost = window.total - scaled.total
+    lost = 1.0 - scaled.total
     if scaled.start + scaled.probabilities.size > size:  # the private grid is the grid's size
         scaled = SpendWindow(scaled.start, scaled.probabilities[: size - scaled.start])
-        lost = window.total - scaled.total
-    if lost <= 1e-15:  # rounding noise
+        lost = 1.0 - scaled.total
+    if lost <= 1e-11:  # rounding noise
         return scaled
     top = np.zeros(size - scaled.start)
     top[: scaled.probabilities.size] = scaled.probabilities
