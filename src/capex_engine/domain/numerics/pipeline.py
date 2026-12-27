@@ -311,16 +311,21 @@ class _DatedEvent:
     cost: SpendWindow
     private: int
     ratio: float
+    room: int  # the points of the portfolio's grid that one unit of the event may use
     loss: float
     by_count: list[SpendWindow | None] | None
     mean: NDArray[np.float64]  # the mean spend at each period end without inflation, in steps
 
 
-def _onto(window: SpendWindow, ratio: float, size: int, tolerance: float) -> SpendWindow:
-    """A window of an event's private money grid on the portfolio's grid of `size` points. The
-    bins can place a replacement more than step 2 counted, which the grid may have no room for:
-    probability past its end, beyond `tolerance`, is kept on its last point, so it still counts
-    (that point reads as the most the grid holds)."""
+def _onto(window: SpendWindow, ratio: float, size: int, room: int, tolerance: float) -> SpendWindow:
+    """A window of an event's private money grid on the portfolio's grid of `size` points, cut at
+    the `room` points that the grid leaves one unit of the event (its biggest spend, as the grid
+    was sized): a private step covers several of the grid's, so the window can end above that,
+    into the room of the other events, and the sum of them would pass the grid's end and be
+    dropped. The bins can also place a replacement more than step 2 counted, which the room may
+    not hold: probability past it, beyond `tolerance`, is kept on its last point, so it still
+    counts (that point reads as the most the room holds)."""
+    size = min(size, room)
     scaled = scale_window(window, ratio, size, 1.0) if ratio > 1.0 else window
     lost = window.total - scaled.total
     if scaled.start + scaled.probabilities.size > size:  # the private grid is the grid's size
@@ -408,7 +413,9 @@ def _blend_dated(
                 )
             ]
             none = SpendWindow(0, np.ones(1))
-            prepared.append(_DatedEvent(None, none, 0, 1.0, 0.0, by_count, np.zeros(len(ends))))
+            prepared.append(
+                _DatedEvent(None, none, 0, 1.0, size, 0.0, by_count, np.zeros(len(ends)))
+            )
             continue
         # The spends found on the way are priced from the start, so the biggest factor is that
         # of a cost dated at the start as well as the bound's; and the bins can fit one more
@@ -429,10 +436,16 @@ def _blend_dated(
             scale_window(cost_window, 1.0 / ratio, private, 1.0) if ratio > 1.0 else cost_window
         )
         loss = tolerance * replacements + 1e-12
+        # what the money grid leaves one unit of this event: step 3's room, per unit
+        room = (
+            math.ceil(math.ceil(bound.max_cost / money.step) * bound.inflation)
+            * (bound.replacements // e.quantity)
+            + 1
+        )
         # the mean is exact by count (step 2's expected number of replacements by each period
         # end, times the cost's mean): the windows found by date are brought to it
         mean = SpendWindow.of(cost).mean_index() * c.at_least.sum(axis=0)[np.asarray(ends)]
-        prepared.append(_DatedEvent(binned, coarse_cost, private, ratio, loss, None, mean))
+        prepared.append(_DatedEvent(binned, coarse_cost, private, ratio, room, loss, None, mean))
     totals = [np.zeros(size) for _ in ends]
     shares = [np.zeros(len(events)) for _ in ends]
     for scenario in scenarios:
@@ -465,7 +478,7 @@ def _blend_dated(
             exact = ready.mean * np.asarray(period_factors(c, own, ends)[1])
             spends.append(
                 [
-                    _matched(_onto(w, ready.ratio, size, tolerance), m)
+                    _matched(_onto(w, ready.ratio, size, ready.room, tolerance), m)
                     for w, m in zip(windows, exact, strict=True)
                 ]
             )

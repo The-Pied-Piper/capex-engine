@@ -9,7 +9,7 @@ in percentage points, with the simulation's noise taken off. The mean is read ag
 step instead (`mean_gaps()`), which has no noise, so it does not depend on the seed.
 
 Only the error of the time step is measured here. Inflation is left out on purpose: its known gap
-in the quantiles (issue #80) is a different error and would hide this one.
+in the quantiles (architecture.md, step 4) is a different error and would hide this one.
 
 The bounds are the measured worst drift (comment above `BOUNDS`) with a margin of about 1.4 to 2.3,
 set per step, per level and per direction: a quantile that is too high can only drift by `1 -

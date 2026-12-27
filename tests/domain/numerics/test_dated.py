@@ -354,3 +354,30 @@ def test_the_money_grid_is_the_one_without_pricing_by_date() -> None:
     )
     one = portfolio(dataclasses.replace(event(SPREAD), cost=Dirac(Money(Decimal(1_000_000), USD))))
     assert forecast(one, settings(money_step=Money(Decimal(2), USD)), kernels()).cumulative
+
+
+def test_a_dear_asset_beside_a_cheap_one_loses_no_probability_without_inflation() -> None:
+    """A $47,000 asset and a $70 one at 0%: a private money step covers several portfolio steps,
+    so the dear asset's spend must not spill above its own room on the grid, where the sum of
+    the two passes the grid's end and is dropped. The mean stays the sum of the period means,
+    and the top quantile is the two costs added."""
+    dear = dataclasses.replace(
+        event(Dirac(Duration(Decimal(10 * 365)))),
+        id="d",
+        cost=Dirac(Money(Decimal(47_000), USD)),
+        current_age=Weibull(2.0, years(5)),
+    )
+    cheap = dataclasses.replace(
+        event(Dirac(Duration(Decimal(5 * 365)))),
+        id="c",
+        cost=Dirac(Money(Decimal(70), USD)),
+        current_age=Dirac(days(400)),
+    )
+    both = Portfolio((dear, cheap), InflationModel(economy=Dirac(Rate("0")), categories={}))
+    means_agree(both, 12)
+    last = forecast(both, settings(12), kernels()).cumulative[-1]
+    assert last.expected.amount > 47_000
+    assert float(last.table[-1][1].amount) >= 47_000
+    # Probability is not lost at the top: the P95 is a whole replacement of the dear asset or more
+    p95 = next(a for p, a in last.table if p >= 0.95)
+    assert float(p95.amount) > 47_000 + 69
