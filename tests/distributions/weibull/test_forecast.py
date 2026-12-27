@@ -3,7 +3,8 @@ from decimal import Decimal
 
 import pytest
 
-from capex_engine.distributions.weibull.model import Weibull, WeibullFamily
+from capex_engine.base.families.weibull import Weibull
+from capex_engine.distributions.weibull.forecast import WeibullFamily
 from capex_engine.domain.model import (
     Currency,
     Distribution,

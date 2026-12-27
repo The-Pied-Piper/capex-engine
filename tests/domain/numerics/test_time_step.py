@@ -45,8 +45,8 @@ from functools import cache
 
 import pytest
 
-from capex_engine.distributions.dirac.model import Dirac
-from capex_engine.distributions.weibull.model import Weibull
+from capex_engine.base.families.dirac import Dirac
+from capex_engine.base.families.weibull import Weibull
 from capex_engine.domain.model import ForecastSettings, Portfolio, ReserveForecast, Step
 from capex_engine.domain.numerics import forecast
 from tests.domain.numerics.monte_carlo import (

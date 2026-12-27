@@ -9,7 +9,7 @@ from datetime import date
 from decimal import Decimal
 from types import MappingProxyType
 
-from capex_engine.domain.model.values import Money
+from capex_engine.base.values import Money
 
 
 @dataclass(frozen=True, slots=True)

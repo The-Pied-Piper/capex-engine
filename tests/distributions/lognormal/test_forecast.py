@@ -4,7 +4,8 @@ from statistics import NormalDist
 
 import pytest
 
-from capex_engine.distributions.lognormal.model import Lognormal, LognormalFamily
+from capex_engine.base.families.lognormal import Lognormal
+from capex_engine.distributions.lognormal.forecast import LognormalFamily
 from capex_engine.domain.model import (
     Distribution,
     DistributionFamily,

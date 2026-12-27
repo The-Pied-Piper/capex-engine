@@ -1,7 +1,10 @@
-"""Distribution protocols, the quantile fit types and the family registry. Pure Python.
+"""Quantile fit types, the family protocol and the registry of families that fit. Pure Python.
 
-The domain names no family: Dirac, Weibull and lognormal are plugins that satisfy these
-protocols and are put into a `FamilyRegistry` by `registrations`.
+The `Distribution` protocol and `Param` live in the shared base (`capex_engine.base`) and are
+re-exported here. The domain names no family: Dirac, Weibull and lognormal are plugins whose
+forecast halves satisfy `DistributionFamily` and are put into a `FamilyRegistry` by
+`registrations`. Building a distribution from a family name does not need the registry: that is
+`capex_engine.base.lookup`.
 """
 
 from __future__ import annotations
@@ -10,28 +13,7 @@ from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from typing import Never, Protocol, cast, runtime_checkable
 
-from capex_engine.domain.model.values import Duration, Money, Rate
-
-type Param = float | Duration | Money | Rate
-"""A distribution parameter as a parsed domain value, never a unit string like "7.0y"."""
-
-
-@runtime_checkable
-class Distribution[T](Protocol):
-    """A probability distribution over values of type `T` (a `Duration`, `Money` or `Rate`)."""
-
-    @property
-    def family(self) -> str:
-        """Name of the family that built this distribution, such as "weibull"."""
-        ...
-
-    def cdf(self, x: T) -> float:
-        """Probability of a value at most `x`. Scalar, for previews and fits."""
-        ...
-
-    def params(self) -> Mapping[str, Param]:
-        """The parameters that `DistributionFamily.from_params` turns back into this one."""
-        ...
+from capex_engine.base.distribution import Distribution, Param
 
 
 @dataclass(frozen=True, slots=True)

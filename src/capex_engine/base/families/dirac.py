@@ -1,4 +1,4 @@
-"""`Dirac`: a single certain value. The family for "no data yet". Pure Python."""
+"""`Dirac`: a single certain value, as a definition. The family for "no data yet". Pure Python."""
 
 from __future__ import annotations
 
@@ -6,15 +6,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import Decimal
 
-from capex_engine.domain.model import (
-    Distribution,
-    Duration,
-    Fit,
-    Money,
-    Param,
-    Quantiles,
-    Rate,
-)
+from capex_engine.base.distribution import Param
+from capex_engine.base.values import Duration, Money, Rate
 
 FAMILY = "dirac"
 
@@ -66,24 +59,14 @@ class Dirac[T: DiracValue]:
     def params(self) -> Mapping[str, Param]:
         return {"value": self.value}
 
-
-@dataclass(frozen=True, slots=True)
-class DiracFamily:
-    """The Dirac family: builds a `Dirac` from its parameters. It cannot be fitted."""
-
-    @property
-    def name(self) -> str:
-        return FAMILY
-
-    def from_params(self, params: Mapping[str, Param]) -> Distribution[DiracValue]:
+    @classmethod
+    def from_params(cls, params: Mapping[str, Param]) -> Dirac[DiracValue]:
         """Build a Dirac from `{"value": ...}`. Raises `ValueError` on anything else."""
         if set(params) != {"value"}:
             raise ValueError(f"dirac takes exactly one parameter, 'value'; got {sorted(params)}")
         value = params["value"]
         if not isinstance(value, Duration | Money | Rate):
             raise ValueError(f"dirac value must be a Duration, Money or Rate, got {type(value)}")
+        # Not `Dirac[DiracValue](value)`: a subscripted call sets `__orig_class__`, which fails on
+        # a frozen slots dataclass before Python 3.12.3.
         return Dirac(value)
-
-    def fit_quantiles(self, q: Quantiles[DiracValue]) -> Fit[Distribution[DiracValue]] | None:
-        """A single value has no spread to fit, so there is never a fit."""
-        return None

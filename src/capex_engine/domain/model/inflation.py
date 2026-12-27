@@ -6,8 +6,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 
-from capex_engine.domain.model.distribution import Distribution
-from capex_engine.domain.model.values import CategoryId, Rate
+from capex_engine.base.distribution import Distribution
+from capex_engine.base.values import CategoryId, Rate
 
 
 @dataclass(frozen=True, slots=True)

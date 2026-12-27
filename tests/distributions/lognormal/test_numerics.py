@@ -5,8 +5,8 @@ from decimal import Decimal
 import numpy as np
 import pytest
 
-from capex_engine.distributions.lognormal.kernel import LognormalKernel
-from capex_engine.distributions.lognormal.model import Lognormal
+from capex_engine.base.families.lognormal import Lognormal
+from capex_engine.distributions.lognormal.numerics import LognormalKernel
 from capex_engine.domain.model import Duration, Param
 from capex_engine.domain.numerics import Grid, Kernel, KernelRegistry, Unit
 

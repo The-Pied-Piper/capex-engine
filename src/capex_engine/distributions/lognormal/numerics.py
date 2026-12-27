@@ -6,7 +6,7 @@ import math
 
 import numpy as np
 
-from capex_engine.distributions.lognormal.model import Lognormal
+from capex_engine.base.families.lognormal import Lognormal
 from capex_engine.domain.model import Distribution, Duration
 from capex_engine.domain.numerics import Grid, Pmf, Unit
 

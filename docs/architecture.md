@@ -18,6 +18,7 @@ The engine is hexagonal and mirrors the layout of [tax-engine](https://github.co
 flowchart LR
   caller([Caller, e.g. the capex-service adapter])
   subgraph engine[capex_engine]
+    base["base: shared base<br/>values, Distribution, families, lookup"]
     factory["factory<br/>composition root"]
     registrations["registrations<br/>lists plugins, builds registries and defaults"]
     subgraph adapters
@@ -67,6 +68,9 @@ flowchart LR
   numerics --> model
   dists --> model
   dists --> numerics
+  dists --> base
+  model --> base
+  yaml --> base
 ```
 
 - **Application** holds two use cases. Both are concrete classes that callers hold directly, as tax-engine's `TaxComputationService` is; there is no separate inbound port.
@@ -75,16 +79,17 @@ flowchart LR
   - `PresetSource` is the outbound port, owned by application, like tax-engine's `JurisdictionSource`: `packs() -> tuple[PackInfo, ...]` and `presets(pack: str) -> tuple[Preset, ...]`.
   - **Input types** live in application: `EventDraft`, `InflationDraft` and `PortfolioDraft` mirror the domain types. `id`, `name`, `lifetime`, `cost` and `cost_as_of` are required; `current_age`, `quantity`, `renewal` and the inflation assumptions are optional, each with a fallback in `Defaults`. The domain never sees a draft or a default.
 - **Domain** is pure calculation with no I/O.
-  - `domain.model`: the `Distribution` and `DistributionFamily` protocols, `FamilyRegistry`, `Fit`, `Quantiles`, `Param`, events, `InflationModel`, `CategoryInflation`, portfolio, settings (`ForecastSettings`, `Period`, `View`, `Step`, `Currency`), presets (`Preset`, `PackInfo`, `PresetOrigin`, `Source`, `FittedFrom`), the forecast types and the value types (`Money`, `Rate`, `Duration`, `CategoryId`, `Renewal`). Pure Python and `Decimal`.
+  - `domain.model`: the `DistributionFamily` protocol, `FamilyRegistry` (the registry of the forecast halves, for fitting), `Fit`, `Quantiles`, events, `InflationModel`, `CategoryInflation`, portfolio, settings (`ForecastSettings`, `Period`, `View`, `Step`), presets (`Preset`, `PackInfo`, `PresetOrigin`, `Source`, `FittedFrom`), the forecast types and `Renewal`. It re-exports the value types, `Distribution` and `Param` from the shared base so callers keep their imports. Pure Python and `Decimal`.
+  - `capex_engine.base`, the **shared base**, sits under the domain and imports nothing of the engine (see "The shared base" below).
   - `domain.numerics`: the forecast pipeline, `forecast(portfolio, settings, kernels) -> ReserveForecast`, and its parts: discretiser, FFT renewal, dollar mapping, convolution, quadrature over shared assumptions, and the pricing of cumulative spend by replacement date. It also defines `Grid`, `Pmf`, the `Kernel` protocol and `KernelRegistry`, which plugin kernels import.
-- **Adapters:** `YamlPresetSource(roots, families: FamilyRegistry)` reads the pack folders it is given and builds distributions through the registry. `PresetPacks` holds the list of pack packages and gives their folders (`roots()`), as tax-engine's `JurisdictionPackages` does. Neither imports a plugin.
-- **Plugin packages:** `distributions/` (Dirac, Weibull, lognormal) and `packs/`, the equivalent of tax-engine's `jurisdictions/`. Each distribution plugin has a pure `model.py` and a vectorised `kernel.py`. Each pack is a Python package whose YAML ships as package data.
+- **Adapters:** `YamlPresetSource(roots)` reads the pack folders it is given and builds distributions through the shared base's lookup (`build_distribution`). `PresetPacks` holds the list of pack packages and gives their folders (`roots()`), as tax-engine's `JurisdictionPackages` does. Neither imports a plugin.
+- **Plugin packages:** `distributions/` (Dirac, Weibull, lognormal) and `packs/`, the equivalent of tax-engine's `jurisdictions/`. Each distribution plugin has two halves: a pure `forecast.py` (fitting and whatever else only the forecast side needs) and a vectorised `numerics.py` (the kernel). The distribution's definition is not in the plugin: it is in the shared base. Each pack is a Python package whose YAML ships as package data.
 - **Registrations** is the one place that imports plugins. It lists them and builds fresh registries on every call, as tax-engine's `registrations.units()` does. The only module-level value is `PACKS`, an immutable list, like tax-engine's `JURISDICTIONS`.
-  - `families() -> FamilyRegistry` maps a family name to its `DistributionFamily`, used to build distributions from YAML or wire data.
+  - `families() -> FamilyRegistry` maps a family name to the forecast half of the family (its `DistributionFamily`), used to fit distributions. It is not how a distribution is built from a name (that is the shared base's lookup, a fixed table that no composition root fills), though each forecast half still offers `from_params`, which calls its definition.
   - `kernels() -> KernelRegistry` maps a family name to its vectorised CDF.
   - `PACKS`, a `PresetPacks` of the pack packages, e.g. `PresetPacks((packs.general, packs.rental, packs.trucking))`, whose `roots()` gives the pack folders. A pack is listed once it ships its first `presets.yaml` (the adapter rejects a pack folder without one), so `PACKS` lists `general` and `rental` until `trucking` ships its own.
   - `defaults() -> Defaults` gives the fallback assumptions.
-- **Composition root:** `build_forecaster()`, `build_preset_catalog()` and `build_families()` wire registrations and adapters into what callers use, like `build_tax_computation()`. `build_families()` gives callers such as capex-service the `FamilyRegistry` they need to parse and serialise distributions (`from_params`, `params()`) and to fit them from low/typical/high figures (`fit_quantiles`), without importing registrations or plugins.
+- **Composition root:** `build_forecaster()`, `build_preset_catalog()` and `build_families()` wire registrations and adapters into what callers use, like `build_tax_computation()`. `build_families()` gives callers such as capex-service the `FamilyRegistry` they need to fit distributions from low/typical/high figures (`fit_quantiles`) and to parse them (`from_params`), without importing registrations or plugins.
 
 There is no trace or text renderer. The explanations a user needs are structured data: each event's share of spend (`drivers` on the result) and each fitted distribution's misfit (the `Fit` a fitter returns, for the caller to show or act on).
 
@@ -92,9 +97,14 @@ There is no trace or text renderer. The explanations a user needs are structured
 
 ```text
 capex_engine/
+  base/                    the shared base: imports nothing of the engine; no NumPy, no SciPy
+    values.py              Money, Rate, Duration, Currency, CategoryId
+    kinds.py               Kind: what a named distribution value is
+    distribution.py        Distribution protocol, Param, kinds_of
+    families/              one definition file per family: dirac.py, weibull.py, lognormal.py
+    lookup.py              build_distribution(), family_names(): the fixed table of families
   domain/                  pure calculation, no I/O
-    model/                 Distribution, DistributionFamily, FamilyRegistry, Fit, Quantiles,
-                           Param, value types,
+    model/                 DistributionFamily, FamilyRegistry, Fit, Quantiles,
                            events, inflation, portfolio, presets, settings, forecast types
                            (pure Python, Decimal)
     numerics/              forecast pipeline: discretiser, FFT renewal (`renewal.py`), dollar mapping (`dollars.py`), the `forecast()` entry point (`pipeline.py`),
@@ -107,11 +117,11 @@ capex_engine/
   adapters/
     outbound/              YamlPresetSource, PresetPacks
   distributions/           plugins
-    dirac/                 model.py: Dirac, DiracFamily; kernel.py: DiracKernel
+    dirac/                 forecast.py: DiracFamily; numerics.py: DiracKernel
     weibull/
-      model.py             Weibull (with optional delay), WeibullFamily (parameters + P10/P50/P90 fitter), pure Python
-      kernel.py            WeibullKernel: vectorised CDF (NumPy only)
-    lognormal/             model.py: Lognormal, LognormalFamily; kernel.py: LognormalKernel
+      forecast.py          WeibullFamily: the P10/P50/P90 fitter, pure Python
+      numerics.py          WeibullKernel: vectorised CDF (NumPy only)
+    lognormal/             forecast.py: LognormalFamily; numerics.py: LognormalKernel
   packs/                   plugins: each a package with YAML as package data
     general/               presets.yaml: cross-industry items (passenger car, light truck)
     rental/                presets.yaml: the rental and homeowner pack
@@ -134,9 +144,18 @@ capex_engine/
 | No file access in the core | `forbidden` | Sources: `domain`, `application`. Forbidden: `pathlib`, `io`, `importlib` (import-linter can't name `importlib.resources` itself, as a subpackage of an external package). Reading files is the outbound adapters' job. The builtin `open()` can't be caught by an import contract and is left to review |
 | YAML only in adapters | `forbidden` | Sources: `domain`, `application`, `distributions`, `packs`, `registrations`, `factory`. Forbidden: `yaml`. `allow_indirect_imports = true`, so `factory → adapters → yaml` passes. Only the outbound adapters read files |
 | Core never imports a plugin | `forbidden` | `domain`, `application` and `adapters` never import `distributions` or `packs` |
-| Plugin models stay pure | `forbidden` | `capex_engine.distributions.*.model` never imports `capex_engine.distributions.*.kernel` or `capex_engine.domain.numerics` |
-| NumPy is contained | `forbidden` | Source modules: `domain.model`, `application`, `adapters`, `registrations`, `factory`, `packs`, `distributions`. Forbidden: `numpy`. `allow_indirect_imports = true`, so `application → domain.numerics → numpy` is allowed. `ignore_imports = ["capex_engine.distributions.*.kernel -> numpy"]` lets kernels import it (use `*.kernel.**` if a kernel becomes a package) |
-| SciPy is contained | `forbidden` | Source: `capex_engine`. Forbidden: `scipy`, with `allow_indirect_imports = true`. No `ignore_imports` in v1: import-linter fails on an ignore that matches nothing. When a kernel first needs SciPy, add `"capex_engine.distributions.*.kernel -> scipy"` in the same PR |
+| Forecast halves stay pure | `forbidden` (`forecast-halves-pure`) | `capex_engine.distributions.*.forecast` never imports `capex_engine.distributions.*.numerics` or `capex_engine.domain.numerics`. Replaces the old `plugin-models-pure`, since the definitions moved to the base |
+| NumPy is contained | `forbidden` | Source modules: `domain.model`, `application`, `adapters`, `registrations`, `factory`, `packs`, `distributions`. Forbidden: `numpy`. `allow_indirect_imports = true`, so `application → domain.numerics → numpy` is allowed. `capex_engine.base` is now a source module too. `ignore_imports = ["capex_engine.distributions.*.numerics -> numpy"]` lets numerics halves import it (use `*.numerics.**` if one becomes a package) |
+| SciPy is contained | `forbidden` | Source: `capex_engine`. Forbidden: `scipy`, with `allow_indirect_imports = true`. No `ignore_imports` in v1: import-linter fails on an ignore that matches nothing. When a kernel first needs SciPy, add `"capex_engine.distributions.*.numerics -> scipy"` in the same PR |
+| Base imports nothing | `forbidden` (`base-imports-nothing`) | `capex_engine.base` never imports the domain, application, plugins, packs, adapters, registrations or factory, nor `numpy`, `scipy` or `yaml` |
+| Base standard-library list | `forbidden` (`base-allow-list`) | `capex_engine.base` imports only `dataclasses`, `decimal`, `enum`, `math`, `typing`, `__future__`, `collections`, `types` and `statistics` |
+| Base shape | `layers`, exhaustive (`base-shape`) | `lookup` above `families` above `distribution` above `values : kinds`. A new module in the base fails until it is given a place |
+| Base families are independent | `independence` (`base-families-independent`) | The family definitions never import each other |
+| Family modules stay in plugins | `forbidden` (`family-modules-stay-in-plugins`) | Only the base and a plugin's own halves import `capex_engine.base.families.<family>` (one `ignore_imports` line per family); everything else goes through the `Distribution` interface |
+| Lookup callers | `forbidden` (`lookup-only-in-yaml-adapter`) | Of the domain, application, adapters, plugins, packs, registrations and factory, only `YamlPresetSource` imports `capex_engine.base.lookup`. The design adds the other callers with the tickets that build them |
+| Family shape | `layers`, exhaustive (`family-shape`) | A `distributions/<family>/` folder holds exactly `forecast.py` and `numerics.py`, and they never import each other |
+
+The contracts for the shared base are the first of the milestone 8 set in [docs/parallel-design/import-contracts.toml](parallel-design/import-contracts.toml); the rest arrive with the tickets that move the code they cover.
 
 `include_external_packages = true` is set once, in the global `[tool.importlinter]` section, so the contracts that name external packages (file access, YAML, NumPy, SciPy) can do so.
 
@@ -148,16 +167,20 @@ Dependencies: PyYAML and NumPy are required. SciPy is optional for v1; Weibull, 
 
 ## Domain model
 
-Every assumption is a distribution. Where there is no data yet, it is a Dirac delta (a single certain value). All distribution families, Dirac included, are plugins. The domain names no family.
+Every assumption is a distribution. Where there is no data yet, it is a Dirac delta (a single certain value). The domain names no family. A family has three parts: its definition (an immutable value that checks itself when it is built) in the shared base, and two plugin halves in `distributions/<family>/`, `forecast.py` for fitting and `numerics.py` for the kernel. The definition and the fixed lookup that builds it from a family name are described next.
 
 ```python
-# domain.model: pure Python, no arrays
+# capex_engine.base.distribution (re-exported by domain.model): pure Python, no arrays
 class Distribution[T](Protocol):
     family: str                        # "dirac", "weibull", "lognormal", ...
     def cdf(self, x: T) -> float: ...   # scalar, for previews and fits
 
     def params(self) -> Mapping[str, Param]: ...    # inverse of from_params
 
+kinds_of(distribution) -> Mapping[str, Kind]   # NUMBER, DURATION, MONEY or RATE for each value in
+                                               # params(), under the same names
+
+# domain.model
 class DistributionFamily[T](Protocol):
     name: str
     def from_params(self, params: Mapping[str, Param]) -> Distribution[T]: ...
@@ -170,22 +193,24 @@ class DistributionFamily[T](Protocol):
     # misfit is the RMS of ln(fitted/given) (0.0 exact, about 0.05 for 5% off), the same for every
     # family. Quantiles that aren't 0 < P10 < P50 < P90, finite and in float range, raise ValueError
 
-FamilyRegistry   # family name -> DistributionFamily; built in registrations,
-                 # used by YamlPresetSource and by callers parsing wire data
+FamilyRegistry   # family name -> DistributionFamily (the forecast half); built in registrations,
+                 # used to fit, and by callers that fit or parse
                  # register(family), get(name); ValueError on a duplicate or unknown name.
                  # Holds families of different T, so the caller states T on get()
 
 Fit[D](distribution: D, misfit: float)   # what a fitter returns
 Quantiles[T](p10: T, p50: T, p90: T)     # plain-language low / typical / high
 
-# value types and settings enums (domain.model)
+# value types (capex_engine.base.values, re-exported by domain.model)
 Money(amount: Decimal, currency: Currency)
 Currency(code: str)                          # ISO 4217; only the supported codes, else ValueError
                                              # supported: USD CAD EUR GBP AUD CHF JPY CNY (coded in
-                                             # the domain); .decimals = 2, or 0 for JPY
+                                             # the base); .decimals = 2, or 0 for JPY
 Rate(Decimal)                                # 0.02 = 2% a year
 Duration(days: Decimal)                      # "7.0y" parses to this; a year is 365.25 days
 CategoryId = str
+
+# settings enums (domain.model)
 Renewal = Enum(LIKE_NEW)                     # more kinds later
 Period = Enum(MONTH, QUARTER, YEAR)
 View = Enum(PER_PERIOD, CUMULATIVE)
@@ -225,7 +250,9 @@ KernelRegistry   # family name -> Kernel, built in registrations, injected by th
                  # register(family, kernel), get(family); ValueError on a duplicate or unknown
                  # family. Like FamilyRegistry, the caller states T on get()
 
-# plugins (distributions/<family>/model.py)
+# family definitions (capex_engine.base.families.<family>), each with a `from_params(params)`
+# classmethod that raises ValueError on missing, extra or wrongly typed values and checks the
+# values as it builds
 Dirac[T](value: T)        # T is Duration, Money or Rate. Its kernel puts all the mass on the first
                           # grid point at or after the value (below the grid: the first point;
                           # past the grid: none, so it is all tail)
@@ -242,6 +269,12 @@ Lognormal(median: Duration, sigma: float)
 # each family's DistributionFamily object exposes its fitter, so callers reach it
 # through the FamilyRegistry (build_families()), never by importing a plugin
 ```
+
+### The shared base
+
+`capex_engine.base` holds what both halves of the engine will share (see [parallel-design.md](parallel-design.md)): the value types (`values`), the kinds a parameter can have (`kinds`), the `Distribution` interface (`distribution`), one definition file per family (`families/dirac.py`, `weibull.py`, `lognormal.py`) and the fixed lookup (`lookup`). It has no ports, no services, no I/O, no NumPy and no SciPy, and imports only a short list of standard-library modules.
+
+`lookup.build_distribution(family, params)` picks the family by name from a table written in code and builds its definition, so no composition root fills it and nothing registers into it. An unknown name raises `ValueError` that names it and the known families. `family_names()` lists them. Adding a family means its definition file in `base/families/`, one line in `lookup.py`, its two plugin halves (and their lines in `registrations.py`) and one `ignore_imports` line for it in `family-modules-stay-in-plugins`. A test checks that every family in the lookup has both halves registered.
 
 **Shared vs per-asset assumptions.** An assumption's scope comes from where it sits: those on `InflationModel` are shared, those on `CapexEvent` are per asset. Per-asset ones are combined by convolution; shared ones are integrated over as weighted scenarios on the outside, because every asset sees the same value. No assumption has a default in the domain: every one is required, and typed only as a `Distribution`.
 
@@ -454,7 +487,7 @@ A preset whose life and cost come from different documents or pages gives `sourc
       - { title: "<cost source>", url: "<url>", retrieved: 2026-12-26, covers: [cost] }
 ```
 
-- Every assumption has the same shape: `family`, `params`, an optional `fitted_from` and an optional `estimate` note (below). The adapter parses unit strings (`7.0y`, `25000 USD`), looks up `family` in the injected `FamilyRegistry` and calls `from_params(params)`, so no YAML reaches the domain. The adapter reads `presets.yaml` in each root it is given (a root is an `importlib.resources` folder, so packs work from an installed wheel). It checks everything when it is created and raises `PresetFileError`, which names the file, the preset id and the field, for a non-string `version`, a missing `source`, an unknown family, a malformed unit string or an unknown field. It also rejects a repeated YAML key, a duplicate pack name and a duplicate preset id within a pack. Rules about the values themselves live in the domain, not the adapter: `Preset` rejects a lifetime in money, a cost in time, or a cost whose `fitted_from` is in another currency than its params, and `PresetOrigin` rejects a `fitted_from` that is out of order or mixes currencies, and sources that between them leave the lifetime or the cost uncovered, and `Source` rejects a `covers` that is empty or names something other than `lifetime` or `cost`; the adapter turns those `ValueError`s into `PresetFileError`. `PresetCatalog.event_from()` raises `ValueError` if two packs offer the same preset id. `presets(pack)` raises `LookupError` for a pack it doesn't have.
+- Every assumption has the same shape: `family`, `params`, an optional `fitted_from` and an optional `estimate` note (below). The adapter parses unit strings (`7.0y`, `25000 USD`), builds the distribution with the shared base lookup (`build_distribution(family, params)`), so no YAML reaches the domain. The adapter reads `presets.yaml` in each root it is given (a root is an `importlib.resources` folder, so packs work from an installed wheel). It checks everything when it is created and raises `PresetFileError`, which names the file, the preset id and the field, for a non-string `version`, a missing `source`, an unknown family, a malformed unit string or an unknown field. It also rejects a repeated YAML key, a duplicate pack name and a duplicate preset id within a pack. Rules about the values themselves live in the domain, not the adapter: `Preset` rejects a lifetime in money, a cost in time, or a cost whose `fitted_from` is in another currency than its params, and `PresetOrigin` rejects a `fitted_from` that is out of order or mixes currencies, and sources that between them leave the lifetime or the cost uncovered, and `Source` rejects a `covers` that is empty or names something other than `lifetime` or `cost`; the adapter turns those `ValueError`s into `PresetFileError`. `PresetCatalog.event_from()` raises `ValueError` if two packs offer the same preset id. `presets(pack)` raises `LookupError` for a pack it doesn't have.
 - `PresetCatalog.event_from()` gives an `EventDraft` with those values and `origin` set. The caller can change any field, and anything still empty is filled from `Defaults` at forecast time.
 - Every number needs a `source`. A single mapping backs both the lifetime and the cost unless it has `covers`. A list has one entry per source document and each entry has `covers`, a list drawn from `lifetime` and `cost`; together the entries must cover both, and `PresetOrigin.sources` holds them. When a shape is borrowed from another product (form (d)), its source is listed too, covering the lifetime. CI fails if a number has no source, like the tax-engine rule that datasets are copied as printed. `tests/test_preset_sources.py` loads every pack in `PACKS` and fails, naming the preset, for a missing or blank source field, an assumption no source covers, a blank estimate note, or a `fitted_from` that fitting again does not reproduce (P10, P50 and P90 within 1%, misfit at most 0.05; see Estimates). It cannot tell whether a figure ought to have been labelled an estimate; review does that.
 
@@ -538,7 +571,7 @@ Do not build this until a source gives warranty lengths for an item that has a p
 | Calculation | Deterministic FFT renewal with convolution, in the domain. Monte Carlo is the test oracle and the route to assets that affect each other |
 | Dependence | Per-asset assumptions are independent. Shared ones (inflation's economy and category layers) are integrated as scenarios outside |
 | Inflation | Three layers: economy-wide (default Dirac 2%), category offsets, asset-specific via the cost distribution. One uncertain rate in v1; persistence over time later |
-| Distribution plugins | Every family is a plugin, Dirac included; the domain names none. Weibull and lognormal ship to prove the seam. Each plugin splits into a pure model and a vectorised kernel |
+| Distribution plugins | Every family is a plugin, Dirac included; the domain names none. Weibull and lognormal ship to prove the seam. The definition of each family is in the shared base; each plugin splits into a pure forecast half (fitting) and a vectorised numerics half |
 | Defaults | Callers send drafts; `Defaults` (an application type, built in registrations) fills empty assumptions in `ForecastService`. No assumption has a default in the domain |
 | Plugin wiring | Only `registrations` imports plugins. Registries (families, kernels) are built fresh there; `PACKS` is an immutable module-level list. The factory injects them, as in tax-engine. No global registries |
 | Cost | A distribution; presets use Dirac until there is data for a range |

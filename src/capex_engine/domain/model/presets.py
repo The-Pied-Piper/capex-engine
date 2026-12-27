@@ -8,9 +8,10 @@ from datetime import date
 from decimal import Decimal
 from types import MappingProxyType
 
-from capex_engine.domain.model.distribution import Distribution, Quantiles
+from capex_engine.base.distribution import Distribution
+from capex_engine.base.values import CategoryId, Duration, Money, Rate
+from capex_engine.domain.model.distribution import Quantiles
 from capex_engine.domain.model.enums import Renewal
-from capex_engine.domain.model.values import CategoryId, Duration, Money, Rate
 
 type FittedFrom = Quantiles[Duration] | Quantiles[Money] | Quantiles[Rate]
 """The low, typical and high figures a distribution was fitted from."""
