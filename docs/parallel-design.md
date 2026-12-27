@@ -41,7 +41,7 @@ The owner set this flow. Each step names the piece that does it.
 
 No domain value crosses between the two hexagons. Only packets do. Neither service, and neither domain, ever sees a packet.
 
-A fresh reviewer judged these 14 steps against the published sources and found them compliant on five conditions. This design meets them as follows.
+The published sources set five conditions for these 14 steps. This design meets them as follows.
 
 | Condition | How the design meets it |
 | --- | --- |
@@ -187,10 +187,10 @@ Steps 3 to 12 of the data flow run once for each stage.
 
 ## Against zero violations
 
-The owner wants zero hexagonal violations. The reviewers found no statement in this design that contradicts a published source. These are the points a reader is most likely to question, with what the sources say about each.
+The owner wants zero hexagonal violations. These are the points a reader is most likely to question, with what the sources say about each.
 
 - **NumPy in the compute domain and the numerics plugin halves.** Decided by the owner: it stays. The pattern keeps out what ties the application to the outside world, such as databases, files, networks and frameworks. Cockburn’s aim is that the application runs and is tested without its real devices and databases. Garrido de Paz writes that the hexagon has “no references to any technology, framework or real world device” and depends on nothing but “utilities of the programming lenguage”. He gives the aim as: “the hexagon is not allowed to touch real world technologies (files, databases, network, servers, ...)”. NumPy touches none of those. It does arithmetic in memory, so the compute domain still runs and is tested on its own. Cosmic Python says the same of a domain model: depending on a helper library is fine, and depending on an ORM or a web framework is not. An interface for the calculation is added when a GPU engine is actually built.
-- **The shared base.** Chosen by the owner. It holds business values and rules and no technology. Garrido de Paz writes that the pattern says nothing about the structure of the inside of the hexagon, and Evans names a shared kernel as a legitimate relationship between two contexts. Two reviewers judged it left open by the sources.
+- **The shared base.** Chosen by the owner. It holds business values and rules and no technology. Garrido de Paz writes that the pattern says nothing about the structure of the inside of the hexagon, and Evans names a shared kernel as a legitimate relationship between two contexts. The sources leave it open.
 
 * **Domain values in port signatures.** A port publishes its operations and the data types they manage. Here those are domain values, and no DTO reaches a service. An adapter may build them, because the code of each rule stays in the type itself. Cosmic Python’s web entry point builds a domain object and passes it to the service in the same way. The book names the cost: the service’s interface is then tied to the domain’s types, so a change to one of them reaches the adapters.
 * **The work port follows the compute side’s stages.** A driven port deals in the information sent to and received from its actor.
@@ -221,7 +221,7 @@ Decided by the owner:
 - One adapter on each side for each way of running, wired by a composition root.
 - Version 1 uses the compute service only. A separate simulation service may come later.
 - The byte form of a packet is JSON. No gRPC.
-- The engine ships the forecast inbound adapter, with simple dataclasses as its request and response. A host such as capex-service turns its JSON POST into the request dataclass. The request adapter may import only its dataclasses, the driver port for forecasting, the request type, the events, settings, enums and forecast result, and the shared base’s values, distribution interface and lookup.
+- The engine ships the forecast inbound adapter. Its request and response DTOs are simple dataclasses, and a host such as capex-service turns its JSON POST into the request dataclass. The request adapter may import only its dataclasses, the driver port for forecasting, the request type, the events, settings, enums and forecast result, and the shared base’s values, distribution interface and lookup. In capex-service the API handler imports only the dataclasses, the main program imports the factory, and the AWS adapters import what their twins in the engine import. The preset adapter may import only the dataclasses, the driver port for browsing presets, the forecast inputs, the presets, events, enums and figures, and the shared base’s values, kinds and distribution interface. The distribution adapter may import only the dataclasses, the driver port for describing distributions, the figures, and the same three parts of the shared base. The preset port names the forecast inputs because, as today, it can turn a preset into an event for a forecast. Neither adapter imports the lookup: the preset adapter only reads presets out, and the distribution adapter asks its port to build. The same goes for the AWS adapters in capex-service: each may import what its twin in the engine imports. The host’s repository needs an import rule that says so.
 - Adding a distribution family edits the shared base: a new family adds its definition to the shared base, one line to the lookup, and its two plugin halves.
 - capex-service builds no distribution. It names a family and its numbers in the request dataclass, and the engine’s request adapter gets the distribution from the shared base’s lookup, as the YAML preset adapter and the compute-side mapping do. The driver port for describing distributions keeps all its operations.
 - The run id comes from `begin()`.
@@ -230,8 +230,7 @@ Decided by the owner:
 ## Open points
 
 1. **Process pool.** Whether the standard library’s process pool manages the local workers, or the dispatcher starts each worker itself.
-2. **Names** for the compute service, the packages and the modules.
-3. **Simulation.** The driven port for getting work units computed is shaped around this method’s three stages. A simulation service would most likely get its own driven port next to it.
+2. **Simulation.** The driven port for getting work units computed is shaped around this method’s three stages. A simulation service would most likely get its own driven port next to it.
 
 ## Module layout
 

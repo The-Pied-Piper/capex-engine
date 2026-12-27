@@ -1,4 +1,4 @@
-"""Builds a skeleton of the proposed layout: one stub module per planned module, real import lines only."""
+"""Builds a skeleton of the planned layout: one stub module per planned module, real import lines only."""
 import pathlib, shutil, sys
 P = "capex_engine"
 F3 = ("dirac", "weibull", "lognormal")
