@@ -6,8 +6,9 @@ from decimal import Decimal
 from capex_engine.domain.model import Currency, Money
 from tests.domain.numerics.pipeline_benchmark import run_portfolio
 
-BUDGET_SECONDS = 120.0
-"""About ten times what the run took on the machine in docs/architecture.md ("Measured"), so a
+BUDGET_SECONDS = 240.0
+"""About five times what the run takes on the machine in docs/architecture.md ("Measured": 44 s
+with the cumulative view priced by date, which takes most of it), so a
 slower or busier machine passes and only a large slowdown (a step that went from linear to
 quadratic, say) fails. The tight numbers are in the benchmark, not here."""
 
