@@ -40,7 +40,6 @@ from capex_engine.compute.domain.discretiser import discretise_lifetimes
 from capex_engine.compute.domain.grid import Grid, Unit
 from capex_engine.compute.domain.kernel import KernelRegistry
 from capex_engine.compute.domain.renewal import replacement_counts
-from capex_engine.compute.legacy_forecast import forecast
 from capex_engine.distributions.dirac.numerics import DiracKernel
 from capex_engine.distributions.lognormal.numerics import LognormalKernel
 from capex_engine.distributions.weibull.numerics import WeibullKernel
@@ -60,6 +59,7 @@ from capex_engine.domain.model import (
     ReserveForecast,
     Step,
 )
+from tests.compute.legacy_forecast import forecast
 
 USD = Currency("USD")
 START = date(2030, 1, 1)

@@ -5,6 +5,7 @@ from __future__ import annotations
 import dataclasses
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -28,7 +29,6 @@ from capex_engine.compute.domain.requests import (
     View,
 )
 from capex_engine.compute.domain.results import AssetFactors, PeriodTable
-from capex_engine.compute.legacy_forecast import forecast
 from capex_engine.distributions.dirac.numerics import DiracKernel
 from capex_engine.domain.model import (
     CapexEvent,
@@ -39,6 +39,7 @@ from capex_engine.domain.model import (
     ReserveForecast,
 )
 from tests.compute.domain import monte_carlo
+from tests.compute.legacy_forecast import forecast
 from tests.compute.support import RUN, START, USD, asset, inflation, run_stages, settings, years
 
 
@@ -335,3 +336,70 @@ def test_the_compute_hexagon_reads_no_kernel_it_was_not_given() -> None:
     result = service.size_grids(Stage0Request(RUN, settings(), (asset("a"),), inflation()))
     assert result.grids is None and "no kernel" in str(result.error)
     assert DiracKernel is not None and years(1) is not None
+
+
+def test_a_store_error_comes_back_as_data(tmp_path: Path) -> None:
+    (tmp_path / "root").write_text("a file where the folder should be")
+    service = folder_service(tmp_path / "root")
+    grids = service.size_grids(Stage0Request(RUN, settings(), (asset("a"),), inflation())).grids
+    assert grids is not None
+    result = service.price_assets(
+        Stage1Request(RUN, settings(), (asset("a"),), grids.factors, grids.money, grids.points[0])
+    )
+    assert result.key is None and "cannot keep" in str(result.error)
+
+
+def test_a_stage_1_request_that_cannot_be_priced_comes_back_as_data(tmp_path: Path) -> None:
+    service = folder_service(tmp_path)
+    grids = service.size_grids(Stage0Request(RUN, settings(), (asset("a"),), inflation())).grids
+    assert grids is not None
+    empty = service.price_assets(
+        Stage1Request(RUN, settings(), (), (), grids.money, grids.points[0])
+    )
+    assert "at least one asset" in str(empty.error)
+    roofed = service.price_assets(
+        Stage1Request(
+            RUN,
+            settings(),
+            (asset("a", category="roof"),),
+            grids.factors,
+            grids.money,
+            grids.points[0],
+        )
+    )
+    assert "category" in str(roofed.error)
+
+
+def test_stage_2_refuses_parts_that_do_not_fit_together(tmp_path: Path) -> None:
+    service = folder_service(tmp_path)
+    run_stages(service, (asset("a"),), inflation(), settings())
+    key = next((tmp_path / RUN).iterdir()).name
+    grids = service.size_grids(Stage0Request(RUN, settings(), (asset("a"),), inflation())).grids
+    assert grids is not None
+
+    def total(*parts: Stage1Part) -> str:
+        result = service.total_report_date(
+            Stage2Request(
+                RUN, settings(), grids.money, grids.replacements, 0, View.CUMULATIVE, parts
+            )
+        )
+        return str(result.error)
+
+    assert "add up to 1" in total(Stage1Part(key, 0, 0.5, ("a",)))
+    assert "same assets" in total(Stage1Part(key, 0, 0.5, ("a",)), Stage1Part(key, 1, 0.5, ("b",)))
+
+
+def test_settings_check_themselves() -> None:
+    good = settings()
+    changes: list[dict[str, Any]] = [
+        {"tail_tolerance": 2.0},
+        {"horizon": years(0)},
+        {"views": frozenset()},
+        {"inflation_points": 0},
+        {"tail_trim": -1.0},
+        {"tail_trim": 0.5},
+        {"money_step": Money(Decimal(-1), USD)},
+    ]
+    for change in changes:
+        with pytest.raises(ValueError):
+            dataclasses.replace(good, **change)

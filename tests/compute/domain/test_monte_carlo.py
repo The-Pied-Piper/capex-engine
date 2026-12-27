@@ -40,7 +40,6 @@ import pytest
 
 from capex_engine.base.families.dirac import Dirac
 from capex_engine.base.families.weibull import Weibull
-from capex_engine.compute.legacy_forecast import forecast
 from capex_engine.domain.model import (
     CapexEvent,
     CategoryInflation,
@@ -64,6 +63,7 @@ from tests.compute.domain.monte_carlo import (
     period_ends,
     simulate,
 )
+from tests.compute.legacy_forecast import forecast
 
 PATHS = 200_000
 SEED = 20301

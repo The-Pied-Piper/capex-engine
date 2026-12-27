@@ -54,6 +54,7 @@ from tests.compute.domain.monte_carlo import (
     simulate,
 )
 from tests.compute.domain.test_monte_carlo import PATHS, PERIOD_GAP, SEED
+from tests.compute.legacy_forecast import forecast_service
 
 USD = Currency("USD")
 START = date(2030, 1, 1)
@@ -188,7 +189,7 @@ def test_uncertain_inflation_matches_the_oracle() -> None:
         ),
         InflationDraft(economy=UniformRate(Rate("0.01"), Rate("0.05"))),
     )
-    service = ForecastService(kernels(), registrations.defaults())
+    service = forecast_service(kernels(), registrations.defaults())
     assert disagreements(service, draft, 20, Tolerance(period_gap=0.05, cumulative_gap=0.02)) == []
 
 

@@ -235,7 +235,6 @@ source_modules = [
     "capex_engine.application",
     "capex_engine.adapters",
     "capex_engine.compute.application",
-    "capex_engine.compute.legacy_forecast",
     "capex_engine.composition",
     "capex_engine.registrations",
     "capex_engine.factory",
@@ -376,9 +375,6 @@ forbidden_modules = [
     "scipy",
     "yaml",
 ]
-# TEMPORARY (until ticket 5, #106 removes the old forecast() entry): the old entry builds the
-# compute requests from the forecast model.
-ignore_imports = ["capex_engine.compute.legacy_forecast -> capex_engine.domain.model"]
 
 [[tool.importlinter.contracts]]
 id = "compute-layers"
@@ -492,6 +488,14 @@ name = "Forecast-side adapters never import the compute hexagon or its adapters"
 type = "forbidden"
 source_modules = ["capex_engine.adapters.outbound"]
 forbidden_modules = ["capex_engine.compute", "capex_engine.adapters.compute"]
+# TEMPORARY (until ticket #106 replaces the old forecast() path with the work port and the
+# packets): the one adapter that runs a forecast through the compute hexagon's driver port.
+ignore_imports = [
+    "capex_engine.adapters.outbound.stage_forecast_runner -> capex_engine.compute.application.ports.driver.stage_computing",
+    "capex_engine.adapters.outbound.stage_forecast_runner -> capex_engine.compute.domain.requests",
+    "capex_engine.adapters.outbound.stage_forecast_runner -> capex_engine.compute.domain.results",
+    "capex_engine.adapters.outbound.stage_forecast_runner -> capex_engine.compute.domain.periods",
+]
 
 [[tool.importlinter.contracts]]
 id = "numerics-halves-stay-compute"
@@ -502,7 +506,6 @@ forbidden_modules = [
     "capex_engine.domain",
     "capex_engine.application",
     "capex_engine.compute.application",
-    "capex_engine.compute.legacy_forecast",
     "capex_engine.distributions.*.forecast",
     "capex_engine.adapters",
     "capex_engine.composition",

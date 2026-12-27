@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import shutil
+import uuid
 from pathlib import Path
 
 from capex_engine.compute.application.ports.driven.stage_results import (
     StageResultNotFound,
+    StageResultStoreError,
     StoredStage,
 )
 
@@ -24,11 +26,20 @@ class FolderStageStore:
     def save(self, run_id: str, key: str, stored: StoredStage) -> None:
         run = self._run(run_id)
         target = run / _name(key)
-        partial = run / f".{_name(key)}.part"
-        run.mkdir(parents=True, exist_ok=True)
+        partial = run / f".{_name(key)}.{uuid.uuid4().hex}.part"  # one for each writer
         header = ",".join(str(n) for n in stored.shape).encode() + b"\n"
-        partial.write_bytes(header + stored.data)
-        partial.replace(target)  # a reader never sees half a file
+        try:
+            run.mkdir(parents=True, exist_ok=True)
+            partial.write_bytes(header + stored.data)
+            partial.replace(target)  # a reader never sees half a file
+        except OSError as error:
+            try:
+                partial.unlink(missing_ok=True)
+            except OSError:
+                pass  # nothing more can be done: the first error is the one to report
+            raise StageResultStoreError(
+                f"cannot keep {key!r} of run {run_id!r}: {error}"
+            ) from error
 
     def load(self, run_id: str, key: str) -> StoredStage:
         path = self._run(run_id) / _name(key)
@@ -36,11 +47,21 @@ class FolderStageStore:
             content = path.read_bytes()
         except FileNotFoundError:
             raise StageResultNotFound(f"nothing is kept for run {run_id!r} under {key!r}") from None
+        except OSError as error:
+            raise StageResultStoreError(
+                f"cannot read {key!r} of run {run_id!r}: {error}"
+            ) from error
         header, _, data = content.partition(b"\n")
         return StoredStage(tuple(int(n) for n in header.decode().split(",") if n), data)
 
     def remove_run(self, run_id: str) -> None:
-        shutil.rmtree(self._run(run_id), ignore_errors=True)
+        run = self._run(run_id)
+        try:
+            shutil.rmtree(run)
+        except FileNotFoundError:
+            pass  # nothing kept: not an error
+        except OSError as error:
+            raise StageResultStoreError(f"cannot remove run {run_id!r}: {error}") from error
 
     def _run(self, run_id: str) -> Path:
         return self._root / _name(run_id)

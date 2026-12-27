@@ -10,12 +10,13 @@ from typing import Any
 import numpy as np
 import pytest
 
+from capex_engine.adapters.outbound.stage_forecast_runner import (
+    period_distribution as as_distribution,
+)
 from capex_engine.base.families.dirac import Dirac
 from capex_engine.base.families.weibull import Weibull
 from capex_engine.compute.domain.kernel import KernelRegistry
 from capex_engine.compute.domain.periods import Period as ComputePeriod
-from capex_engine.compute.legacy_forecast import forecast
-from capex_engine.compute.legacy_forecast import period_distribution as as_distribution
 from capex_engine.distributions.dirac.numerics import DiracKernel
 from capex_engine.distributions.weibull.numerics import WeibullKernel
 from capex_engine.domain.model import (
@@ -34,6 +35,7 @@ from capex_engine.domain.model import (
     Step,
     View,
 )
+from tests.compute.legacy_forecast import forecast
 
 pipeline = importlib.import_module("capex_engine.compute.domain.pipeline")
 dollars = importlib.import_module("capex_engine.compute.domain.dollars")

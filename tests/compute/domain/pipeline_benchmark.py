@@ -43,7 +43,6 @@ from capex_engine.compute.domain.kernel import KernelRegistry
 from capex_engine.compute.domain.pmf import Pmf
 from capex_engine.compute.domain.quadrature import factor_bounds, inflation_scenarios
 from capex_engine.compute.domain.renewal import replacement_counts
-from capex_engine.compute.legacy_forecast import forecast
 from capex_engine.distributions.dirac.numerics import DiracKernel
 from capex_engine.distributions.weibull.numerics import WeibullKernel
 from capex_engine.domain.model import (
@@ -60,6 +59,7 @@ from capex_engine.domain.model import (
     Renewal,
     View,
 )
+from tests.compute.legacy_forecast import forecast
 
 USD = Currency("USD")
 TOLERANCE = 1e-9

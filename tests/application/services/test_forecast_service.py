@@ -6,7 +6,6 @@ import pytest
 
 from capex_engine.application.inputs import Defaults, EventDraft, InflationDraft, PortfolioDraft
 from capex_engine.application.services import ForecastService
-from capex_engine.application.services import forecast_service as module
 from capex_engine.base.families.dirac import Dirac
 from capex_engine.compute.domain.kernel import KernelRegistry
 from capex_engine.distributions.dirac.numerics import DiracKernel
@@ -22,6 +21,7 @@ from capex_engine.domain.model import (
     Renewal,
     Source,
 )
+from tests.compute.legacy_forecast import forecast_service
 
 USD = Currency("USD")
 SETTINGS = ForecastSettings(start=date(2030, 1, 1), horizon=Duration.from_years(3), currency=USD)
@@ -46,32 +46,37 @@ def draft_event(event_id: str = "roof", **changes: Any) -> EventDraft:
     return EventDraft(**(fields | changes))
 
 
-@pytest.fixture
-def seen(monkeypatch: pytest.MonkeyPatch) -> list[Portfolio]:
-    """The portfolios the service hands to the domain (the pipeline itself is not run)."""
-    portfolios: list[Portfolio] = []
+class FakeRunner:
+    """A `ForecastRunner` that records what the service hands it (nothing is calculated)."""
 
-    def fake(portfolio: Portfolio, settings: ForecastSettings, kernels: KernelRegistry) -> str:
-        portfolios.append(portfolio)
+    def __init__(self) -> None:
+        self.portfolios: list[Portfolio] = []
+        self.settings: list[ForecastSettings] = []
+
+    def run(self, portfolio: Portfolio, settings: ForecastSettings) -> Any:
+        self.portfolios.append(portfolio)
+        self.settings.append(settings)
         return "forecast"
 
-    monkeypatch.setattr(module, "forecast", fake)
-    return portfolios
+
+@pytest.fixture
+def seen() -> FakeRunner:
+    return FakeRunner()
 
 
-def resolve(seen: list[Portfolio], draft: PortfolioDraft) -> Portfolio:
-    ForecastService(KernelRegistry(), DEFAULTS).forecast(draft, SETTINGS)
-    return seen[0]
+def resolve(seen: FakeRunner, draft: PortfolioDraft) -> Portfolio:
+    ForecastService(seen, DEFAULTS).forecast(draft, SETTINGS)
+    return seen.portfolios[0]
 
 
-def test_empty_age_quantity_and_renewal_take_the_defaults(seen: list[Portfolio]) -> None:
+def test_empty_age_quantity_and_renewal_take_the_defaults(seen: FakeRunner) -> None:
     event = resolve(seen, PortfolioDraft((draft_event(),))).events[0]
     assert event.current_age == DEFAULTS.current_age
     assert event.quantity == 2
     assert event.renewal is Renewal.LIKE_NEW
 
 
-def test_values_the_caller_gave_beat_the_defaults(seen: list[Portfolio]) -> None:
+def test_values_the_caller_gave_beat_the_defaults(seen: FakeRunner) -> None:
     age = Dirac(Duration.from_years(5))
     event = resolve(
         seen,
@@ -80,7 +85,7 @@ def test_values_the_caller_gave_beat_the_defaults(seen: list[Portfolio]) -> None
     assert (event.current_age, event.quantity, event.renewal) == (age, 7, Renewal.LIKE_NEW)
 
 
-def test_other_fields_pass_through(seen: list[Portfolio]) -> None:
+def test_other_fields_pass_through(seen: FakeRunner) -> None:
     draft = draft_event(category="roofing")
     event = resolve(seen, PortfolioDraft((draft,))).events[0]
     assert (event.id, event.name, event.lifetime, event.cost, event.cost_as_of) == (
@@ -94,7 +99,7 @@ def test_other_fields_pass_through(seen: list[Portfolio]) -> None:
     assert event.origin is None
 
 
-def test_origin_passes_through(seen: list[Portfolio]) -> None:
+def test_origin_passes_through(seen: FakeRunner) -> None:
     origin = PresetOrigin("roof", {}, (Source("Example", "https://example.com", date(2026, 1, 1)),))
     assert resolve(seen, PortfolioDraft((draft_event(origin=origin),))).events[0].origin == origin
 
@@ -102,7 +107,7 @@ def test_origin_passes_through(seen: list[Portfolio]) -> None:
 def test_a_repeated_event_id_is_named() -> None:
     draft = PortfolioDraft((draft_event("roof"), draft_event("hvac"), draft_event("roof")))
     with pytest.raises(ValueError, match=r"event 'roof'.*\bid\b"):
-        ForecastService(KernelRegistry(), DEFAULTS).forecast(draft, SETTINGS)
+        ForecastService(FakeRunner(), DEFAULTS).forecast(draft, SETTINGS)
 
 
 def test_a_bad_quantity_names_the_event_and_field() -> None:
@@ -110,33 +115,31 @@ def test_a_bad_quantity_names_the_event_and_field() -> None:
         draft_event("roof", quantity=0)
 
 
-def test_settings_reach_the_domain(monkeypatch: pytest.MonkeyPatch) -> None:
-    got: list[ForecastSettings] = []
-    monkeypatch.setattr(module, "forecast", lambda p, s, k: got.append(s))
-    ForecastService(KernelRegistry(), DEFAULTS).forecast(PortfolioDraft((draft_event(),)), SETTINGS)
-    assert got == [SETTINGS]
+def test_settings_reach_the_runner(seen: FakeRunner) -> None:
+    ForecastService(seen, DEFAULTS).forecast(PortfolioDraft((draft_event(),)), SETTINGS)
+    assert seen.settings == [SETTINGS]
 
 
-def test_categories_no_event_uses_are_kept(seen: list[Portfolio]) -> None:
+def test_categories_no_event_uses_are_kept(seen: FakeRunner) -> None:
     offset = Dirac(Rate(Decimal("0.03")))
     draft = PortfolioDraft((draft_event(),), InflationDraft(categories={"unused": offset}))
     assert resolve(seen, draft).inflation.categories == {"unused": CategoryInflation(offset)}
 
 
-def test_economy_inflation_falls_back_to_the_default(seen: list[Portfolio]) -> None:
+def test_economy_inflation_falls_back_to_the_default(seen: FakeRunner) -> None:
     assert resolve(seen, PortfolioDraft((draft_event(),))).inflation.economy == (
         DEFAULTS.economy_inflation
     )
 
 
-def test_economy_inflation_from_the_caller_wins(seen: list[Portfolio]) -> None:
+def test_economy_inflation_from_the_caller_wins(seen: FakeRunner) -> None:
     economy = Dirac(Rate(Decimal("0.04")))
     portfolio = resolve(seen, PortfolioDraft((draft_event(),), InflationDraft(economy=economy)))
     assert portfolio.inflation.economy == economy
 
 
 def test_used_category_missing_from_the_draft_gets_the_default_offset(
-    seen: list[Portfolio],
+    seen: FakeRunner,
 ) -> None:
     portfolio = resolve(seen, PortfolioDraft((draft_event(category="roofing"),)))
     assert portfolio.inflation.categories == {
@@ -144,14 +147,14 @@ def test_used_category_missing_from_the_draft_gets_the_default_offset(
     }
 
 
-def test_used_category_mapped_to_none_gets_the_default_offset(seen: list[Portfolio]) -> None:
+def test_used_category_mapped_to_none_gets_the_default_offset(seen: FakeRunner) -> None:
     draft = PortfolioDraft(
         (draft_event(category="roofing"),), InflationDraft(categories={"roofing": None})
     )
     assert resolve(seen, draft).inflation.categories["roofing"].offset == DEFAULTS.category_offset
 
 
-def test_category_offset_from_the_caller_wins(seen: list[Portfolio]) -> None:
+def test_category_offset_from_the_caller_wins(seen: FakeRunner) -> None:
     offset = Dirac(Rate(Decimal("0.03")))
     draft = PortfolioDraft(
         (draft_event(category="roofing"), draft_event("hvac", category="hvac")),
@@ -162,11 +165,11 @@ def test_category_offset_from_the_caller_wins(seen: list[Portfolio]) -> None:
     assert categories["hvac"].offset == DEFAULTS.category_offset
 
 
-def test_an_event_without_a_category_adds_none(seen: list[Portfolio]) -> None:
+def test_an_event_without_a_category_adds_none(seen: FakeRunner) -> None:
     assert not resolve(seen, PortfolioDraft((draft_event(),))).inflation.categories
 
 
-def test_the_draft_is_not_changed(seen: list[Portfolio]) -> None:
+def test_the_draft_is_not_changed(seen: FakeRunner) -> None:
     draft = PortfolioDraft(
         (draft_event(category="roofing"),), InflationDraft(categories={"x": None})
     )
@@ -183,15 +186,15 @@ def test_the_draft_is_not_changed(seen: list[Portfolio]) -> None:
     assert dict(draft.inflation.categories) == {"x": None}
 
 
-def test_the_service_returns_what_the_domain_returns(seen: list[Portfolio]) -> None:
-    service = ForecastService(KernelRegistry(), DEFAULTS)
+def test_the_service_returns_what_the_runner_returns(seen: FakeRunner) -> None:
+    service = ForecastService(seen, DEFAULTS)
     assert service.forecast(PortfolioDraft((draft_event(),)), SETTINGS) == "forecast"  # type: ignore[comparison-overlap]
 
 
 def test_end_to_end_with_the_real_pipeline() -> None:
     kernels = KernelRegistry()
     kernels.register("dirac", DiracKernel())
-    result = ForecastService(kernels, DEFAULTS).forecast(
+    result = forecast_service(kernels, DEFAULTS).forecast(
         PortfolioDraft((draft_event(category="roofing"),)), SETTINGS
     )
     assert len(result.per_period) == 3

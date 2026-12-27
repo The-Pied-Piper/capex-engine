@@ -28,7 +28,6 @@ from capex_engine.compute.domain.discretiser import Lifetimes
 from capex_engine.compute.domain.grid import Grid, Unit
 from capex_engine.compute.domain.pmf import Pmf
 from capex_engine.compute.domain.window import SpendWindow
-from capex_engine.compute.legacy_forecast import forecast
 from capex_engine.domain.model import (
     CapexEvent,
     Currency,
@@ -44,6 +43,7 @@ from capex_engine.domain.model import (
     View,
 )
 from tests.compute.domain.monte_carlo import UniformLifetime, UniformRate, kernels
+from tests.compute.legacy_forecast import forecast
 
 USD = Currency("USD")
 START = date(2030, 1, 1)

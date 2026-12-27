@@ -91,6 +91,25 @@ class StageSettings:
     """Probability cut from each end of every spend window before windows are convolved; `None`
     cuts `min(tail_tolerance * 1e-3, 1e-12)` and 0 cuts only what is exactly 0."""
 
+    def __post_init__(self) -> None:
+        if self.horizon.days <= 0:
+            raise ValueError("horizon must be longer than zero")
+        if not self.views:
+            raise ValueError("views must name at least one view")
+        if self.money_step is not None:
+            if self.money_step.currency != self.currency:
+                raise ValueError(
+                    f"money_step is in {self.money_step.currency} but currency is {self.currency}"
+                )
+            if self.money_step.amount <= 0:
+                raise ValueError("money_step must be positive")
+        if not 0.0 < self.tail_tolerance < 1.0:
+            raise ValueError("tail_tolerance must be between 0 and 1, exclusive")
+        if self.inflation_points < 1:
+            raise ValueError("inflation_points must be at least 1")
+        if self.tail_trim is not None and not 0.0 <= self.tail_trim <= self.tail_tolerance:
+            raise ValueError("tail_trim must be between 0 and tail_tolerance, inclusive")
+
 
 @dataclass(frozen=True, slots=True)
 class Stage0Request:

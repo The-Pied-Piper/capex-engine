@@ -10,6 +10,7 @@ from capex_engine.adapters.compute.driven.folder_stage_store import FolderStageS
 from capex_engine.compute.application.ports.driven.stage_results import (
     StageResultNotFound,
     StageResultStore,
+    StageResultStoreError,
     StoredStage,
 )
 
@@ -77,3 +78,41 @@ def test_a_name_cannot_point_out_of_the_folder(tmp_path: Path, name: str) -> Non
         with pytest.raises(ValueError, match="plain name"):
             call()
     assert not (tmp_path / "root").exists()
+
+
+def test_a_store_that_cannot_write_raises_the_port_error(tmp_path: Path) -> None:
+    (tmp_path / "root").write_text("a file where the folder should be")
+    store = FolderStageStore(tmp_path / "root")
+    with pytest.raises(StageResultStoreError, match="cannot keep"):
+        store.save("run", "key", STORED)
+
+
+def test_a_run_that_cannot_be_removed_raises_the_port_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = FolderStageStore(tmp_path)
+    store.save("run", "key", STORED)
+
+    def refuse(path: object) -> None:
+        raise PermissionError("no")
+
+    monkeypatch.setattr("shutil.rmtree", refuse)
+    with pytest.raises(StageResultStoreError, match="cannot remove"):
+        store.remove_run("run")
+    assert store.load("run", "key") == STORED
+
+
+def test_a_result_that_cannot_be_read_raises_the_port_error(tmp_path: Path) -> None:
+    store = FolderStageStore(tmp_path)
+    store.save("run", "key", STORED)
+    (tmp_path / "run" / "key").unlink()
+    (tmp_path / "run" / "key").mkdir()  # a folder where the file was
+    with pytest.raises(StageResultStoreError, match="cannot read"):
+        store.load("run", "key")
+
+
+def test_two_writers_of_one_key_do_not_share_a_temporary_file(tmp_path: Path) -> None:
+    store = FolderStageStore(tmp_path)
+    store.save("run", "key", STORED)
+    store.save("run", "key", STORED)
+    assert [p.name for p in (tmp_path / "run").iterdir()] == ["key"]

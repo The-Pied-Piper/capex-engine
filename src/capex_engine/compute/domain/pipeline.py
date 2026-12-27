@@ -272,8 +272,14 @@ def price_assets(request: Stage1Request, kernels: KernelRegistry) -> Stage1Outpu
     points. Only the views in `settings.views` are built.
     """
     assets, settings = request.assets, request.settings
+    if not assets:
+        raise ValueError("stage 1 needs at least one asset")
     if len(request.factors) != len(assets):
         raise ValueError("stage 1 needs the factors of every asset")
+    known = {name for name, _ in request.point.offsets}
+    for a in assets:
+        if a.category is not None and a.category not in known:
+            raise ValueError(f"asset {a.id!r} uses category {a.category!r}, which the point lacks")
     tolerance = settings.tail_tolerance
     line = timeline(settings)
     money = Grid(Unit.MONEY, request.money.step, request.money.size)
@@ -480,6 +486,10 @@ def total_report_date(request: Stage2Request, loaded: Mapping[str, Stage1Output]
     period = line.periods[j]
     groups = _by_point(request)
     ids = [i for part in groups[0] for i in part.asset_ids]
+    if any([i for part in group for i in part.asset_ids] != ids for group in groups):
+        raise ValueError("every inflation point must name the same assets in the same order")
+    if abs(sum(group[0].weight for group in groups) - 1.0) > 1e-9:
+        raise ValueError("the weights of the inflation points must add up to 1")
     cumulative = request.view is View.CUMULATIVE
     has_own = True if cumulative else line.owned[j]
     k = line.owner[j]

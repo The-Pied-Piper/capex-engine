@@ -4,8 +4,8 @@ the result."""
 from __future__ import annotations
 
 from capex_engine.compute.application.ports.driven.stage_results import (
-    StageResultNotFound,
     StageResultStore,
+    StageResultStoreError,
     StoredStage,
 )
 from capex_engine.compute.domain import pipeline
@@ -25,7 +25,7 @@ from capex_engine.compute.domain.results import (
 )
 from capex_engine.compute.domain.stage_output import Stage1Output
 
-_FAILURES = (ValueError, ArithmeticError, MemoryError, StageResultNotFound)
+_FAILURES = (ValueError, ArithmeticError, MemoryError, StageResultStoreError)
 """What a stage may raise for its input: a value the calculation rejects, a result too big for
 the memory, or a result that is not kept. They come back as an `error` in the result."""
 

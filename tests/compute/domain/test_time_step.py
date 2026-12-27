@@ -47,7 +47,6 @@ import pytest
 
 from capex_engine.base.families.dirac import Dirac
 from capex_engine.base.families.weibull import Weibull
-from capex_engine.compute.legacy_forecast import forecast
 from capex_engine.domain.model import ForecastSettings, Portfolio, ReserveForecast, Step
 from tests.compute.domain.monte_carlo import (
     LEVELS,
@@ -72,6 +71,7 @@ from tests.compute.domain.test_monte_carlo import (
     usd,
     years,
 )
+from tests.compute.legacy_forecast import forecast
 
 TYPICAL: dict[str, tuple[Portfolio, int]] = {
     **NO_INFLATION,
