@@ -140,7 +140,7 @@ capex_engine/
                            stage_output.py; Grid, Pmf, Kernel, KernelRegistry
     application/
       ports/driver/        stage_computing.py: StageComputing
-      ports/driven/        stage_results.py: StageResultStore, StoredStage, StageResultNotFound
+      ports/driven/        stage_results.py: StageResultStore, StoredStage, StageResultStoreError, StageResultNotFound
       services/            compute_service.py: ComputeService
   application/
     inputs.py              EventDraft, InflationDraft, PortfolioDraft, Defaults

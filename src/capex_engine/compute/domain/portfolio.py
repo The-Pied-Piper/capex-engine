@@ -67,7 +67,7 @@ def combine_spend(scenarios: Sequence[ScenarioSpend], quantities: Sequence[int])
     `drivers` are each event's expected spend per period. `ValueError` is raised for no
     scenario or no event, weights that are negative or do not add up to 1, a `quantity` below 1,
     or spends that do not match in event count, period count and money grid. This takes every
-    scenario's spends at once; `forecast()` combines one period and scenario at a time, as
+    scenario's spends at once; stage 1 combines one period and scenario at a time, as
     windows, to keep the memory small.
     """
     if not scenarios:

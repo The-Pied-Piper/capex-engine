@@ -189,6 +189,8 @@ as_packages = false
 ignored_imports = [
     "capex_engine.*.domain.* -> capex_engine.base.values",
     "capex_engine.forecast.domain.forecast -> capex_engine.forecast.domain.enums",
+    # added with ticket #104: a stage 1 request carries what stage 0 found
+    "capex_engine.compute.domain.requests -> capex_engine.compute.domain.results",
     "capex_engine.*.domain.* -> capex_engine.base.distribution",
     "capex_engine.*.domain.* -> capex_engine.base.kinds",
     "capex_engine.*.domain.* -> dataclasses", "capex_engine.*.domain.* -> typing",

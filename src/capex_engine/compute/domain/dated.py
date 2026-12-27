@@ -2,7 +2,7 @@
 
 One factor for a whole cumulative spend (the renewal-density-weighted average over the expected
 dates) gets the mean right but reads the upper quantiles low when inflation is on
-(architecture.md, step 4, "What the one factor leaves out"). `forecast()` prices the cumulative
+(architecture.md, step 4, "What the one factor leaves out"). the stages price the cumulative
 view by the recursion here instead.
 
 With one inflation rate for a path, inflation compounds: a replacement at date `t + u` costs
@@ -20,7 +20,7 @@ path (every scenario of step 4's quadrature has one): no count, no average facto
 assumption about how the dates go together. What it costs is a scaling for each pair of times,
 so it runs on time bins (a quarter at most, `bin_width`) and on a coarse money grid of its own
 (`MONEY_POINTS` for the biggest spend, the result is resampled onto the portfolio's grid). Both
-are errors of the same kind as the money step's, and `forecast()` brings each result back to the
+are errors of the same kind as the money step's, and the stages bring each result back to the
 mean that counting gives exactly. An asset whose lifetimes are as good as certain (`is_narrow`) is
 priced by count instead, for which one factor is exact, and never comes here.
 """
@@ -112,7 +112,7 @@ def bin_width(lifetimes: Lifetimes, widest: int) -> int:
 def is_narrow(lifetimes: Lifetimes) -> bool:
     """Whether both lifetimes are certain: all but 1e-6 of each on one point. The number of
     replacements by any date is then certain too, and the one factor of step 4 is exact, so
-    `forecast()` prices such an asset by count. A lifetime on even two
+    stage 1 prices such an asset by count. A lifetime on even two
     neighbouring points is not certain: a period end between them makes the count uncertain."""
     return all(_spread(pmf.probabilities) == 0 for pmf in (lifetimes.first, lifetimes.later))
 
