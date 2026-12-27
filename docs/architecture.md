@@ -6,6 +6,10 @@ This document records the design decisions the code must follow. Change it in th
 
 The engine assumes nothing about who calls it: a web service, a CLI or a notebook all use the same entry points. The design of any such caller lives in its own repository.
 
+## A new design is being built
+
+This document describes the engine as it is on `main`: one hexagon. Milestone 8, "Two hexagons and parallel compute", is building a different design: a forecast hexagon and a compute hexagon that never import each other, with a shared base under both and adapters that pass work between them as JSON packets. The design and its import rules are in [parallel-design.md](parallel-design.md). A later ticket rewrites this document to match once the code is built.
+
 ## Components
 
 The engine is hexagonal and mirrors the layout of [tax-engine](https://github.com/The-Pied-Piper/tax-engine) (`src/tax_engine`); later mentions of tax-engine refer to that repo. Layers are enforced by import-linter: `factory → registrations → adapters → application → domain`. Plugin packages sit outside the layers and are governed by their own contracts, as `jurisdictions/` are in tax-engine.
