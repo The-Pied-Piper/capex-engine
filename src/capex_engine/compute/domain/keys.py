@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 import hashlib
+import numbers
 from collections.abc import Mapping
 from decimal import Decimal
 from enum import Enum
@@ -45,8 +46,10 @@ def _text(value: object) -> str:
         return f"{type(value).__name__}.{value.name}"
     if isinstance(value, str):
         return f"str({len(value)}:{value})"
-    if value is None or isinstance(value, int):
-        return f"{value!r}"
+    if value is None:
+        return "None"
+    if isinstance(value, numbers.Integral):  # also a NumPy whole number
+        return repr(int(value))
     if dataclasses.is_dataclass(value) and not isinstance(value, type):
         fields = ",".join(
             f"{f.name}={_text(getattr(value, f.name))}" for f in dataclasses.fields(value)

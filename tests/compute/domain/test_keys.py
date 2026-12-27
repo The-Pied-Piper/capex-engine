@@ -80,3 +80,11 @@ def test_two_processes_agree_on_the_key() -> None:
         for seed in ("1", "2")
     }
     assert keys == {stage1_key(request())}
+
+
+def test_a_numpy_whole_number_gives_the_key_of_the_same_int() -> None:
+    import numpy as np
+
+    plain = request(assets=(asset("a", quantity=3),))
+    numpy_made = request(assets=(asset("a", quantity=np.int64(3)),))  # type: ignore[arg-type]
+    assert stage1_key(plain) == stage1_key(numpy_made)
