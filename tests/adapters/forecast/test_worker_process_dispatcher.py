@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import threading
 import time
 from dataclasses import replace
 from datetime import date
@@ -241,9 +242,11 @@ def test_the_other_workers_are_killed_when_one_dies(tmp_path: Path) -> None:
     folder = tmp_path / "slowcrash"
     unit = a_stage_1_unit()
     crash = replace(unit, assets=(replace(unit.assets[0], id="crash"),))
+    threads_before = threading.active_count()
     began = time.monotonic()
     with pytest.raises(WorkComputingError, match="exited with code 3"):
         dispatcher(folder, workers=3).compute("r1", [crash, unit, unit])
+    assert threading.active_count() == threads_before  # no thread of the dispatcher is left
     assert time.monotonic() - began < 60  # the siblings sleep 120 s: they were killed, not waited
     started = pids(folder)
     assert len(started) == 3

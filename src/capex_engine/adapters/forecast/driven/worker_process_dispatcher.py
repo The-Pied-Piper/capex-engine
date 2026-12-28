@@ -81,7 +81,7 @@ class WorkerProcessDispatcher:
                 _finish(head.process)
         finally:
             for worker in running:
-                _finish(worker.process)
+                worker.finish()
         return answers
 
     def _start(self) -> subprocess.Popen[bytes]:
@@ -114,6 +114,16 @@ class _Worker:
             self._thread.start()
         except RuntimeError as error:
             raise WorkComputingError(f"a worker could not be served: {error}") from error
+
+    def finish(self) -> None:
+        """Kill the process, wait for its thread (which then returns, the pipes being at their
+        end), and only then close the pipes: a thread still inside `communicate` would otherwise
+        use a pipe number that a later worker has been given."""
+        if self.process.poll() is None:
+            self.process.kill()
+        if self._thread.ident is not None:
+            self._thread.join()
+        _finish(self.process)
 
     def output(self) -> tuple[bytes, bytes]:
         """The worker's standard output and standard error, once it has finished writing."""
