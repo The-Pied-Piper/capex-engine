@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass
-from decimal import ROUND_HALF_EVEN, Decimal
+from decimal import ROUND_HALF_EVEN, Decimal, InvalidOperation
 from types import MappingProxyType
 from typing import ClassVar
 
@@ -51,10 +52,36 @@ class Currency:
         return self.code
 
 
+def _finite_decimal(text: str, what: str) -> Decimal:
+    """The `Decimal` that `text` writes, which must be a finite number."""
+    if not isinstance(text, str):
+        raise TypeError(f"{what} is written as text, got {type(text).__name__}")
+    try:
+        value = Decimal(text)
+    except InvalidOperation:
+        raise ValueError(f"{what} is not a number: {text!r}") from None
+    if not value.is_finite():
+        raise ValueError(f"{what} must be finite, got {text!r}")
+    return value
+
+
 class Rate(Decimal):
     """A rate per year as a `Decimal`: `Rate("0.02")` is 2% a year."""
 
     __slots__ = ()
+
+    def to_plain(self) -> float:
+        """The rate as a plain number: 0.02 for 2% a year."""
+        return float(self)
+
+    @classmethod
+    def from_plain(cls, value: float) -> Rate:
+        """The rate that a plain number names. Raises `ValueError` unless it is finite."""
+        if isinstance(value, bool) or not isinstance(value, int | float):
+            raise TypeError(f"a rate is a number, got {type(value).__name__}")
+        if not math.isfinite(value):
+            raise ValueError(f"a rate must be finite, got {value}")
+        return cls(repr(value))
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,6 +144,21 @@ class Money:
         self._same_currency(other)
         return self.amount >= other.amount
 
+    def to_plain(self) -> tuple[str, str]:
+        """The money as plain text: its amount in the currency's smallest unit (such as cents),
+        with every digit kept, and the currency's code. `from_plain` gives the same money back."""
+        return str(self.amount.scaleb(self.currency.decimals)), self.currency.code
+
+    @classmethod
+    def from_plain(cls, minor: str, currency: str) -> Money:
+        """The money of `minor` units of the smallest unit of the currency with this code.
+
+        Raises `ValueError` for text that is not a finite number or for an unsupported code.
+        """
+        currency_value = Currency(currency)
+        amount = _finite_decimal(minor, "an amount of money").scaleb(-currency_value.decimals)
+        return cls(amount, currency_value)
+
     def rounded(self) -> Money:
         """The same money rounded to the currency's smallest unit (half to even).
 
@@ -135,6 +177,15 @@ class Duration:
     @classmethod
     def from_years(cls, years: Decimal | int) -> Duration:
         return cls(Decimal(years) * DAYS_PER_YEAR)
+
+    def to_plain(self) -> str:
+        """The duration as plain text: its number of days with every digit kept."""
+        return str(self.days)
+
+    @classmethod
+    def from_plain(cls, days: str) -> Duration:
+        """The duration of this number of days. Raises `ValueError` unless it is finite."""
+        return cls(_finite_decimal(days, "a number of days"))
 
     @property
     def years(self) -> Decimal:

@@ -1,0 +1,168 @@
+"""The compute side's packet mapping: packets to compute requests and results to packet results,
+and a failed packet result for every value that the shared base or a request type rejects."""
+
+from __future__ import annotations
+
+import dataclasses
+from typing import Any
+
+import pytest
+
+from capex_engine.adapters.compute import packet_mapping
+from capex_engine.compute.domain.results import (
+    DiscardResult,
+    Stage0Result,
+    Stage1Result,
+    Stage2Result,
+)
+from capex_engine.packets import dto
+from tests.adapters.compute import packet_builders
+from tests.packets.examples import conversation
+
+PAIRS = conversation()
+REQUESTS = [request for request, _ in PAIRS]
+
+
+@pytest.mark.parametrize("request_", REQUESTS, ids=lambda r: type(r).__name__)
+def test_a_packet_becomes_the_request_it_was_written_from(request_: Any) -> None:
+    assert packet_mapping.to_request(packet_builders.packet(request_)) == request_
+
+
+@pytest.mark.parametrize(("request_", "result"), PAIRS, ids=lambda pair: type(pair).__name__)
+def test_a_result_becomes_a_packet_result_with_the_same_figures(request_: Any, result: Any) -> None:
+    mapped = packet_mapping.to_packet_result(result)
+    match result:
+        case Stage0Result():
+            assert isinstance(mapped, dto.Stage0PacketResult)
+            assert result.grids is not None and mapped.grids is not None
+            assert mapped.grids.money.size == result.grids.money.size
+            assert mapped.grids.periods == result.grids.periods
+            assert len(mapped.grids.points) == len(result.grids.points)
+        case Stage1Result():
+            assert mapped == dto.Stage1PacketResult(result.key, None)
+        case Stage2Result():
+            assert isinstance(mapped, dto.Stage2PacketResult)
+            assert result.period is not None and mapped.period is not None
+            assert mapped.period.expected == packet_builders.money(result.period.expected)
+            assert len(mapped.period.table) == len(result.period.table)
+        case DiscardResult():
+            assert mapped == dto.DiscardPacketResult(None)
+
+
+def test_a_failed_calculation_stays_an_error_in_its_own_result() -> None:
+    assert packet_mapping.to_packet_result(Stage0Result(error="no grid")) == (
+        dto.Stage0PacketResult(None, "no grid")
+    )
+    assert packet_mapping.to_packet_result(Stage1Result(error="no store")) == (
+        dto.Stage1PacketResult(None, "no store")
+    )
+    assert packet_mapping.to_packet_result(Stage2Result(error="no period")) == (
+        dto.Stage2PacketResult(None, "no period")
+    )
+    assert packet_mapping.to_packet_result(DiscardResult(error="stuck")) == (
+        dto.DiscardPacketResult("stuck")
+    )
+
+
+# ---- Failed packet results ----
+
+
+def _stage0() -> dto.Stage0Packet:
+    packet = packet_builders.packet(REQUESTS[0])
+    assert isinstance(packet, dto.Stage0Packet)
+    return packet
+
+
+STAGE0 = _stage0()
+
+
+def _with_lifetime(lifetime: dto.DistributionDto) -> dto.Stage0Packet:
+    first = dataclasses.replace(STAGE0.assets[0], lifetime=lifetime)
+    return dataclasses.replace(STAGE0, assets=(first, *STAGE0.assets[1:]))
+
+
+def _weibull(*params: dto.ParamDto, family: str = "weibull") -> dto.Stage0Packet:
+    return _with_lifetime(dto.DistributionDto(family, params))
+
+
+SHAPE = dto.ParamDto("shape", "number", 2.0)
+SCALE = dto.ParamDto("scale", "duration", "2000")
+
+
+def _settings(**changes: Any) -> dto.Stage0Packet:
+    return dataclasses.replace(STAGE0, settings=dataclasses.replace(STAGE0.settings, **changes))
+
+
+def _asset(**changes: Any) -> dto.Stage0Packet:
+    first = dataclasses.replace(STAGE0.assets[0], **changes)
+    return dataclasses.replace(STAGE0, assets=(first, *STAGE0.assets[1:]))
+
+
+FAILING: dict[str, tuple[dto.Packet, str]] = {
+    "an unknown family": (_weibull(SHAPE, SCALE, family="gamma"), "unknown family 'gamma'"),
+    "an unknown parameter name": (
+        _weibull(SHAPE, SCALE, dto.ParamDto("colour", "number", 1.0)),
+        "weibull takes",
+    ),
+    "a missing parameter": (_weibull(SHAPE), "weibull takes"),
+    "a parameter given twice": (_weibull(SHAPE, SHAPE, SCALE), "given twice"),
+    "an unknown kind": (_weibull(SHAPE, dto.ParamDto("scale", "length", "2000")), "length"),
+    "a wrong kind: a number for a duration": (
+        _weibull(SHAPE, dto.ParamDto("scale", "number", 2000.0)),
+        "weibull scale must be a Duration",
+    ),
+    "a wrong kind: a duration for a number": (
+        _weibull(dto.ParamDto("shape", "duration", "2"), SCALE),
+        "weibull shape must be a number",
+    ),
+    "a value that does not fit its kind": (
+        _weibull(SHAPE, dto.ParamDto("scale", "duration", 2000.0)),
+        "cannot be written",
+    ),
+    "days that are not a number": (
+        _weibull(SHAPE, dto.ParamDto("scale", "duration", "soon")),
+        "not a number",
+    ),
+    "days that are not finite": (
+        _weibull(SHAPE, dto.ParamDto("scale", "duration", "Infinity")),
+        "finite",
+    ),
+    "a value its own type rejects: a negative shape": (
+        _weibull(dto.ParamDto("shape", "number", -1.0), SCALE),
+        "shape must be positive",
+    ),
+    "a money amount in an unsupported currency": (
+        _with_lifetime(
+            dto.DistributionDto(
+                "dirac", (dto.ParamDto("value", "money", dto.MoneyDto("100", "XXX")),)
+            )
+        ),
+        "unsupported currency",
+    ),
+    "a settings value its own type rejects: a horizon of zero": (
+        _settings(horizon_days="0"),
+        "horizon must be longer",
+    ),
+    "a date that is not a date": (_settings(start="soon"), "Invalid isoformat"),
+    "an unknown enum value": (_settings(time_step="fortnight"), "fortnight"),
+    "an unsupported currency": (_settings(currency="XXX"), "unsupported currency"),
+    "a tail tolerance out of range": (_settings(tail_tolerance=2.0), "tail_tolerance"),
+    "an asset quantity of zero": (_asset(quantity=0), "quantity must be at least 1"),
+}
+
+
+@pytest.mark.parametrize(("packet", "expected"), FAILING.values(), ids=list(FAILING))
+def test_a_value_that_is_rejected_gives_a_failed_packet_result(
+    packet: dto.Packet, expected: str
+) -> None:
+    result = packet_mapping.to_request(packet)
+    assert isinstance(result, dto.FailedPacketResult)
+    assert expected in result.error
+
+
+def test_a_bad_stage_2_view_fails_too() -> None:
+    packet = packet_builders.packet(REQUESTS[2])
+    assert isinstance(packet, dto.Stage2Packet)
+    result = packet_mapping.to_request(dataclasses.replace(packet, view="sideways"))
+    assert isinstance(result, dto.FailedPacketResult)
+    assert "sideways" in result.error

@@ -174,6 +174,7 @@ source_modules = [
     "capex_engine.application",
     "capex_engine.compute",
     "capex_engine.distributions",
+    "capex_engine.packets",
 ]
 # import-linter can't name importlib.resources itself, so importlib as a whole is forbidden.
 # The builtin open() can't be caught by an import contract and is left to review.
@@ -191,6 +192,7 @@ source_modules = [
     "capex_engine.domain",
     "capex_engine.application",
     "capex_engine.compute",
+    "capex_engine.packets",
     "capex_engine.composition",
     "capex_engine.distributions",
     "capex_engine.packs",
@@ -235,6 +237,7 @@ source_modules = [
     "capex_engine.application",
     "capex_engine.adapters",
     "capex_engine.compute.application",
+    "capex_engine.packets",
     "capex_engine.composition",
     "capex_engine.registrations",
     "capex_engine.factory",
@@ -339,7 +342,7 @@ exhaustive = true
 
 [[tool.importlinter.contracts]]
 id = "lookup-only-in-yaml-adapter"
-name = "Only the YAML preset adapter imports the lookup (the other callers arrive with later tickets); nothing in the compute hexagon does"
+name = "Only the YAML preset adapter and the compute packet mapping import the lookup (the other callers arrive with later tickets); nothing in the compute hexagon does"
 type = "forbidden"
 source_modules = [
     "capex_engine.domain",
@@ -354,7 +357,10 @@ source_modules = [
 ]
 forbidden_modules = ["capex_engine.base.lookup"]
 allow_indirect_imports = true
-ignore_imports = ["capex_engine.adapters.outbound.yaml_preset_source -> capex_engine.base.lookup"]
+ignore_imports = [
+    "capex_engine.adapters.outbound.yaml_preset_source -> capex_engine.base.lookup",
+    "capex_engine.adapters.compute.packet_mapping -> capex_engine.base.lookup",
+]
 
 # ---- The compute hexagon (milestone 8, ticket #104; from docs/parallel-design/import-contracts.toml) ----
 
@@ -521,6 +527,7 @@ type = "forbidden"
 source_modules = [
     "capex_engine.composition.compute_registrations",
     "capex_engine.composition.compute_factory",
+    "capex_engine.composition.worker_main",
 ]
 forbidden_modules = [
     "capex_engine.domain",
@@ -543,6 +550,195 @@ source_modules = [
     "capex_engine.compute",
     "capex_engine.distributions",
     "capex_engine.packs",
+    "capex_engine.packets",
     "capex_engine.adapters",
 ]
 forbidden_modules = ["capex_engine.composition"]
+
+# ---- Packets and the compute inbound side (milestone 8, ticket #105; from docs/parallel-design/import-contracts.toml) ----
+
+[[tool.importlinter.contracts]]
+id = "packets-closed"
+name = "The packets import nothing of the engine but themselves"
+type = "forbidden"
+source_modules = ["capex_engine.packets"]
+forbidden_modules = [
+    "capex_engine.base",
+    "capex_engine.domain",
+    "capex_engine.application",
+    "capex_engine.compute",
+    "capex_engine.distributions",
+    "capex_engine.packs",
+    "capex_engine.adapters",
+    "capex_engine.composition",
+    "capex_engine.registrations",
+    "capex_engine.factory",
+]
+
+[[tool.importlinter.contracts]]
+id = "packets-shape"
+name = "The packets package holds the DTOs and their byte form, nothing else"
+type = "layers"
+containers = ["capex_engine.packets"]
+layers = ["wire", "dto"]
+exhaustive = true
+
+[[tool.importlinter.contracts]]
+id = "packets-only-for-joining-adapters"
+name = "The shared base, both hexagons, the plugins, the packs and the composition roots never import the packets"
+type = "forbidden"
+source_modules = [
+    "capex_engine.base",
+    "capex_engine.domain",
+    "capex_engine.application",
+    "capex_engine.compute",
+    "capex_engine.distributions",
+    "capex_engine.packs",
+    "capex_engine.composition",
+    "capex_engine.registrations",
+    "capex_engine.factory",
+]
+forbidden_modules = ["capex_engine.packets"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+id = "helpers-allow-list"
+name = "The compute packet mapping and the packets import only these outside modules"
+type = "forbidden"
+source_modules = [
+    "capex_engine.adapters.compute.packet_mapping",
+    "capex_engine.packets",
+]
+forbidden_modules = ["*"]
+allow_indirect_imports = true
+ignore_imports = [
+    "capex_engine.** -> capex_engine.**",
+    "capex_engine.adapters.compute.packet_mapping -> typing",
+    "capex_engine.adapters.compute.packet_mapping -> __future__",
+    "capex_engine.adapters.compute.packet_mapping -> datetime",
+    "capex_engine.packets.* -> dataclasses",
+    "capex_engine.packets.* -> typing",
+    "capex_engine.packets.* -> __future__",
+    "capex_engine.packets.wire -> json",
+    "capex_engine.packets.wire -> types",
+]
+unmatched_ignore_imports_alerting = "none"
+
+[[tool.importlinter.contracts]]
+id = "adapters-reach-compute-at-ports"
+name = "Adapters reach the compute hexagon only at its ports and the values those ports name"
+type = "forbidden"
+source_modules = ["capex_engine.adapters"]
+forbidden_modules = ["capex_engine.compute"]
+allow_indirect_imports = true
+ignore_imports = [
+    "capex_engine.adapters.** -> capex_engine.compute.application.ports.**",
+    "capex_engine.adapters.compute.packet_mapping -> capex_engine.compute.domain.requests",
+    "capex_engine.adapters.compute.packet_mapping -> capex_engine.compute.domain.results",
+    "capex_engine.adapters.compute.driver.packet_worker -> capex_engine.compute.domain.requests",
+    # TEMPORARY, with the same line of `forecast-adapters-never-touch-compute`: until ticket #106
+    "capex_engine.adapters.outbound.stage_forecast_runner -> capex_engine.compute.domain.requests",
+    "capex_engine.adapters.outbound.stage_forecast_runner -> capex_engine.compute.domain.results",
+]
+unmatched_ignore_imports_alerting = "none"
+
+[[tool.importlinter.contracts]]
+id = "compute-mapping-narrow"
+name = "The compute packet mapping imports compute requests and results, the packet DTOs and the shared base, nothing else"
+type = "forbidden"
+source_modules = ["capex_engine.adapters.compute.packet_mapping"]
+forbidden_modules = [
+    "capex_engine.distributions",
+    "capex_engine.packs",
+    "capex_engine.composition",
+    "capex_engine.adapters.compute.driver",
+    "capex_engine.adapters.compute.driven",
+    "capex_engine.adapters.outbound",
+    "capex_engine.domain",
+    "capex_engine.application",
+    "capex_engine.compute.application",
+    "capex_engine.packets.wire",
+]
+
+[[tool.importlinter.contracts]]
+id = "packet-worker-driver-port-only"
+name = "The packet worker imports only the driver port, the values it names, the packets and the packet mapping, and no shared-base module"
+type = "forbidden"
+source_modules = ["capex_engine.adapters.compute.driver"]
+forbidden_modules = [
+    "capex_engine.compute.application.ports.driven",
+    "capex_engine.compute.application.services",
+    "capex_engine.compute.domain",
+    "capex_engine.base",
+    "capex_engine.distributions",
+    "capex_engine.packs",
+    "capex_engine.composition",
+    "capex_engine.adapters.compute.driven",
+    "capex_engine.adapters.outbound",
+    "capex_engine.domain",
+    "capex_engine.application",
+]
+allow_indirect_imports = true
+ignore_imports = [
+    "capex_engine.adapters.compute.driver.packet_worker -> capex_engine.compute.domain.requests",
+]
+unmatched_ignore_imports_alerting = "none"
+
+[[tool.importlinter.contracts]]
+id = "store-and-worker-independent"
+name = "The store and the packet worker never import each other"
+type = "independence"
+modules = [
+    "capex_engine.adapters.compute.driven",
+    "capex_engine.adapters.compute.driver",
+]
+
+[[tool.importlinter.contracts]]
+id = "compute-adapters-shape"
+name = "Compute-side adapters: driver and driven above the packet mapping, nothing else"
+type = "layers"
+containers = ["capex_engine.adapters.compute"]
+layers = ["driver | driven", "packet_mapping"]
+exhaustive = true
+
+[[tool.importlinter.contracts]]
+id = "base-only-where-ports-name-it"
+name = "Among the compute adapters only the packet mapping imports the shared base, and never a family module (today's forecast adapters, in adapters.outbound, are not limited until ticket #106)"
+type = "forbidden"
+source_modules = ["capex_engine.adapters.compute"]
+forbidden_modules = ["capex_engine.base"]
+allow_indirect_imports = true
+ignore_imports = [
+    "capex_engine.adapters.compute.packet_mapping -> capex_engine.base.values",
+    "capex_engine.adapters.compute.packet_mapping -> capex_engine.base.kinds",
+    "capex_engine.adapters.compute.packet_mapping -> capex_engine.base.distribution",
+    "capex_engine.adapters.compute.packet_mapping -> capex_engine.base.lookup",
+]
+unmatched_ignore_imports_alerting = "none"
+
+[[tool.importlinter.contracts]]
+id = "composition-shape"
+name = "Every composition root is named and placed"
+type = "layers"
+containers = ["capex_engine.composition"]
+layers = [
+    "worker_main",
+    "compute_factory",
+    "compute_registrations",
+]
+exhaustive = true
+
+[[tool.importlinter.contracts]]
+id = "worker-main-builds-the-compute-side"
+name = "The worker's main imports only the compute factory, the folder store and the packet worker, and no other adapter"
+type = "forbidden"
+source_modules = ["capex_engine.composition.worker_main"]
+forbidden_modules = [
+    "capex_engine.compute",
+    "capex_engine.base",
+    "capex_engine.packets",
+    "capex_engine.adapters.compute.packet_mapping",
+    "capex_engine.adapters.outbound",
+    "capex_engine.distributions",
+]
+allow_indirect_imports = true
