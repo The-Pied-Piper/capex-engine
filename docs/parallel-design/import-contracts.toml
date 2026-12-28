@@ -852,7 +852,6 @@ ignored_imports = [
     # added with ticket #104: removing a run folder, a name for each writer, a lock
     "capex_engine.adapters.compute.driven.folder_stage_store -> shutil",
     "capex_engine.adapters.compute.driven.folder_stage_store -> uuid",
-    "capex_engine.adapters.compute.driven.memory_stage_store -> threading",
     "capex_engine.composition.* -> typing", "capex_engine.composition.* -> dataclasses",
     "capex_engine.composition.* -> __future__", "capex_engine.composition.* -> collections",
     "capex_engine.composition.* -> importlib", "capex_engine.composition.* -> os",

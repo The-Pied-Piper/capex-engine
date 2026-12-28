@@ -4,6 +4,7 @@ root: the last part of `<folder>` names the behaviour, and its parent holds the 
 workers leave for the test (`pids/<pid>`, `live/<pid>`, `widest.txt`).
 
 - `real`: records its pid, then is the real worker (the folder is the real store's folder).
+- `noisy`: writes 300,000 characters to standard error, then answers normally.
 - `crash`: exits with code 3 after writing a complaint.
 - `empty`: exits cleanly without an answer.
 - `garbage`: answers text that is not JSON.
@@ -54,6 +55,9 @@ def main(folder: str) -> int:
         with (parent / "widest.txt").open("a") as record:
             record.write(f"{len(list(live.iterdir()))}\n")
         (live / str(os.getpid())).unlink()
+        sys.stdout.write(STAGE1_ANSWER)
+    elif mode == "noisy":
+        sys.stderr.write("x" * 300_000)  # far more than a pipe holds
         sys.stdout.write(STAGE1_ANSWER)
     elif mode == "slowcrash":
         if '"id":"crash"' not in packet:

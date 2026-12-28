@@ -104,15 +104,15 @@ def _send(process: subprocess.Popen[bytes], message: bytes) -> None:
         process.stdin.close()
     except OSError:
         pass  # a broken pipe: the worker died before it read the packet
+    process.stdin = None  # closed: `communicate` in `_receive` must not touch it
 
 
 def _receive(process: subprocess.Popen[bytes]) -> str:
     """The worker's answer. Always leaves the process finished."""
-    assert process.stdout is not None
-    assert process.stderr is not None
     try:
-        answer = process.stdout.read()
-        complaint = process.stderr.read()
+        # Both pipes are read together, so a worker that writes a lot to its standard error
+        # does not block on a full pipe while this waits for its standard output.
+        answer, complaint = process.communicate()
         code = process.wait()
     finally:
         _finish(process)
@@ -133,7 +133,7 @@ def _finish(process: subprocess.Popen[bytes]) -> None:
         process.kill()
     process.wait()
     for stream in (process.stdin, process.stdout, process.stderr):
-        if stream is not None:
+        if stream is not None and not stream.closed:
             try:
                 stream.close()
             except OSError:

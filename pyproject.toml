@@ -779,7 +779,6 @@ ignore_imports = [
     "capex_engine.adapters.compute.driven.folder_stage_store -> pathlib",
     "capex_engine.adapters.compute.driven.folder_stage_store -> shutil",
     "capex_engine.adapters.compute.driven.folder_stage_store -> uuid",
-    "capex_engine.adapters.compute.driven.memory_stage_store -> threading",
     "capex_engine.composition.* -> typing",
     "capex_engine.composition.* -> __future__",
     "capex_engine.composition.* -> collections",
@@ -853,15 +852,17 @@ allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
 id = "adapters-reach-forecast-at-ports"
-name = "Forecast-side packet adapters reach the forecast hexagon only at the work port and the work units"
+name = "Adapters reach the forecast hexagon only at their ports and the values these name"
 type = "forbidden"
-source_modules = ["capex_engine.adapters.forecast"]
+source_modules = ["capex_engine.adapters"]
 forbidden_modules = ["capex_engine.domain", "capex_engine.application"]
 allow_indirect_imports = true
 ignore_imports = [
     "capex_engine.adapters.forecast.** -> capex_engine.application.ports.work_computing",
     "capex_engine.adapters.forecast.packet_mapping -> capex_engine.domain.model.work_units",
     "capex_engine.adapters.forecast.driven.worker_process_dispatcher -> capex_engine.domain.model.work_units",
+    "capex_engine.adapters.outbound.yaml_preset_source -> capex_engine.application.ports",
+    "capex_engine.adapters.outbound.yaml_preset_source -> capex_engine.domain.model",
 ]
 unmatched_ignore_imports_alerting = "none"
 
@@ -916,10 +917,10 @@ id = "adapters-independent"
 name = "No adapter imports another adapter"
 type = "independence"
 modules = [
-    "capex_engine.adapters.forecast.driven.worker_process_dispatcher",
-    "capex_engine.adapters.outbound.yaml_preset_source",
-    "capex_engine.adapters.compute.driver.packet_worker",
-    "capex_engine.adapters.compute.driven.folder_stage_store",
+    "capex_engine.adapters.forecast.driven.*",
+    "capex_engine.adapters.outbound.*",
+    "capex_engine.adapters.compute.driver.*",
+    "capex_engine.adapters.compute.driven.*",
 ]
 
 [[tool.importlinter.contracts]]

@@ -87,8 +87,16 @@ def test_the_default_folder_is_under_the_systems_temporary_folder(
 ) -> None:
     for name in ("TMPDIR", "TEMP", "TMP"):
         monkeypatch.delenv(name, raising=False)
-    assert forecast_factory.default_folder() == os.path.join(os.sep + "tmp", "capex-engine")
+    monkeypatch.setattr(os, "getuid", lambda: 1234, raising=False)
+    assert forecast_factory.default_folder() == os.path.join(os.sep + "tmp", "capex-engine-1234")
     monkeypatch.setenv("TMP", "/c/tmp")
-    assert forecast_factory.default_folder() == os.path.join("/c/tmp", "capex-engine")
+    assert forecast_factory.default_folder() == os.path.join("/c/tmp", "capex-engine-1234")
     monkeypatch.setenv("TMPDIR", "/var/scratch")
-    assert forecast_factory.default_folder() == os.path.join("/var/scratch", "capex-engine")
+    assert forecast_factory.default_folder() == os.path.join("/var/scratch", "capex-engine-1234")
+
+
+def test_two_users_get_two_default_folders(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(os, "getuid", lambda: 1, raising=False)
+    first = forecast_factory.default_folder()
+    monkeypatch.setattr(os, "getuid", lambda: 2, raising=False)
+    assert forecast_factory.default_folder() != first

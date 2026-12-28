@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import sys
+import time
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal
@@ -239,11 +240,20 @@ def test_the_other_workers_are_killed_when_one_dies(tmp_path: Path) -> None:
     folder = tmp_path / "slowcrash"
     unit = a_stage_1_unit()
     crash = replace(unit, assets=(replace(unit.assets[0], id="crash"),))
+    began = time.monotonic()
     with pytest.raises(WorkComputingError, match="exited with code 3"):
         dispatcher(folder, workers=3).compute("r1", [crash, unit, unit])
+    assert time.monotonic() - began < 60  # the siblings sleep 120 s: they were killed, not waited
     started = pids(folder)
     assert len(started) == 3
     assert not any(alive(pid) for pid in started)
+
+
+def test_a_worker_that_writes_a_lot_to_standard_error_does_not_hang_the_run(
+    tmp_path: Path,
+) -> None:
+    results = dispatcher(tmp_path / "noisy", workers=1).compute("r1", [a_stage_1_unit()])
+    assert [r.key for r in results] == ["k"]
 
 
 def test_at_most_n_workers_run_at_once_and_n_run_when_there_is_work(tmp_path: Path) -> None:

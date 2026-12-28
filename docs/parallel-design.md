@@ -229,7 +229,7 @@ Decided by the owner:
 
 ## Open points
 
-1. **Process pool.** Whether the standard library’s process pool manages the local workers, or the dispatcher starts each worker itself.
+1. **Process pool.** Settled by ticket #106: the dispatcher starts each worker itself (see "Choices made by ticket #106").
 2. **Simulation.** The driven port for getting work units computed is shaped around this method’s three stages. A simulation service would most likely get its own driven port next to it.
 
 ## Module layout
@@ -270,7 +270,7 @@ What import rules cannot check, and review must: that a port name or type names 
 
 ## Standard-library imports added by ticket #104
 
-The import lists in `docs/parallel-design/import-contracts.toml` gained these, each a helper that does no network or environment work (a domain may use helper libraries; code tied to the outside world stays out): in `compute.domain`, `hashlib` (the stage 1 key, a hash of the request's content), `decimal` (money and rate values the requests carry), `calendar` (month ends for report periods) and `numbers` (a NumPy whole number is a whole number). In the compute adapters, `shutil` (remove a run's folder) and `uuid` (a file name for each writer) in `FolderStageStore`, and `threading` (a lock) in `MemoryStageStore`. The compute requests also import the compute results (`requests -> results`): a stage 1 request carries the grids stage 0 found, as ticket #104 states; it is the one allowed import between the two published-value modules. The owner said yes to these additions on 2026-12-28.
+The import lists in `docs/parallel-design/import-contracts.toml` gained these, each a helper that does no network or environment work (a domain may use helper libraries; code tied to the outside world stays out): in `compute.domain`, `hashlib` (the stage 1 key, a hash of the request's content), `decimal` (money and rate values the requests carry), `calendar` (month ends for report periods) and `numbers` (a NumPy whole number is a whole number). In the compute adapters, `shutil` (remove a run's folder) and `uuid` (a file name for each writer) in `FolderStageStore`. The compute requests also import the compute results (`requests -> results`): a stage 1 request carries the grids stage 0 found, as ticket #104 states; it is the one allowed import between the two published-value modules. The owner said yes to these additions on 2026-12-28.
 
 ## Standard-library imports added by ticket #105
 
@@ -282,5 +282,8 @@ The import lists in `docs/parallel-design/import-contracts.toml` gained these, e
 - The work port is `application.ports.work_computing` (the `ports/driven/` folder arrives with the rename of ticket #107), and its `compute` is generic in the result, tied to the unit by `WorkUnit[R]`.
 - The dispatcher waits for its workers in the order it started them. At most `workers` run at once; a finished worker's place is taken when the oldest one is collected.
 - Nothing is added to the design's standard-library lists: the forecast mapping imports `datetime` and `collections` (both in `helpers-allow-list`), the dispatcher `subprocess`, `uuid`, `typing` and `collections`, and the forecast factory `os` and `sys`. The factory finds the system's temporary folder from `TMPDIR`, `TEMP` or `TMP` with `os`, so that it needs no `tempfile`.
+- The dispatcher starts each worker itself with `subprocess.Popen` and keeps a rolling window of at most `workers`; a process pool would hold workers between batches, which the design rules out (no process lives on between batches), and needs no more than the standard library's `subprocess`. This closes the open point on the process pool.
+- The default results folder is `capex-engine-<user id>` under the temporary folder (just `capex-engine` where the platform has no user id), so two users on one machine do not share a folder they cannot both write.
+- Stage 1 makes one unit for each inflation point and each bundle of assets (default 25); stage 2 convolves the bundles of a point before it blends the points.
 - `DiscardPacketResult` (the answer to the discard message) is now named in the table of the data types that travel, beside the stage results, `FailedPacketResult` and `Refusal`.
 - The old import contracts that named the temporary runner were changed as `docs/architecture.md` lists, the forecast side's contracts were added under the packages that exist today (`domain`, `application`), and `hexagons-independent` is a `forbidden` contract from the forecast side to the compute side, because the forecast side has no package of its own yet; the compute side's direction is `compute-hexagon-closed`.

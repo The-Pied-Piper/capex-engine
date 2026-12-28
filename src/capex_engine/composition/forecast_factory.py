@@ -31,12 +31,17 @@ def default_workers() -> int:
 
 def default_folder() -> str:
     """Where the workers keep stage results unless the caller says: `capex-engine` under the
-    system's temporary folder (`TMPDIR`, `TEMP` or `TMP`, else `/tmp`)."""
-    for name in ("TMPDIR", "TEMP", "TMP"):
-        found = os.environ.get(name)
+    system's temporary folder (`TMPDIR`, `TEMP` or `TMP`, else `/tmp`), with the user's id after
+    it where the platform has one, so that two users on one machine do not share a folder."""
+    name = "capex-engine"
+    getuid = getattr(os, "getuid", None)
+    if getuid is not None:
+        name = f"{name}-{getuid()}"
+    for variable in ("TMPDIR", "TEMP", "TMP"):
+        found = os.environ.get(variable)
         if found:
-            return os.path.join(found, "capex-engine")
-    return os.path.join(os.sep + "tmp", "capex-engine")
+            return os.path.join(found, name)
+    return os.path.join(os.sep + "tmp", name)
 
 
 def build_forecaster(
@@ -46,7 +51,9 @@ def build_forecaster(
 
     `workers` is how many run at once (`default_workers()` if `None`), `bundle_size` how many
     assets go in one stage 1 work unit (`DEFAULT_BUNDLE_SIZE`), and `folder` where the workers
-    keep stage results for the length of a forecast (`default_folder()`). Raises `ValueError` for a
+    keep stage results for the length of a forecast (`default_folder()`). `workers` never changes
+    the answer; `bundle_size` can move a few table entries slightly (within the allowance for
+    bundles in docs/architecture.md). Raises `ValueError` for a
     value below 1.
     """
     dispatcher = WorkerProcessDispatcher(
