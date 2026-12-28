@@ -6,7 +6,9 @@ from decimal import Decimal
 import numpy as np
 import pytest
 
+from capex_engine.base.distribution import Distribution, Param
 from capex_engine.base.families.dirac import Dirac
+from capex_engine.base.values import Currency, Money
 from capex_engine.compute.domain.discretiser import Lifetimes
 from capex_engine.compute.domain.dollars import (
     MAX_MONEY_POINTS,
@@ -22,7 +24,6 @@ from capex_engine.compute.domain.pmf import Pmf
 from capex_engine.compute.domain.renewal import ReplacementCounts, replacement_counts
 from capex_engine.compute.domain.requests import View
 from capex_engine.distributions.dirac.numerics import DiracKernel
-from capex_engine.domain.model import Currency, Distribution, Money, Param
 
 TOL = 1e-9
 USD = Currency("USD")

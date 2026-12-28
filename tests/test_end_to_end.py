@@ -28,25 +28,19 @@ from decimal import Decimal
 import numpy as np
 import pytest
 
-from capex_engine import registrations
-from capex_engine.application.inputs import EventDraft, InflationDraft, PortfolioDraft
-from capex_engine.application.services import ForecastService
+from capex_engine.base.distribution import Distribution
 from capex_engine.base.families.dirac import Dirac
 from capex_engine.base.families.weibull import Weibull
-from capex_engine.domain.model import (
-    CapexEvent,
-    CategoryInflation,
-    Currency,
-    Distribution,
-    Duration,
-    ForecastSettings,
-    InflationModel,
-    Money,
-    Portfolio,
-    Rate,
-    Renewal,
-    ReserveForecast,
-)
+from capex_engine.base.values import Currency, Duration, Money, Rate
+from capex_engine.composition import forecast_registrations as registrations
+from capex_engine.forecast.application.inputs import EventDraft, InflationDraft, PortfolioDraft
+from capex_engine.forecast.application.services.forecast_service import ForecastService
+from capex_engine.forecast.domain.enums import Renewal
+from capex_engine.forecast.domain.events import CapexEvent
+from capex_engine.forecast.domain.forecast import ReserveForecast
+from capex_engine.forecast.domain.inflation import CategoryInflation, InflationModel
+from capex_engine.forecast.domain.portfolio import Portfolio
+from capex_engine.forecast.domain.settings import ForecastSettings
 from tests.compute.domain.monte_carlo import (
     Tolerance,
     UniformRate,

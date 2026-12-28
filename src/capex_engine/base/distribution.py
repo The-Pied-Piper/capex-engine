@@ -9,6 +9,7 @@ function that defines what the distribution means (`cdf`). The families themselv
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import dataclass
 from typing import Never, Protocol, runtime_checkable
 
 from capex_engine.base.kinds import Kind
@@ -16,6 +17,15 @@ from capex_engine.base.values import Duration, Money, Rate
 
 type Param = float | Duration | Money | Rate
 """A distribution parameter as a parsed value, never a unit string like "7.0y"."""
+
+
+@dataclass(frozen=True, slots=True)
+class ValueSpec:
+    """One named value a family takes: its name, the kinds it may be and whether it is required."""
+
+    name: str
+    kinds: tuple[Kind, ...]
+    required: bool = True
 
 
 def kind_of(value: Param) -> Kind:

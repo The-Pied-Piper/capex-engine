@@ -4,23 +4,22 @@ from pathlib import Path
 
 import pytest
 
-from capex_engine import registrations
-from capex_engine.adapters.outbound.preset_packs import PresetPacks
-from capex_engine.application.inputs import EventDraft, PortfolioDraft
 from capex_engine.base.families.dirac import Dirac
 from capex_engine.base.families.weibull import Weibull
-from capex_engine.composition.forecast_factory import build_forecaster
-from capex_engine.domain.model import (
-    Currency,
-    DistributionFamily,
-    Duration,
-    ForecastSettings,
-    Money,
-    PackInfo,
-    Quantiles,
+from capex_engine.base.values import Currency, Duration, Money
+from capex_engine.composition import forecast_registrations as registrations
+from capex_engine.composition.forecast_factory import (
+    build_families,
+    build_forecaster,
+    build_preset_catalog,
 )
-from capex_engine.factory import build_families, build_preset_catalog
-from tests.adapters.outbound.test_preset_packs import make_pack
+from capex_engine.composition.preset_packs import PresetPacks
+from capex_engine.forecast.application.inputs import EventDraft, PortfolioDraft
+from capex_engine.forecast.domain.figures import Quantiles
+from capex_engine.forecast.domain.fitting import DistributionFamily
+from capex_engine.forecast.domain.presets import PackInfo
+from capex_engine.forecast.domain.settings import ForecastSettings
+from tests.composition.test_preset_packs import make_pack
 
 USD = Currency("USD")
 

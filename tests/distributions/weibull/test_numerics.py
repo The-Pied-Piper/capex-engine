@@ -4,10 +4,10 @@ import numpy as np
 import pytest
 
 from capex_engine.base.families.weibull import Weibull
+from capex_engine.base.values import Duration
 from capex_engine.compute.domain.grid import Grid, Unit
 from capex_engine.compute.domain.kernel import Kernel
 from capex_engine.distributions.weibull.numerics import WeibullKernel
-from capex_engine.domain.model import Duration
 
 YEARS = Duration.from_years
 

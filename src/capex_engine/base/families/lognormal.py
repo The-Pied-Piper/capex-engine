@@ -7,10 +7,14 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import Decimal
 
-from capex_engine.base.distribution import Param
+from capex_engine.base.distribution import Param, ValueSpec
+from capex_engine.base.kinds import Kind
 from capex_engine.base.values import Duration
 
 FAMILY = "lognormal"
+
+VALUES = (ValueSpec("median", (Kind.DURATION,)), ValueSpec("sigma", (Kind.NUMBER,)))
+"""The named values the family takes."""
 
 
 def _is_usable(days: Decimal) -> bool:

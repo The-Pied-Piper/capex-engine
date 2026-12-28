@@ -44,9 +44,10 @@ import numpy as np
 from capex_engine.adapters.forecast.driven.worker_process_dispatcher import (
     WorkerProcessDispatcher,
 )
-from capex_engine.application.services import ForecastService
+from capex_engine.base.distribution import Distribution, Param
 from capex_engine.base.families.dirac import Dirac
 from capex_engine.base.families.weibull import Weibull
+from capex_engine.base.values import Currency, Duration, Money, Rate
 from capex_engine.composition.forecast_factory import DEFAULT_BUNDLE_SIZE
 from capex_engine.compute.domain.discretiser import discretise_lifetimes
 from capex_engine.compute.domain.dollars import money_grid, spend_bound
@@ -57,21 +58,13 @@ from capex_engine.compute.domain.quadrature import factor_bounds, inflation_scen
 from capex_engine.compute.domain.renewal import replacement_counts
 from capex_engine.distributions.dirac.numerics import DiracKernel
 from capex_engine.distributions.weibull.numerics import WeibullKernel
-from capex_engine.domain.model import (
-    CapexEvent,
-    Currency,
-    Distribution,
-    Duration,
-    ForecastSettings,
-    InflationModel,
-    Money,
-    Param,
-    Portfolio,
-    Rate,
-    Renewal,
-    ReserveForecast,
-    View,
-)
+from capex_engine.forecast.application.services.forecast_service import ForecastService
+from capex_engine.forecast.domain.enums import Renewal, View
+from capex_engine.forecast.domain.events import CapexEvent
+from capex_engine.forecast.domain.forecast import ReserveForecast
+from capex_engine.forecast.domain.inflation import InflationModel
+from capex_engine.forecast.domain.portfolio import Portfolio
+from capex_engine.forecast.domain.settings import ForecastSettings
 from tests.forecast_support import defaults, forecast, to_draft
 
 USD = Currency("USD")

@@ -11,8 +11,12 @@ from collections.abc import Callable, Mapping
 from types import MappingProxyType
 from typing import Never, cast
 
-from capex_engine.base.distribution import Distribution, Param
+from capex_engine.base.distribution import Distribution, Param, ValueSpec
 from capex_engine.base.families import dirac, lognormal, weibull
+
+_VALUES: Mapping[str, tuple[ValueSpec, ...]] = MappingProxyType(
+    {dirac.FAMILY: dirac.VALUES, lognormal.FAMILY: lognormal.VALUES, weibull.FAMILY: weibull.VALUES}
+)
 
 _FAMILIES: Mapping[str, Callable[[Mapping[str, Param]], Distribution[Never]]] = MappingProxyType(
     {
@@ -42,3 +46,15 @@ def build_distribution[T](family: str, params: Mapping[str, Param]) -> Distribut
         known = ", ".join(family_names())
         raise ValueError(f"unknown family {family!r}; known: {known}") from None
     return cast("Distribution[T]", build(params))
+
+
+def family_values(family: str) -> tuple[ValueSpec, ...]:
+    """The named values `family` takes, each with its kinds and whether it is required.
+
+    Raises `ValueError` naming the family and the known ones if there is no such family.
+    """
+    try:
+        return _VALUES[family]
+    except KeyError:
+        known = ", ".join(family_names())
+        raise ValueError(f"unknown family {family!r}; known: {known}") from None

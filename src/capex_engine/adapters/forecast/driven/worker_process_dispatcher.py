@@ -23,8 +23,8 @@ from collections.abc import Sequence
 from typing import cast
 
 from capex_engine.adapters.forecast import packet_mapping
-from capex_engine.application.ports.work_computing import WorkComputingError
-from capex_engine.domain.model.work_units import WorkUnit
+from capex_engine.forecast.application.ports.driven.work_computing import WorkComputingError
+from capex_engine.forecast.domain.work_units import WorkUnit
 from capex_engine.packets import dto, wire
 
 

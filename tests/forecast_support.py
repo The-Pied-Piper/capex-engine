@@ -20,23 +20,31 @@ from collections.abc import Sequence
 from decimal import Decimal
 from typing import cast
 
-from capex_engine import registrations
 from capex_engine.adapters.compute import packet_mapping as compute_mapping
 from capex_engine.adapters.forecast import packet_mapping
-from capex_engine.application.inputs import Defaults, EventDraft, InflationDraft, PortfolioDraft
-from capex_engine.application.services import ForecastService
 from capex_engine.base.distribution import Distribution
 from capex_engine.base.families.dirac import Dirac
 from capex_engine.base.lookup import family_names
 from capex_engine.base.values import Duration, Rate
 from capex_engine.composition import compute_registrations
+from capex_engine.composition import forecast_registrations as registrations
 from capex_engine.compute.application.ports.driver.stage_computing import StageComputing
 from capex_engine.compute.application.services.compute_service import ComputeService
 from capex_engine.compute.domain import requests as req
 from capex_engine.compute.domain import results as res
 from capex_engine.compute.domain.kernel import KernelRegistry
-from capex_engine.domain.model import ForecastSettings, Portfolio, Renewal, ReserveForecast
-from capex_engine.domain.model import work_units as wu
+from capex_engine.forecast.application.inputs import (
+    Defaults,
+    EventDraft,
+    InflationDraft,
+    PortfolioDraft,
+)
+from capex_engine.forecast.application.services.forecast_service import ForecastService
+from capex_engine.forecast.domain import work_units as wu
+from capex_engine.forecast.domain.enums import Renewal
+from capex_engine.forecast.domain.forecast import ReserveForecast
+from capex_engine.forecast.domain.portfolio import Portfolio
+from capex_engine.forecast.domain.settings import ForecastSettings
 from capex_engine.packets import dto, wire
 from tests.compute.memory_stage_store import MemoryStageStore
 

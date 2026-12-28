@@ -16,6 +16,7 @@ from numpy.typing import NDArray
 
 from capex_engine.base.families.dirac import Dirac
 from capex_engine.base.families.weibull import Weibull
+from capex_engine.base.values import Currency, Duration, Money, Rate
 from capex_engine.compute.domain.dated import (
     MAX_BINS,
     BinnedLifetimes,
@@ -28,20 +29,11 @@ from capex_engine.compute.domain.discretiser import Lifetimes
 from capex_engine.compute.domain.grid import Grid, Unit
 from capex_engine.compute.domain.pmf import Pmf
 from capex_engine.compute.domain.window import SpendWindow
-from capex_engine.domain.model import (
-    CapexEvent,
-    Currency,
-    Duration,
-    ForecastSettings,
-    InflationModel,
-    Money,
-    Period,
-    Portfolio,
-    Rate,
-    Renewal,
-    Step,
-    View,
-)
+from capex_engine.forecast.domain.enums import Period, Renewal, Step, View
+from capex_engine.forecast.domain.events import CapexEvent
+from capex_engine.forecast.domain.inflation import InflationModel
+from capex_engine.forecast.domain.portfolio import Portfolio
+from capex_engine.forecast.domain.settings import ForecastSettings
 from tests.compute.domain.monte_carlo import UniformLifetime, UniformRate, kernels
 from tests.forecast_support import forecast
 

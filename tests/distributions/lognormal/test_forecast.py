@@ -4,16 +4,12 @@ from statistics import NormalDist
 
 import pytest
 
+from capex_engine.base.distribution import Distribution
 from capex_engine.base.families.lognormal import Lognormal
+from capex_engine.base.values import Duration, Rate
 from capex_engine.distributions.lognormal.forecast import LognormalFamily
-from capex_engine.domain.model import (
-    Distribution,
-    DistributionFamily,
-    Duration,
-    FamilyRegistry,
-    Quantiles,
-    Rate,
-)
+from capex_engine.forecast.domain.figures import Quantiles
+from capex_engine.forecast.domain.fitting import DistributionFamily, FamilyRegistry
 
 Y = Duration.from_years
 

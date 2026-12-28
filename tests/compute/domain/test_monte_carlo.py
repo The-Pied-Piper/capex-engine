@@ -38,21 +38,15 @@ from typing import Any
 
 import pytest
 
+from capex_engine.base.distribution import Distribution
 from capex_engine.base.families.dirac import Dirac
 from capex_engine.base.families.weibull import Weibull
-from capex_engine.domain.model import (
-    CapexEvent,
-    CategoryInflation,
-    Currency,
-    Distribution,
-    Duration,
-    ForecastSettings,
-    InflationModel,
-    Money,
-    Portfolio,
-    Rate,
-    Renewal,
-)
+from capex_engine.base.values import Currency, Duration, Money, Rate
+from capex_engine.forecast.domain.enums import Renewal
+from capex_engine.forecast.domain.events import CapexEvent
+from capex_engine.forecast.domain.inflation import CategoryInflation, InflationModel
+from capex_engine.forecast.domain.portfolio import Portfolio
+from capex_engine.forecast.domain.settings import ForecastSettings
 from tests.compute.domain.monte_carlo import (
     Tolerance,
     UniformLifetime,
