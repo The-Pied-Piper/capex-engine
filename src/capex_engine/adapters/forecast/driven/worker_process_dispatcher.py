@@ -19,15 +19,13 @@ import subprocess
 import uuid
 from collections import deque
 from collections.abc import Sequence
+from concurrent.futures import Future, ThreadPoolExecutor
 from typing import cast
 
 from capex_engine.adapters.forecast import packet_mapping
 from capex_engine.application.ports.work_computing import WorkComputingError
 from capex_engine.domain.model.work_units import WorkUnit
 from capex_engine.packets import dto, wire
-
-_SLICE = 0.02
-"""Seconds spent on one worker's pipes before the next worker's are served."""
 
 
 class WorkerProcessDispatcher:
@@ -69,31 +67,25 @@ class WorkerProcessDispatcher:
         encoded = [m.encode("utf-8") for m in messages]
         answers: list[str] = [""] * len(encoded)
         waiting = deque(range(len(encoded)))
-        running: deque[tuple[int, subprocess.Popen[bytes]]] = deque()
-        output: dict[int, tuple[bytes, bytes]] = {}
-        fed: set[int] = set()
-        try:
-            while waiting or running:
-                while waiting and len(running) < self._workers:
-                    index = waiting.popleft()
-                    running.append((index, self._start()))
-                head = running[0][0]
-                while head not in output:
-                    # Every running worker's pipes are served in turn, so none blocks on a full
-                    # pipe (input to a worker that writes a lot to its standard error first).
-                    for index, process in running:
-                        if index not in output:
-                            message = None if index in fed else encoded[index]
-                            fed.add(index)
-                            _serve(process, message, index, output)
-                index, process = running.popleft()
-                try:
-                    answers[index] = _receive(process, *output.pop(index))
-                finally:
+        running: deque[tuple[int, subprocess.Popen[bytes], Future[tuple[bytes, bytes]]]] = deque()
+        # One thread for each running worker gives it its packet and reads both its pipes, so
+        # no worker blocks on a full pipe whatever the sizes (`communicate` does that).
+        with ThreadPoolExecutor(max_workers=self._workers) as pool:
+            try:
+                while waiting or running:
+                    while waiting and len(running) < self._workers:
+                        index = waiting.popleft()
+                        process = self._start()
+                        running.append(
+                            (index, process, pool.submit(process.communicate, encoded[index]))
+                        )
+                    index, process, done = running[0]
+                    answers[index] = _receive(process, *done.result())
+                    running.popleft()
                     _finish(process)
-        finally:
-            for _, process in running:
-                _finish(process)
+            finally:
+                for _, process, _ in running:
+                    _finish(process)
         return answers
 
     def _start(self) -> subprocess.Popen[bytes]:
@@ -106,23 +98,6 @@ class WorkerProcessDispatcher:
             )
         except OSError as error:
             raise WorkComputingError(f"a worker process could not be started: {error}") from error
-
-
-def _serve(
-    process: subprocess.Popen[bytes],
-    message: bytes | None,
-    index: int,
-    output: dict[int, tuple[bytes, bytes]],
-) -> None:
-    """Give the worker its packet (the first time) and take what it has written, for a short
-    while. Once it has exited and its pipes are empty, its output is kept in `output`. A worker
-    that is already gone shows in `_receive`, by its exit code."""
-    try:
-        output[index] = process.communicate(message, timeout=_SLICE)
-    except subprocess.TimeoutExpired:
-        pass  # still running: its pipes are served again on the next round
-    except OSError:
-        output[index] = (b"", b"")  # a broken pipe: the worker died before it read the packet
 
 
 def _receive(process: subprocess.Popen[bytes], answer: bytes, complaint: bytes) -> str:

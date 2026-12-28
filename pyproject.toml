@@ -775,6 +775,7 @@ ignore_imports = [
     "capex_engine.adapters.forecast.driven.worker_process_dispatcher -> __future__",
     "capex_engine.adapters.forecast.driven.worker_process_dispatcher -> collections",
     "capex_engine.adapters.forecast.driven.worker_process_dispatcher -> subprocess",
+    "capex_engine.adapters.forecast.driven.worker_process_dispatcher -> concurrent",
     "capex_engine.adapters.forecast.driven.worker_process_dispatcher -> uuid",
     "capex_engine.adapters.compute.driven.folder_stage_store -> pathlib",
     "capex_engine.adapters.compute.driven.folder_stage_store -> shutil",
