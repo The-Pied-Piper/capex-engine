@@ -26,6 +26,9 @@ from capex_engine.application.ports.work_computing import WorkComputingError
 from capex_engine.domain.model.work_units import WorkUnit
 from capex_engine.packets import dto, wire
 
+_SLICE = 0.02
+"""Seconds spent on one worker's pipes before the next worker's are served."""
+
 
 class WorkerProcessDispatcher:
     """Implements `WorkComputing` with one worker process for each work unit."""
@@ -67,17 +70,27 @@ class WorkerProcessDispatcher:
         answers: list[str] = [""] * len(encoded)
         waiting = deque(range(len(encoded)))
         running: deque[tuple[int, subprocess.Popen[bytes]]] = deque()
+        output: dict[int, tuple[bytes, bytes]] = {}
+        fed: set[int] = set()
         try:
             while waiting or running:
-                started: list[tuple[int, subprocess.Popen[bytes]]] = []
                 while waiting and len(running) < self._workers:
                     index = waiting.popleft()
-                    started.append((index, self._start()))
-                    running.append(started[-1])
-                for index, process in started:  # all started, so their start-up overlaps
-                    _send(process, encoded[index])
+                    running.append((index, self._start()))
+                head = running[0][0]
+                while head not in output:
+                    # Every running worker's pipes are served in turn, so none blocks on a full
+                    # pipe (input to a worker that writes a lot to its standard error first).
+                    for index, process in running:
+                        if index not in output:
+                            message = None if index in fed else encoded[index]
+                            fed.add(index)
+                            _serve(process, message, index, output)
                 index, process = running.popleft()
-                answers[index] = _receive(process)
+                try:
+                    answers[index] = _receive(process, *output.pop(index))
+                finally:
+                    _finish(process)
         finally:
             for _, process in running:
                 _finish(process)
@@ -95,27 +108,26 @@ class WorkerProcessDispatcher:
             raise WorkComputingError(f"a worker process could not be started: {error}") from error
 
 
-def _send(process: subprocess.Popen[bytes], message: bytes) -> None:
-    """Write the one packet and close the worker's input. A worker that is already gone shows in
-    `_receive`, by its exit code."""
-    assert process.stdin is not None
+def _serve(
+    process: subprocess.Popen[bytes],
+    message: bytes | None,
+    index: int,
+    output: dict[int, tuple[bytes, bytes]],
+) -> None:
+    """Give the worker its packet (the first time) and take what it has written, for a short
+    while. Once it has exited and its pipes are empty, its output is kept in `output`. A worker
+    that is already gone shows in `_receive`, by its exit code."""
     try:
-        process.stdin.write(message)
-        process.stdin.close()
+        output[index] = process.communicate(message, timeout=_SLICE)
+    except subprocess.TimeoutExpired:
+        pass  # still running: its pipes are served again on the next round
     except OSError:
-        pass  # a broken pipe: the worker died before it read the packet
-    process.stdin = None  # closed: `communicate` in `_receive` must not touch it
+        output[index] = (b"", b"")  # a broken pipe: the worker died before it read the packet
 
 
-def _receive(process: subprocess.Popen[bytes]) -> str:
-    """The worker's answer. Always leaves the process finished."""
-    try:
-        # Both pipes are read together, so a worker that writes a lot to its standard error
-        # does not block on a full pipe while this waits for its standard output.
-        answer, complaint = process.communicate()
-        code = process.wait()
-    finally:
-        _finish(process)
+def _receive(process: subprocess.Popen[bytes], answer: bytes, complaint: bytes) -> str:
+    """The worker's answer, from its finished process."""
+    code = process.wait()
     if code != 0 or not answer:
         detail = complaint.decode("utf-8", errors="replace").strip()[-500:]
         raise WorkComputingError(f"a worker process exited with code {code}: {detail}")

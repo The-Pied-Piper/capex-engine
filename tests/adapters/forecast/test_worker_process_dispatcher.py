@@ -256,6 +256,15 @@ def test_a_worker_that_writes_a_lot_to_standard_error_does_not_hang_the_run(
     assert [r.key for r in results] == ["k"]
 
 
+def test_a_big_packet_does_not_hang_a_worker_that_fills_standard_error_first(
+    tmp_path: Path,
+) -> None:
+    unit = a_stage_1_unit()
+    big = replace(unit, assets=unit.assets * 600, factors=unit.factors * 600)
+    results = dispatcher(tmp_path / "noisyfirst", workers=2).compute("r1", [big, big, big])
+    assert [r.key for r in results] == ["k"] * 3
+
+
 def test_at_most_n_workers_run_at_once_and_n_run_when_there_is_work(tmp_path: Path) -> None:
     folder = tmp_path / "count"
     results = dispatcher(folder, workers=3).compute("r1", [a_stage_1_unit()] * 8)

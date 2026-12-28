@@ -5,6 +5,7 @@ workers leave for the test (`pids/<pid>`, `live/<pid>`, `widest.txt`).
 
 - `real`: records its pid, then is the real worker (the folder is the real store's folder).
 - `noisy`: writes 300,000 characters to standard error, then answers normally.
+- `noisyfirst`: writes 300,000 characters to standard error before it reads its packet.
 - `crash`: exits with code 3 after writing a complaint.
 - `empty`: exits cleanly without an answer.
 - `garbage`: answers text that is not JSON.
@@ -35,6 +36,11 @@ def main(folder: str) -> int:
     (pids / str(os.getpid())).write_text("")
     if mode == "real":
         return worker_main.main([folder])
+    if mode == "noisyfirst":  # fills standard error before it reads its packet
+        sys.stderr.write("x" * 300_000)
+        sys.stdin.buffer.read()
+        sys.stdout.write(STAGE1_ANSWER)
+        return 0
     packet = sys.stdin.buffer.read().decode()
     if mode == "crash":
         sys.stderr.write("boom: the worker fell over\n")
