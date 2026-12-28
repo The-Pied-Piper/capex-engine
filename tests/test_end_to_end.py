@@ -1,7 +1,7 @@
 """The engine end to end (issue #24): drafts through the public entry points, and no NumPy out.
 
 `build_forecaster().forecast(draft, settings)` is run on a few representative drafts and compared
-with the Monte Carlo oracle of issue #19 (`tests/domain/numerics/monte_carlo.py`), at daily steps,
+with the Monte Carlo oracle of issue #19 (`tests/compute/domain/monte_carlo.py`), at daily steps,
 with the oracle's tolerances and the inflation allowances of `test_monte_carlo.py` (the known gap
 of issue #80; no new kind of allowance). The cases with inflation state their own figure for the
 cumulative quantiles where it differs from the general 3%. The oracle gets the portfolio the draft
@@ -45,7 +45,7 @@ from capex_engine.domain.model import (
     ReserveForecast,
 )
 from capex_engine.factory import build_forecaster
-from tests.domain.numerics.monte_carlo import (
+from tests.compute.domain.monte_carlo import (
     Tolerance,
     UniformRate,
     compare,
@@ -53,7 +53,8 @@ from tests.domain.numerics.monte_carlo import (
     period_ends,
     simulate,
 )
-from tests.domain.numerics.test_monte_carlo import PATHS, PERIOD_GAP, SEED
+from tests.compute.domain.test_monte_carlo import PATHS, PERIOD_GAP, SEED
+from tests.compute.legacy_forecast import forecast_service
 
 USD = Currency("USD")
 START = date(2030, 1, 1)
@@ -188,7 +189,7 @@ def test_uncertain_inflation_matches_the_oracle() -> None:
         ),
         InflationDraft(economy=UniformRate(Rate("0.01"), Rate("0.05"))),
     )
-    service = ForecastService(kernels(), registrations.defaults())
+    service = forecast_service(kernels(), registrations.defaults())
     assert disagreements(service, draft, 20, Tolerance(period_gap=0.05, cumulative_gap=0.02)) == []
 
 

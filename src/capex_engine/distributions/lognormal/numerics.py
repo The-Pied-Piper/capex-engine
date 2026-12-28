@@ -6,9 +6,11 @@ import math
 
 import numpy as np
 
+from capex_engine.base.distribution import Distribution
 from capex_engine.base.families.lognormal import Lognormal
-from capex_engine.domain.model import Distribution, Duration
-from capex_engine.domain.numerics import Grid, Pmf, Unit
+from capex_engine.base.values import Duration
+from capex_engine.compute.domain.grid import Grid, Unit
+from capex_engine.compute.domain.pmf import Pmf
 
 _erfc = np.frompyfunc(math.erfc, 1, 1)
 """`math.erfc` over an array (NumPy has none), looping in C rather than in Python."""

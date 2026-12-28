@@ -3,9 +3,10 @@ from decimal import Decimal
 import pytest
 
 from capex_engine.base.families.dirac import Dirac
+from capex_engine.compute.domain.grid import Grid, Unit
+from capex_engine.compute.domain.kernel import Kernel
 from capex_engine.distributions.dirac.numerics import DiracKernel
 from capex_engine.domain.model import Currency, Duration, Money, Rate
-from capex_engine.domain.numerics import Grid, Kernel, Unit
 
 
 def _days(n: int) -> Duration:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from capex_engine.application.inputs import Defaults, EventDraft, InflationDraft, PortfolioDraft
+from capex_engine.application.ports.forecast_runner import ForecastRunner
 from capex_engine.domain.model import (
     CapexEvent,
     CategoryInflation,
@@ -11,17 +12,18 @@ from capex_engine.domain.model import (
     Portfolio,
     ReserveForecast,
 )
-from capex_engine.domain.numerics import KernelRegistry, forecast
 
 
 class ForecastService:
-    """Fills every assumption a draft leaves empty from `Defaults`, then calls the domain.
+    """Fills every assumption a draft leaves empty from `Defaults`, then has the runner
+    calculate.
 
-    It holds no ports and does no I/O. It never changes the draft it is given.
+    It holds one port, `ForecastRunner`, and does no I/O. It never changes the draft it is
+    given.
     """
 
-    def __init__(self, kernels: KernelRegistry, defaults: Defaults) -> None:
-        self._kernels = kernels
+    def __init__(self, runner: ForecastRunner, defaults: Defaults) -> None:
+        self._runner = runner
         self._defaults = defaults
 
     def forecast(self, draft: PortfolioDraft, settings: ForecastSettings) -> ReserveForecast:
@@ -30,7 +32,7 @@ class ForecastService:
         Raises `ValueError` naming the event id and field for a repeated id, and for whatever
         the domain rejects (a portfolio without events, a grid too big).
         """
-        return forecast(self._resolve(draft), settings, self._kernels)
+        return self._runner.run(self._resolve(draft), settings)
 
     def _resolve(self, draft: PortfolioDraft) -> Portfolio:
         seen: set[str] = set()

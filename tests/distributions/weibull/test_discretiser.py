@@ -8,10 +8,12 @@ from numpy.typing import NDArray
 
 from capex_engine.base.families.dirac import Dirac
 from capex_engine.base.families.weibull import Weibull
+from capex_engine.compute.domain.discretiser import discretise_lifetimes
+from capex_engine.compute.domain.grid import Grid, Unit
+from capex_engine.compute.domain.kernel import KernelRegistry
 from capex_engine.distributions.dirac.numerics import DiracKernel
 from capex_engine.distributions.weibull.numerics import WeibullKernel
 from capex_engine.domain.model import Duration
-from capex_engine.domain.numerics import Grid, KernelRegistry, Unit, discretise_lifetimes
 
 
 def test_weibull_aged_by_a_dirac_matches_the_closed_form() -> None:
