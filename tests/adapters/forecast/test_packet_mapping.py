@@ -3,6 +3,7 @@ work unit result. The expected packets and results are written out by hand."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 
@@ -14,7 +15,7 @@ from capex_engine.base.families.dirac import Dirac
 from capex_engine.base.families.weibull import Weibull
 from capex_engine.base.values import Currency, Duration, Money, Rate
 from capex_engine.domain.model import work_units as wu
-from capex_engine.packets import dto
+from capex_engine.packets import dto, wire
 
 USD = Currency("USD")
 START = date(2030, 1, 1)
@@ -75,6 +76,27 @@ def test_a_stage_0_unit_is_one_packet_field_for_field() -> None:
         (ASSET_DTO,),
         dto.InflationDto(RATE_DTO, (dto.CategoryOffsetDto("roofing", RATE_DTO),)),
     )
+
+
+class WholeNumber:
+    """A whole number that is not an `int` (a NumPy integer, say): JSON cannot write it."""
+
+    def __init__(self, value: int) -> None:
+        self._value = value
+
+    def __index__(self) -> int:
+        return self._value
+
+
+def test_whole_numbers_that_are_not_ints_still_make_a_packet_that_can_be_written() -> None:
+    asset = replace(ASSET, quantity=WholeNumber(3))  # type: ignore[arg-type]
+    settings = replace(SETTINGS, inflation_points=WholeNumber(5))  # type: ignore[arg-type]
+    unit = wu.Stage0Unit(settings, (asset,), wu.WorkInflation(RATE, ()))
+    text = wire.encode(packet_mapping.to_packet("run7", unit))
+    packet = wire.decode_packet(text)
+    assert isinstance(packet, dto.Stage0Packet)
+    assert packet.assets[0].quantity == 3
+    assert packet.settings.inflation_points == 5
 
 
 def test_a_stage_1_unit_is_one_packet_field_for_field() -> None:

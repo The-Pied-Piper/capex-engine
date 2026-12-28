@@ -175,7 +175,7 @@ def _settings(s: WorkSettings) -> dto.SettingsDto:
         time_step=s.time_step.value,
         money_step=None if s.money_step is None else _money(s.money_step),
         tail_tolerance=s.tail_tolerance,
-        inflation_points=s.inflation_points,
+        inflation_points=s.inflation_points.__index__(),
         tail_trim=s.tail_trim,
     )
 
@@ -187,7 +187,7 @@ def _asset(a: WorkAsset) -> dto.AssetDto:
         _distribution(a.cost),
         a.cost_as_of.isoformat(),
         _distribution(a.current_age),
-        a.quantity,
+        a.quantity.__index__(),
         a.category,
     )
 
