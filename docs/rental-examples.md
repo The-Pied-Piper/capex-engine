@@ -25,7 +25,8 @@ from capex_engine.domain.model import (
     ForecastSettings,
     Money,
 )
-from capex_engine.factory import build_families, build_forecaster, build_preset_catalog
+from capex_engine.composition.forecast_factory import build_forecaster
+from capex_engine.factory import build_families, build_preset_catalog
 
 USD = Currency("USD")
 settings = ForecastSettings(start=date(2027, 1, 1), horizon=Duration.from_years(10), currency=USD)

@@ -32,7 +32,8 @@ from capex_engine.domain.model import (
     Money,
     ReserveForecast,
 )
-from capex_engine.factory import build_families, build_forecaster, build_preset_catalog
+from capex_engine.factory import build_families, build_preset_catalog
+from tests.forecast_support import in_process_forecaster
 
 USD = Currency("USD")
 SETTINGS = ForecastSettings(start=date(2027, 1, 1), horizon=Duration.from_years(10), currency=USD)
@@ -165,11 +166,11 @@ def check_golden(name: str, forecast: ReserveForecast) -> None:
 
 
 def test_the_landlord_example_matches_its_golden_file() -> None:
-    check_golden("landlord", build_forecaster().forecast(landlord(), SETTINGS))
+    check_golden("landlord", in_process_forecaster().forecast(landlord(), SETTINGS))
 
 
 def test_the_owner_occupied_example_matches_its_golden_file() -> None:
-    check_golden("owner_occupied", build_forecaster().forecast(owner_occupied(), SETTINGS))
+    check_golden("owner_occupied", in_process_forecaster().forecast(owner_occupied(), SETTINGS))
 
 
 def test_editing_a_draft_leaves_the_preset_and_changes_the_forecast() -> None:
@@ -180,7 +181,7 @@ def test_editing_a_draft_leaves_the_preset_and_changes_the_forecast() -> None:
     assert catalog.event_from("rental.roof-asphalt-shingle-hail-states").cost == original.cost
     assert quoted.cost != original.cost
 
-    forecaster = build_forecaster()
+    forecaster = in_process_forecaster()
     old_age = years(17)
     base = forecaster.forecast(
         PortfolioDraft((replace(original, current_age=old_age),)), SETTINGS

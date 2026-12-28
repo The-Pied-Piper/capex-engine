@@ -841,7 +841,7 @@ ignored_imports = [
     "capex_engine.adapters.forecast.driven.yaml_preset_source -> yaml",
     "capex_engine.adapters.forecast.driven.yaml_preset_source -> importlib",
     "capex_engine.adapters.forecast.driven.worker_process_dispatcher -> subprocess",
-    "capex_engine.adapters.forecast.driven.worker_process_dispatcher -> concurrent",
+    "capex_engine.adapters.forecast.driven.worker_process_dispatcher -> threading",
     "capex_engine.adapters.forecast.driven.worker_process_dispatcher -> uuid",
     "capex_engine.adapters.forecast.driven.worker_process_dispatcher -> sys",
     "capex_engine.adapters.compute.driver.packet_worker -> sys",
@@ -849,10 +849,9 @@ ignored_imports = [
     "capex_engine.adapters.forecast.driver.* -> decimal",
     "capex_engine.adapters.compute.driven.folder_stage_store -> pathlib",
     "capex_engine.adapters.compute.driven.folder_stage_store -> os",
-    # added with ticket #104: removing a run folder, a name for each writer, a lock
+    # added with ticket #104: removing a run folder, a name for each writer
     "capex_engine.adapters.compute.driven.folder_stage_store -> shutil",
     "capex_engine.adapters.compute.driven.folder_stage_store -> uuid",
-    "capex_engine.adapters.compute.driven.memory_stage_store -> threading",
     "capex_engine.composition.* -> typing", "capex_engine.composition.* -> dataclasses",
     "capex_engine.composition.* -> __future__", "capex_engine.composition.* -> collections",
     "capex_engine.composition.* -> importlib", "capex_engine.composition.* -> os",

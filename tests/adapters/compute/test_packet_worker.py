@@ -11,12 +11,12 @@ from typing import Any
 import pytest
 
 from capex_engine.adapters.compute.driven.folder_stage_store import FolderStageStore
-from capex_engine.adapters.compute.driven.memory_stage_store import MemoryStageStore
 from capex_engine.adapters.compute.driver.packet_worker import PacketWorker
 from capex_engine.composition import compute_factory
 from capex_engine.compute.domain.requests import Stage1Request
 from capex_engine.packets import dto, wire
 from tests.adapters.compute import packet_builders
+from tests.compute.memory_stage_store import MemoryStageStore
 from tests.packets.examples import Request, conversation
 
 

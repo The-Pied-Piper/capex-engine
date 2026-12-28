@@ -39,8 +39,8 @@ from capex_engine.domain.model import (
     ReserveForecast,
 )
 from tests.compute.domain import monte_carlo
-from tests.compute.legacy_forecast import forecast
 from tests.compute.support import RUN, START, USD, asset, inflation, run_stages, settings, years
+from tests.forecast_support import forecast
 
 
 def folder_service(root: Path) -> ComputeService:
@@ -389,6 +389,29 @@ def test_stage_2_refuses_parts_that_do_not_fit_together(tmp_path: Path) -> None:
     assert "same assets" in total(Stage1Part(key, 0, 0.5, ("a",)), Stage1Part(key, 1, 0.5, ("b",)))
     assert "twice" in total(Stage1Part(key, 0, 0.5, ("a",)), Stage1Part(key, 1, 0.5, ("a",)))
     assert "non-negative" in total(Stage1Part(key, 0, -1.0, ("a",)))
+
+
+def test_stage_2_with_a_money_step_too_big_for_a_float_comes_back_as_data(tmp_path: Path) -> None:
+    """A money step of 1e306 overflows the amounts of the table: an error result, not a crash."""
+    service = folder_service(tmp_path)
+    run_stages(service, (asset("a"),), inflation(), settings())
+    key = next((tmp_path / RUN).iterdir()).name
+    grids = service.size_grids(Stage0Request(RUN, settings(), (asset("a"),), inflation())).grids
+    assert grids is not None
+    huge = dataclasses.replace(grids.money, step=1e306)
+    result = service.total_report_date(
+        Stage2Request(
+            RUN,
+            settings(),
+            huge,
+            grids.replacements,
+            0,
+            View.CUMULATIVE,
+            (Stage1Part(key, 0, 1.0, ("a",)),),
+        )
+    )
+    assert result.period is None
+    assert "out of range" in str(result.error)
 
 
 def test_stage_2_refuses_a_stage_1_result_without_the_view(tmp_path: Path) -> None:

@@ -43,7 +43,7 @@ from capex_engine.domain.model import (
     View,
 )
 from tests.compute.domain.monte_carlo import UniformLifetime, UniformRate, kernels
-from tests.compute.legacy_forecast import forecast
+from tests.forecast_support import forecast
 
 USD = Currency("USD")
 START = date(2030, 1, 1)

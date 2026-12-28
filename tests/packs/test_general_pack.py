@@ -3,7 +3,7 @@
 The source check (tests/test_preset_sources.py) covers sources, estimate notes and fits. These
 tests cover what it cannot: that a typing slip in the YAML fails, that the fitted curve really
 passes through the percentiles read from NHTSA's survival tables, and that the whole pack runs
-through `build_forecaster()`.
+through `in_process_forecaster()`.
 """
 
 from __future__ import annotations
@@ -16,7 +16,8 @@ import pytest
 from capex_engine import registrations
 from capex_engine.application.inputs import PortfolioDraft
 from capex_engine.domain.model import Currency, Duration, ForecastSettings, Money, Preset, Renewal
-from capex_engine.factory import build_forecaster, build_preset_catalog
+from capex_engine.factory import build_preset_catalog
+from tests.forecast_support import in_process_forecaster
 
 USD = Currency("USD")
 
@@ -93,6 +94,6 @@ def test_the_whole_pack_forecasts_through_the_factory() -> None:
     settings = ForecastSettings(
         start=date(2026, 1, 1), horizon=Duration.from_years(30), currency=USD
     )
-    result = build_forecaster().forecast(PortfolioDraft(events=drafts), settings)
+    result = in_process_forecaster().forecast(PortfolioDraft(events=drafts), settings)
     assert result.per_period
     assert result.cumulative[-1].expected.amount > 0

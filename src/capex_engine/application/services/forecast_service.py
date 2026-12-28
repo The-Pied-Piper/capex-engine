@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from capex_engine.application.inputs import Defaults, EventDraft, InflationDraft, PortfolioDraft
-from capex_engine.application.ports.forecast_runner import ForecastRunner
+from capex_engine.application.ports.work_computing import WorkComputing, WorkComputingError
 from capex_engine.domain.model import (
     CapexEvent,
     CategoryInflation,
@@ -12,27 +12,63 @@ from capex_engine.domain.model import (
     Portfolio,
     ReserveForecast,
 )
+from capex_engine.domain.model.assembly import assemble
+from capex_engine.domain.model.work_breakdown import stage0_unit, stage1_units, stage2_units
 
 
 class ForecastService:
-    """Fills every assumption a draft leaves empty from `Defaults`, then has the runner
-    calculate.
+    """Fills every assumption a draft leaves empty from `Defaults`, has the domain break the
+    forecast down into work units, gets them computed stage by stage through its driven port
+    and has the domain put the results together.
 
-    It holds one port, `ForecastRunner`, and does no I/O. It never changes the draft it is
-    given.
+    It holds one port, `WorkComputing`, and does no I/O. It never changes the draft it is given.
+    `bundle_size` is how many assets go in one stage 1 work unit.
     """
 
-    def __init__(self, runner: ForecastRunner, defaults: Defaults) -> None:
-        self._runner = runner
+    def __init__(self, work: WorkComputing, defaults: Defaults, bundle_size: int) -> None:
+        if bundle_size < 1:
+            raise ValueError(f"bundle_size must be at least 1, got {bundle_size}")
+        self._work = work
         self._defaults = defaults
+        self._bundle_size = bundle_size
 
     def forecast(self, draft: PortfolioDraft, settings: ForecastSettings) -> ReserveForecast:
         """The spend distribution of `draft` per period and cumulatively.
 
-        Raises `ValueError` naming the event id and field for a repeated id, and for whatever
-        the domain rejects (a portfolio without events, a grid too big).
+        Raises `ValueError` naming the event id and field for a repeated id, for whatever the
+        domain rejects (a portfolio without events), and for the reason of a work unit that
+        failed (a grid too big). Raises `WorkComputingError` if work units could not be
+        delivered or answered. The run is ended in every case.
         """
-        return self._runner.run(self._resolve(draft), settings)
+        portfolio = self._resolve(draft)
+        run = self._work.begin()
+        try:
+            forecast = self._compute(run, portfolio, settings)
+        except BaseException:
+            try:
+                self._work.end(run)
+            except WorkComputingError:
+                pass  # the first error is the one to report
+            raise
+        self._work.end(run)
+        return forecast
+
+    def _compute(
+        self, run: str, portfolio: Portfolio, settings: ForecastSettings
+    ) -> ReserveForecast:
+        work = self._work
+        (sized,) = work.compute(run, (stage0_unit(portfolio, settings),))
+        if sized.grids is None:
+            raise ValueError(sized.error or "stage 0 gave no grids")
+        grids = sized.grids
+        priced_units = stage1_units(portfolio, settings, grids, self._bundle_size)
+        priced = work.compute(run, priced_units)
+        for result in priced:
+            if result.key is None:
+                raise ValueError(result.error or "a stage 1 result has no key")
+        totals_units = stage2_units(settings, grids, priced_units, priced)
+        totals = work.compute(run, totals_units)
+        return assemble(totals_units, totals)
 
     def _resolve(self, draft: PortfolioDraft) -> Portfolio:
         seen: set[str] = set()

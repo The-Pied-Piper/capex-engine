@@ -1,4 +1,4 @@
-"""Every rental preset runs through `event_from` and `build_forecaster()` and gives sane numbers.
+"""Every rental preset runs through `event_from` and the forecast service and gives sane numbers.
 
 The goal is to catch a unit error (months read as years, a cost off by a factor of ten) or a
 bad fit before a user sees it. Each preset is forecast alone, with quantity and current age
@@ -23,7 +23,8 @@ from capex_engine.domain.model import (
     ForecastSettings,
     Money,
 )
-from capex_engine.factory import build_families, build_forecaster, build_preset_catalog
+from capex_engine.factory import build_families, build_preset_catalog
+from tests.forecast_support import in_process_forecaster
 
 USD = Currency("USD")
 QUANTITY = 2
@@ -93,7 +94,7 @@ def test_every_preset_has_a_stated_range_and_every_range_a_preset() -> None:
 @pytest.mark.parametrize("preset_id", PRESET_IDS)
 def test_a_preset_forecasts_over_ten_years_with_a_plausible_spend(preset_id: str) -> None:
     draft = with_quantity_and_age(build_preset_catalog().event_from(preset_id))
-    forecast = build_forecaster().forecast(PortfolioDraft((draft,)), SETTINGS)
+    forecast = in_process_forecaster().forecast(PortfolioDraft((draft,)), SETTINGS)
 
     assert len(forecast.per_period) == 10
     assert len(forecast.cumulative) == 10
