@@ -87,6 +87,9 @@ class SettingsDto:
 
 @dataclass(frozen=True, slots=True)
 class MoneyGridDto:
+    """The money grid. `step` is a plain number in the currency's smallest unit, with no
+    currency code (the forecast's currency is in the settings)."""
+
     step: float
     size: int
 

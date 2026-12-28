@@ -3,6 +3,8 @@ the forecast side's packet mapping, which a later ticket adds."""
 
 from __future__ import annotations
 
+from datetime import date
+
 from capex_engine.base.distribution import Distribution, kinds_of
 from capex_engine.base.kinds import Kind
 from capex_engine.base.values import Duration, Money, Rate
@@ -15,7 +17,17 @@ from capex_engine.compute.domain.requests import (
     Stage2Request,
     StageSettings,
 )
-from capex_engine.compute.domain.results import AssetFactors, InflationPoint, MoneyGrid
+from capex_engine.compute.domain.results import (
+    AssetFactors,
+    DiscardResult,
+    GridDescription,
+    InflationPoint,
+    MoneyGrid,
+    PeriodTable,
+    Stage0Result,
+    Stage1Result,
+    Stage2Result,
+)
 from capex_engine.packets import dto
 
 
@@ -126,3 +138,58 @@ def packet(
             )
         case DiscardRequest():
             return dto.DiscardPacket(request.run_id)
+
+
+# ---- The other way: a packet result written back as the compute result it came from ----
+
+
+def _money_back(m: dto.MoneyDto) -> Money:
+    return Money.from_plain(m.minor, m.currency)
+
+
+def result_from_packet(
+    result: dto.PacketResult,
+) -> Stage0Result | Stage1Result | Stage2Result | DiscardResult:
+    """Every field of a packet result, written by hand into the compute result it stands for."""
+    match result:
+        case dto.Stage0PacketResult():
+            g = result.grids
+            return Stage0Result(
+                grids=None
+                if g is None
+                else GridDescription(
+                    money=MoneyGrid(g.money.step, g.money.size),
+                    points=tuple(
+                        InflationPoint(
+                            p.weight, p.economy, tuple((o.category, o.offset) for o in p.offsets)
+                        )
+                        for p in g.points
+                    ),
+                    factors=tuple(
+                        AssetFactors(f.smallest, f.largest, f.largest_from_start) for f in g.factors
+                    ),
+                    replacements=g.replacements,
+                    periods=g.periods,
+                ),
+                error=result.error,
+            )
+        case dto.Stage1PacketResult():
+            return Stage1Result(result.key, result.error)
+        case dto.Stage2PacketResult():
+            t = result.period
+            return Stage2Result(
+                period=None
+                if t is None
+                else PeriodTable(
+                    start=date.fromisoformat(t.start),
+                    end=date.fromisoformat(t.end),
+                    table=tuple((q.probability, _money_back(q.amount)) for q in t.table),
+                    expected=_money_back(t.expected),
+                    drivers=tuple((d.asset_id, _money_back(d.amount)) for d in t.drivers),
+                ),
+                error=result.error,
+            )
+        case dto.DiscardPacketResult():
+            return DiscardResult(result.error)
+        case dto.FailedPacketResult():
+            raise AssertionError(result.error)

@@ -4,11 +4,14 @@ and a failed packet result for every value that the shared base or a request typ
 from __future__ import annotations
 
 import dataclasses
+from decimal import Decimal
 from typing import Any
 
 import pytest
 
 from capex_engine.adapters.compute import packet_mapping
+from capex_engine.base.values import Currency, Money
+from capex_engine.compute.domain.requests import Stage0Request
 from capex_engine.compute.domain.results import (
     DiscardResult,
     Stage0Result,
@@ -211,3 +214,21 @@ def test_money_too_large_to_hold_gives_a_failed_packet_result(minor: str) -> Non
     packet = _settings(money_step=dto.MoneyDto(minor, "USD"))
     result = packet_mapping.to_request(packet)
     assert isinstance(result, dto.FailedPacketResult)
+
+
+@pytest.mark.parametrize("pair", PAIRS, ids=lambda pair: type(pair[0]).__name__)
+def test_a_packet_result_written_back_is_the_compute_result(pair: tuple[Any, Any]) -> None:
+    _, result = pair
+    assert packet_builders.result_from_packet(packet_mapping.to_packet_result(result)) == result
+
+
+def test_money_step_and_tail_trim_are_carried() -> None:
+    base = REQUESTS[0]
+    assert isinstance(base, Stage0Request)
+    changed = dataclasses.replace(
+        base,
+        settings=dataclasses.replace(
+            base.settings, money_step=Money(Decimal("2.50"), Currency("USD")), tail_trim=1e-12
+        ),
+    )
+    assert packet_mapping.to_request(packet_builders.packet(changed)) == changed

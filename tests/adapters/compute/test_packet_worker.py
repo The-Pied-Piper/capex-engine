@@ -10,7 +10,6 @@ from typing import Any
 
 import pytest
 
-from capex_engine.adapters.compute import packet_mapping
 from capex_engine.adapters.compute.driven.folder_stage_store import FolderStageStore
 from capex_engine.adapters.compute.driven.memory_stage_store import MemoryStageStore
 from capex_engine.adapters.compute.driver.packet_worker import PacketWorker
@@ -39,7 +38,9 @@ def _ask(worker: PacketWorker, request: Request) -> dto.PacketResult | dto.Refus
 def test_every_stage_gives_what_the_port_gives_in_process(tmp_path: Path) -> None:
     worker = _worker(tmp_path / "worker")
     for request, expected in conversation():
-        assert _ask(worker, request) == packet_mapping.to_packet_result(expected)
+        answer = _ask(worker, request)
+        assert not isinstance(answer, dto.Refusal | dto.FailedPacketResult)
+        assert packet_builders.result_from_packet(answer) == expected
 
 
 def test_a_stage_1_packet_keeps_its_result_in_the_folder(tmp_path: Path) -> None:

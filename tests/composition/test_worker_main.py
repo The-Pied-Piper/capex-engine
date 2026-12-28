@@ -6,7 +6,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-from capex_engine.adapters.compute import packet_mapping
 from capex_engine.adapters.compute.driven.folder_stage_store import FolderStageStore
 from capex_engine.composition import compute_factory
 from capex_engine.compute.domain.requests import DiscardRequest, Stage0Request, Stage1Request
@@ -43,7 +42,9 @@ def test_each_stage_in_a_real_process_gives_what_the_driver_port_gives(tmp_path:
             result = direct.price_assets(request)
         else:
             result = direct.total_report_date(request)
-        assert wire.decode_result(process.stdout) == packet_mapping.to_packet_result(result)
+        answer = wire.decode_result(process.stdout)
+        assert not isinstance(answer, dto.Refusal | dto.FailedPacketResult)
+        assert packet_builders.result_from_packet(answer) == result
 
 
 def test_a_discard_message_in_a_real_process_removes_the_files_of_the_run(tmp_path: Path) -> None:

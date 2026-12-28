@@ -14,8 +14,6 @@ from __future__ import annotations
 
 import dataclasses
 import json
-import math
-import types
 import typing
 from typing import Any, cast
 
@@ -45,6 +43,8 @@ _RESULTS: dict[str, type] = {
     "failed": dto.FailedPacketResult,
 }
 _REFUSAL = "refusal"
+_UNION = type(int | None)
+"""The type of `A | B`, which `typing.get_origin` gives for a union written that way."""
 
 
 class PacketRefused(Exception):
@@ -144,7 +144,7 @@ def _decode_body(envelope: dict[str, Any], cls: type) -> Any:
 def _decode(value: Any, hint: Any, path: str) -> Any:
     """`value` as a `hint`, or `PacketRefused` naming `path`."""
     origin = typing.get_origin(hint)
-    if origin is typing.Union or origin is types.UnionType:
+    if origin is typing.Union or origin is _UNION:
         reasons: list[str] = []
         for arm in typing.get_args(hint):
             try:
@@ -171,7 +171,7 @@ def _decode(value: Any, hint: Any, path: str) -> Any:
             number = float(value)
         except OverflowError:
             raise PacketRefused(f"{path}: the number is too large") from None
-        if not math.isfinite(number):
+        if abs(number) == float("inf"):  # 1e999 reads as infinity
             raise PacketRefused(f"{path}: the number is too large")
         return number
     if origin is tuple:
