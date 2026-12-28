@@ -2,8 +2,9 @@
 
 `InProcessDispatcher` implements the driven port `WorkComputing` in one process, so most tests
 spawn no worker. It is the one place that imports both hexagons. It calls the compute hexagon's
-driver port through the forecast-side mapping, the JSON text and the compute-side mapping (the
-packet worker), exactly as a worker process would, so what it computes is what a worker would.
+driver port through the forecast-side mapping, the JSON text and the compute-side mapping, as a
+worker process would, so what it computes is what a worker would. It uses no compute inbound
+adapter: it calls the driver port itself.
 
 A family that exists only in a test (a uniform inflation rate, say) is not in the shared base's
 lookup and cannot be written into a packet. For such a portfolio the dispatcher is built with
@@ -20,7 +21,7 @@ from decimal import Decimal
 from typing import cast
 
 from capex_engine import registrations
-from capex_engine.adapters.compute.driver.packet_worker import PacketWorker
+from capex_engine.adapters.compute import packet_mapping as compute_mapping
 from capex_engine.adapters.forecast import packet_mapping
 from capex_engine.application.inputs import Defaults, EventDraft, InflationDraft, PortfolioDraft
 from capex_engine.application.services import ForecastService
@@ -36,7 +37,7 @@ from capex_engine.compute.domain import results as res
 from capex_engine.compute.domain.kernel import KernelRegistry
 from capex_engine.domain.model import ForecastSettings, Portfolio, Renewal, ReserveForecast
 from capex_engine.domain.model import work_units as wu
-from capex_engine.packets import wire
+from capex_engine.packets import dto, wire
 from tests.compute.memory_stage_store import MemoryStageStore
 
 ONE_BUNDLE = 1_000_000
@@ -48,7 +49,6 @@ class InProcessDispatcher:
 
     def __init__(self, stages: StageComputing, through_packets: bool = True) -> None:
         self._stages = stages
-        self._worker = PacketWorker(stages)
         self._through_packets = through_packets
         self.packets: list[str] = []
         """The JSON text of every packet sent, in order (empty when not `through_packets`)."""
@@ -70,17 +70,34 @@ class InProcessDispatcher:
     def end(self, run: str) -> None:
         self.ended.append(run)
         if self._through_packets:
-            text = self._worker.handle(wire.encode(packet_mapping.to_discard_packet(run)))
+            text = self._answer(wire.encode(packet_mapping.to_discard_packet(run)))
             packet_mapping.check_discarded(wire.decode_result(text))
         else:
             self._stages.discard_run(req.DiscardRequest(run))
+
+    def _answer(self, text: str) -> str:
+        """The JSON text of the answer to a packet: the compute mapping, the driver port, the
+        compute mapping back."""
+        request = compute_mapping.to_request(wire.decode_packet(text))
+        if isinstance(request, dto.FailedPacketResult):
+            return wire.encode(request)
+        match request:
+            case req.Stage0Request():
+                result: compute_mapping.ComputeResult = self._stages.size_grids(request)
+            case req.Stage1Request():
+                result = self._stages.price_assets(request)
+            case req.Stage2Request():
+                result = self._stages.total_report_date(request)
+            case req.DiscardRequest():
+                result = self._stages.discard_run(request)
+        return wire.encode(compute_mapping.to_packet_result(result))
 
     def _one(self, run: str, unit: wu.WorkUnit[object]) -> wu.WorkResult:
         if not self._through_packets:
             return _direct(self._stages, run, unit)
         text = wire.encode(packet_mapping.to_packet(run, unit))
         self.packets.append(text)
-        return packet_mapping.to_result(unit, wire.decode_result(self._worker.handle(text)))
+        return packet_mapping.to_result(unit, wire.decode_result(self._answer(text)))
 
 
 def in_process(
