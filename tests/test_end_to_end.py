@@ -1,17 +1,20 @@
 """The engine end to end (issue #24): drafts through the public entry points, and no NumPy out.
 
-`build_forecaster().forecast(draft, settings)` is run on a few representative drafts and compared
-with the Monte Carlo oracle of issue #19 (`tests/compute/domain/monte_carlo.py`), at daily steps,
-with the oracle's tolerances and the inflation allowances of `test_monte_carlo.py` (the known gap
-of issue #80; no new kind of allowance). The cases with inflation state their own figure for the
-cumulative quantiles where it differs from the general 3%. The oracle gets the portfolio the draft
-means, written out by hand: where a draft leaves age, quantity or renewal empty, the expected
-values here are the literals 0 days, 1 and "like new" (the registered defaults), so a changed
-default shows up as a disagreement.
+`in_process_forecaster().forecast(draft, settings)` (the service `build_forecaster()` builds, over
+the in-process dispatcher of `tests/forecast_support.py`, so these tests spawn no worker) is run on
+a few representative drafts and compared with the Monte Carlo oracle of issue #19
+(`tests/compute/domain/monte_carlo.py`), at daily steps, with the oracle's tolerances and the
+inflation allowances of `test_monte_carlo.py` (the known gap of issue #80; no new kind of
+allowance). The cases with inflation state their own figure for the cumulative quantiles where it
+differs from the general 3%. The oracle gets the portfolio the draft means, written out by hand:
+where a draft leaves age, quantity or renewal empty, the expected values here are the literals 0
+days, 1 and "like new" (the registered defaults), so a changed default shows up as a
+disagreement.
 
-The plugins give no uncertain rate (Dirac only), so the uncertain-inflation case cannot go through
-`build_forecaster()`: it runs the same `ForecastService` that `build_forecaster()` returns, with
-the oracle's kernels (which add a uniform rate) in place of the registered ones.
+The plugins give no uncertain rate (Dirac only), so the uncertain-inflation case cannot go
+through the packets, which the shared base's lookup limits to the registered families: it runs the
+same `ForecastService` over an in-process dispatcher that skips the packets, with the oracle's
+kernels (which add a uniform rate) in place of the registered ones.
 
 "Arrays don't escape" (architecture.md, "Dependency rules") is not an import rule: the second half
 of this file walks a `ReserveForecast` and fails, naming the field path, on any NumPy object.
@@ -44,7 +47,6 @@ from capex_engine.domain.model import (
     Renewal,
     ReserveForecast,
 )
-from capex_engine.factory import build_forecaster
 from tests.compute.domain.monte_carlo import (
     Tolerance,
     UniformRate,
@@ -54,7 +56,7 @@ from tests.compute.domain.monte_carlo import (
     simulate,
 )
 from tests.compute.domain.test_monte_carlo import PATHS, PERIOD_GAP, SEED
-from tests.compute.legacy_forecast import forecast_service
+from tests.forecast_support import forecast_service, in_process_forecaster
 
 USD = Currency("USD")
 START = date(2030, 1, 1)
@@ -134,7 +136,7 @@ def disagreements(
     return compare(result, simulation, tolerance)
 
 
-# --- the oracle, through build_forecaster() ---------------------------------------------------
+# --- the oracle, through the forecast service ------------------------------------------------
 
 CASES: dict[str, tuple[PortfolioDraft, int, Tolerance]] = {
     "one Weibull asset": (
@@ -172,9 +174,9 @@ CASES: dict[str, tuple[PortfolioDraft, int, Tolerance]] = {
 
 
 @pytest.mark.parametrize("name", list(CASES))
-def test_build_forecaster_matches_the_oracle(name: str) -> None:
+def test_in_process_forecaster_matches_the_oracle(name: str) -> None:
     draft, horizon, tolerance = CASES[name]
-    assert disagreements(build_forecaster(), draft, horizon, tolerance) == []
+    assert disagreements(in_process_forecaster(), draft, horizon, tolerance) == []
 
 
 def test_uncertain_inflation_matches_the_oracle() -> None:
@@ -189,7 +191,7 @@ def test_uncertain_inflation_matches_the_oracle() -> None:
         ),
         InflationDraft(economy=UniformRate(Rate("0.01"), Rate("0.05"))),
     )
-    service = forecast_service(kernels(), registrations.defaults())
+    service = forecast_service(kernels(), registrations.defaults(), through_packets=False)
     assert disagreements(service, draft, 20, Tolerance(period_gap=0.05, cumulative_gap=0.02)) == []
 
 
@@ -226,7 +228,7 @@ def a_forecast() -> ReserveForecast:
         (draft_event("roof", Weibull(3.0, years(5)), category="building"),),
         InflationDraft(economy=rate("0.02"), categories={"building": rate("0.01")}),
     )
-    return build_forecaster().forecast(draft, settings(8))
+    return in_process_forecaster().forecast(draft, settings(8))
 
 
 def test_no_field_of_a_forecast_holds_a_numpy_object() -> None:

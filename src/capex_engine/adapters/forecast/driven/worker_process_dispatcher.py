@@ -1,0 +1,160 @@
+"""The worker-process dispatcher: the forecast side's driven adapter that gets work units computed
+by worker processes on this machine. It implements the driven port `WorkComputing`.
+
+`begin()` makes the run id, a fresh random id. For each batch, `compute` maps the units to packets
+(one unit, one packet), starts a worker process for each (at most `workers` at once), sends each
+one packet as JSON on its standard input, reads the answer from its standard output, checks its
+version, and maps it back. Every worker exits after its one packet: no process keeps running
+between batches. `end` sends the discard message to one more worker, so the run's files are
+removed.
+
+The composition root gives it the interpreter, the name of the worker entry point (as text: this
+module never imports it), the folder the workers keep stage results in, and the number of
+workers. A worker is started as `<python> -m <worker> <folder>`.
+"""
+
+from __future__ import annotations
+
+import subprocess
+import uuid
+from collections import deque
+from collections.abc import Sequence
+from typing import cast
+
+from capex_engine.adapters.forecast import packet_mapping
+from capex_engine.application.ports.work_computing import WorkComputingError
+from capex_engine.domain.model.work_units import WorkUnit
+from capex_engine.packets import dto, wire
+
+
+class WorkerProcessDispatcher:
+    """Implements `WorkComputing` with one worker process for each work unit."""
+
+    def __init__(self, python: str, worker: str, folder: str, workers: int) -> None:
+        if workers < 1:
+            raise ValueError(f"workers must be at least 1, got {workers}")
+        self._command = (python, "-m", worker, folder)
+        self._workers = workers
+
+    def begin(self) -> str:
+        """A fresh random run id."""
+        return uuid.uuid4().hex
+
+    def compute[R](self, run: str, units: Sequence[WorkUnit[R]]) -> tuple[R, ...]:
+        """The result of each unit, in the order of `units`, once every worker has answered.
+
+        Raises `WorkComputingError` if a worker dies, answers nothing, answers text that is not
+        a packet result of the version this adapter reads, or refuses its packet.
+        """
+        messages = [wire.encode(packet_mapping.to_packet(run, unit)) for unit in units]
+        answers = [_decode(text) for text in self._exchange(messages)]
+        return cast("tuple[R, ...]", packet_mapping.to_results(units, answers))
+
+    def end(self, run: str) -> None:
+        """Have one worker remove everything the run kept.
+
+        Raises `WorkComputingError` if no worker could do it.
+        """
+        message = wire.encode(packet_mapping.to_discard_packet(run))
+        (text,) = self._exchange([message])
+        packet_mapping.check_discarded(_decode(text))
+
+    def _exchange(self, messages: list[str]) -> list[str]:
+        """Each message to its own worker, up to `workers` at a time. The answers come back in
+        the order of the messages. Every process started is finished or killed before this
+        returns or raises."""
+        encoded = [m.encode("utf-8") for m in messages]
+        answers: list[str] = [""] * len(encoded)
+        waiting = deque(range(len(encoded)))
+        running: deque[tuple[int, subprocess.Popen[bytes]]] = deque()
+        try:
+            while waiting or running:
+                started: list[tuple[int, subprocess.Popen[bytes]]] = []
+                while waiting and len(running) < self._workers:
+                    index = waiting.popleft()
+                    started.append((index, self._start()))
+                    running.append(started[-1])
+                for index, process in started:  # all started, so their start-up overlaps
+                    _send(process, encoded[index])
+                index, process = running.popleft()
+                answers[index] = _receive(process)
+        finally:
+            for _, process in running:
+                _finish(process)
+        return answers
+
+    def _start(self) -> subprocess.Popen[bytes]:
+        try:
+            return subprocess.Popen(
+                self._command,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+        except OSError as error:
+            raise WorkComputingError(f"a worker process could not be started: {error}") from error
+
+
+def _send(process: subprocess.Popen[bytes], message: bytes) -> None:
+    """Write the one packet and close the worker's input. A worker that is already gone shows in
+    `_receive`, by its exit code."""
+    assert process.stdin is not None
+    try:
+        process.stdin.write(message)
+        process.stdin.close()
+    except OSError:
+        pass  # a broken pipe: the worker died before it read the packet
+
+
+def _receive(process: subprocess.Popen[bytes]) -> str:
+    """The worker's answer. Always leaves the process finished."""
+    assert process.stdout is not None
+    assert process.stderr is not None
+    try:
+        answer = process.stdout.read()
+        complaint = process.stderr.read()
+        code = process.wait()
+    finally:
+        _finish(process)
+    if code != 0 or not answer:
+        detail = complaint.decode("utf-8", errors="replace").strip()[-500:]
+        raise WorkComputingError(f"a worker process exited with code {code}: {detail}")
+    try:
+        return answer.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise WorkComputingError(
+            f"a worker answered with text that is not UTF-8: {error}"
+        ) from error
+
+
+def _finish(process: subprocess.Popen[bytes]) -> None:
+    """Kill the process if it is still running, wait for it and close its pipes."""
+    if process.poll() is None:
+        process.kill()
+    process.wait()
+    for stream in (process.stdin, process.stdout, process.stderr):
+        if stream is not None:
+            try:
+                stream.close()
+            except OSError:
+                pass  # a pipe that is already broken
+
+
+def _decode(text: str) -> dto.PacketResult | dto.Refusal:
+    """The packet result in a worker's answer. Its version is checked before the body is
+    decoded. A refusal has one form in every version, so one is read whatever its version."""
+    try:
+        version = wire.read_version(text)
+        if version == wire.PACKET_VERSION:
+            return wire.decode_result(text)
+        answer = wire.decode_result(text)
+    except wire.PacketRefused as refused:
+        raise WorkComputingError(
+            f"a worker's answer could not be read: {refused.reason}"
+        ) from refused
+    if isinstance(answer, dto.Refusal):
+        return answer
+    raise WorkComputingError(
+        f"a worker answered in version {version}, and this adapter reads "
+        f"version {wire.PACKET_VERSION}"
+    )

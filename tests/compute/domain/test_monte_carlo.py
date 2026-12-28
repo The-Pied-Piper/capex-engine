@@ -63,7 +63,7 @@ from tests.compute.domain.monte_carlo import (
     period_ends,
     simulate,
 )
-from tests.compute.legacy_forecast import forecast
+from tests.forecast_support import forecast
 
 PATHS = 200_000
 SEED = 20301

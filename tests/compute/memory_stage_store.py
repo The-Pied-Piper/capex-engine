@@ -1,4 +1,4 @@
-"""Keeps stage results in a dict, for one process."""
+"""Test double: keeps stage results in a dict, for one process."""
 
 from __future__ import annotations
 

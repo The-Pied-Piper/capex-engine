@@ -71,7 +71,7 @@ from tests.compute.domain.test_monte_carlo import (
     usd,
     years,
 )
-from tests.compute.legacy_forecast import forecast
+from tests.forecast_support import forecast
 
 TYPICAL: dict[str, tuple[Portfolio, int]] = {
     **NO_INFLATION,

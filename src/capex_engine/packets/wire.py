@@ -123,9 +123,20 @@ def _reject_constant(name: str) -> Any:
     raise PacketRefused(f"{name} is not a JSON number")
 
 
+def _no_duplicate_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    fields: dict[str, Any] = {}
+    for name, value in pairs:
+        if name in fields:
+            raise PacketRefused(f"the field {name!r} is given twice")
+        fields[name] = value
+    return fields
+
+
 def _envelope(text: str, exact: bool = True) -> dict[str, Any]:
     try:
-        value = json.loads(text, parse_constant=_reject_constant)
+        value = json.loads(
+            text, parse_constant=_reject_constant, object_pairs_hook=_no_duplicate_fields
+        )
     except PacketRefused:
         raise
     except (ValueError, RecursionError) as error:

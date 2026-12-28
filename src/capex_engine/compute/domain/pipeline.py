@@ -587,4 +587,7 @@ def _distribution(
 def _money(units: float, currency: Currency) -> Money:
     """`units` of the currency's smallest unit (cents, whole yen) as `Money`, to 12 significant
     digits: the FFTs leave rounding noise below that (1000.0000000000001 for a certain 1000)."""
-    return Money(Decimal(f"{units:.12g}").scaleb(-currency.decimals), currency)
+    amount = Decimal(f"{units:.12g}")
+    if not amount.is_finite():
+        raise ValueError(f"an amount of {units} of the smallest unit is out of range")
+    return Money(amount.scaleb(-currency.decimals), currency)

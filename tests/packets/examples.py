@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from capex_engine.adapters.compute.driven.memory_stage_store import MemoryStageStore
 from capex_engine.base.families.dirac import Dirac
 from capex_engine.base.values import Rate
 from capex_engine.composition import compute_factory
@@ -21,6 +20,7 @@ from capex_engine.compute.domain.results import (
     Stage1Result,
     Stage2Result,
 )
+from tests.compute.memory_stage_store import MemoryStageStore
 from tests.compute.support import RUN, asset, inflation, settings
 
 type Request = Stage0Request | Stage1Request | Stage2Request | DiscardRequest

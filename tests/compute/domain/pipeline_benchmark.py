@@ -10,11 +10,16 @@ repository root, one case per process, so the peak memory it prints belongs to t
     uv run python -m tests.compute.domain.pipeline_benchmark --assets 100 --uncertain-inflation
     uv run python -m tests.compute.domain.pipeline_benchmark --assets 10
 
-Without `--money-step` the step is the automatic one. `--views` builds one view only. It prints
-the money grid's size, the time `forecast()` took, the expected spend and the 50%, 95% and 99%
-quantiles of the cumulative spend at the horizon (to compare accuracy across money steps), and
-the peak memory. The results, and the machine they were taken on, are in docs/architecture.md
-("Measured").
+    uv run python -m tests.compute.domain.pipeline_benchmark --assets 100 --money-step 3000 \\
+        --uncertain-inflation --inflation-points 4 --workers 3 --bundle-size 25
+
+Without `--workers` the units run one after the other in this process, through the in-process
+dispatcher; with it, in real worker processes that many at a time (the peak memory it prints is
+then this process's, not the workers'). Without `--money-step` the step is the automatic one.
+`--views` builds one view only. It prints the money grid's size, the time `forecast()` took, the
+expected spend and the 50%, 95% and 99% quantiles of the cumulative spend at the horizon (to
+compare accuracy across money steps), and the peak memory. The results, and the machine they
+were taken on, are in docs/architecture.md ("Measured").
 
 The portfolio is made of the asset number, so a run is the same every time: Weibull lifetimes
 (shape 1.5 to 4, scale 8 to 24 years), current ages of 0 to 9 years, certain replacement costs of
@@ -27,6 +32,8 @@ import math
 import os
 import platform
 import resource
+import sys
+import tempfile
 import time
 from collections.abc import Mapping
 from datetime import date
@@ -34,8 +41,13 @@ from decimal import Decimal
 
 import numpy as np
 
+from capex_engine.adapters.forecast.driven.worker_process_dispatcher import (
+    WorkerProcessDispatcher,
+)
+from capex_engine.application.services import ForecastService
 from capex_engine.base.families.dirac import Dirac
 from capex_engine.base.families.weibull import Weibull
+from capex_engine.composition.forecast_factory import DEFAULT_BUNDLE_SIZE
 from capex_engine.compute.domain.discretiser import discretise_lifetimes
 from capex_engine.compute.domain.dollars import money_grid, spend_bound
 from capex_engine.compute.domain.grid import Grid, Unit
@@ -57,9 +69,10 @@ from capex_engine.domain.model import (
     Portfolio,
     Rate,
     Renewal,
+    ReserveForecast,
     View,
 )
-from tests.compute.legacy_forecast import forecast
+from tests.forecast_support import defaults, forecast, to_draft
 
 USD = Currency("USD")
 TOLERANCE = 1e-9
@@ -135,6 +148,8 @@ def run_portfolio(
     inflation_points: int,
     views: frozenset[View] = frozenset(View),
     shape: str = "mixed",
+    workers: int | None = None,
+    bundle_size: int | None = None,
 ) -> dict[str, float]:
     """Run `forecast()` for `assets` events over 30 years, daily, in annual periods; return
     the seconds it took, the money grid's size, the scenarios' number and, for the last
@@ -170,7 +185,10 @@ def run_portfolio(
     grid = money_grid(bounds, money_step, USD)
 
     mark = time.perf_counter()
-    result = forecast(portfolio, settings, registry)
+    if workers is None:
+        result = forecast(portfolio, settings, registry)
+    else:
+        result = forecast_with_workers(portfolio, settings, workers, bundle_size)
     found = {
         "seconds": time.perf_counter() - mark,
         "money points": float(grid.size),
@@ -182,6 +200,19 @@ def run_portfolio(
         for level in (0.5, 0.95, 0.99):
             found[f"P{level * 100:.0f}"] = float(last.quantile(level).amount)
     return found
+
+
+def forecast_with_workers(
+    portfolio: Portfolio, settings: ForecastSettings, workers: int, bundle_size: int | None
+) -> ReserveForecast:
+    """The forecast through the real worker-process dispatcher and real worker processes
+    (`tests.compute.domain.benchmark_worker`), `workers` at a time."""
+    with tempfile.TemporaryDirectory() as folder:
+        dispatcher = WorkerProcessDispatcher(
+            sys.executable, "tests.compute.domain.benchmark_worker", folder, workers
+        )
+        service = ForecastService(dispatcher, defaults(), bundle_size or DEFAULT_BUNDLE_SIZE)
+        return service.forecast(to_draft(portfolio), settings)
 
 
 def machine() -> str:
@@ -203,6 +234,13 @@ def main() -> None:
     parser.add_argument("--uncertain-inflation", action="store_true")
     parser.add_argument("--inflation-points", type=int, default=16)
     parser.add_argument("--shape", choices=SHAPES, default="mixed")
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=None,
+        help="run through worker processes, this many at a time (default: in this process)",
+    )
+    parser.add_argument("--bundle-size", type=int, default=None, help="assets in a stage 1 unit")
     parser.add_argument("--views", choices=["both", "per-period", "cumulative"], default="both")
     args = parser.parse_args()
     views = {
@@ -214,7 +252,14 @@ def main() -> None:
     print(f"machine: {machine()}")
     step = None if args.money_step is None else Money(args.money_step, USD)
     result = run_portfolio(
-        args.assets, step, args.uncertain_inflation, args.inflation_points, views, args.shape
+        args.assets,
+        step,
+        args.uncertain_inflation,
+        args.inflation_points,
+        views,
+        args.shape,
+        args.workers,
+        args.bundle_size,
     )
     print(f"money grid {result['money points']:.0f} points, {result['scenarios']:.0f} scenarios")
     print(f"forecast() took {result['seconds']:.1f} s")

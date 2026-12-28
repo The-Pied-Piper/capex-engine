@@ -10,13 +10,11 @@ from typing import Any
 import numpy as np
 import pytest
 
-from capex_engine.adapters.outbound.stage_forecast_runner import (
-    period_distribution as as_distribution,
-)
 from capex_engine.base.families.dirac import Dirac
 from capex_engine.base.families.weibull import Weibull
 from capex_engine.compute.domain.kernel import KernelRegistry
 from capex_engine.compute.domain.periods import Period as ComputePeriod
+from capex_engine.compute.domain.results import PeriodTable
 from capex_engine.distributions.dirac.numerics import DiracKernel
 from capex_engine.distributions.weibull.numerics import WeibullKernel
 from capex_engine.domain.model import (
@@ -28,6 +26,7 @@ from capex_engine.domain.model import (
     InflationModel,
     Money,
     Period,
+    PeriodDistribution,
     Portfolio,
     Rate,
     Renewal,
@@ -35,12 +34,25 @@ from capex_engine.domain.model import (
     Step,
     View,
 )
-from tests.compute.legacy_forecast import forecast
+from tests.forecast_support import forecast
 
 pipeline = importlib.import_module("capex_engine.compute.domain.pipeline")
 dollars = importlib.import_module("capex_engine.compute.domain.dollars")
 
 USD = Currency("USD")
+
+
+def as_distribution(table: PeriodTable) -> PeriodDistribution:
+    """A compute table as the forecast model's `PeriodDistribution`."""
+    return PeriodDistribution(
+        start=table.start,
+        end=table.end,
+        table=table.table,
+        expected=table.expected,
+        drivers=dict(table.drivers),
+    )
+
+
 START = date(2030, 1, 1)
 
 
@@ -350,7 +362,7 @@ def test_no_events_is_refused() -> None:
 
 
 def test_repeated_event_ids_are_refused() -> None:
-    with pytest.raises(ValueError, match="unique"):
+    with pytest.raises(ValueError, match="more than one event"):
         forecast(portfolio(event("a"), event("a")), settings(), kernels())
 
 

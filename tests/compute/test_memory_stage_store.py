@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import pytest
 
-from capex_engine.adapters.compute.driven.memory_stage_store import MemoryStageStore
 from capex_engine.compute.application.ports.driven.stage_results import (
     StageResultNotFound,
     StageResultStore,
     StoredStage,
 )
+from tests.compute.memory_stage_store import MemoryStageStore
 
 STORED = StoredStage((1,), b"12345678")
 

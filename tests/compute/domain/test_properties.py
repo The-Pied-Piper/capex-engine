@@ -59,7 +59,7 @@ from capex_engine.domain.model import (
     ReserveForecast,
     Step,
 )
-from tests.compute.legacy_forecast import forecast
+from tests.forecast_support import forecast
 
 USD = Currency("USD")
 START = date(2030, 1, 1)

@@ -181,3 +181,13 @@ def test_a_number_too_large_for_a_float_is_refused() -> None:
 def test_a_newer_version_is_read_even_if_its_shape_changed() -> None:
     text = json.dumps({"version": 7, "type": "stage0", "body": {}, "new_field": 1})
     assert wire.read_version(text) == 7
+
+
+def test_a_field_given_twice_is_refused_wherever_it_is() -> None:
+    top = '{"version":1,"type":"discard","type":"discard","body":{"run_id":"r"}}'
+    deep = '{"version":1,"type":"discard","body":{"run_id":"a","run_id":"b"}}'
+    for text in (top, deep):
+        with pytest.raises(wire.PacketRefused, match="given twice"):
+            wire.decode_packet(text)
+    with pytest.raises(wire.PacketRefused, match="given twice"):
+        wire.read_version('{"version":1,"version":2}')
