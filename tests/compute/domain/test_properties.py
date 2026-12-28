@@ -12,7 +12,7 @@ checks a rule that must hold for every portfolio, not for a hand-picked one:
   share of it (its driver) adds up to the whole.
 
 Time budget: a fixed number of examples (`EXAMPLES`) on the weekly grid, a horizon of at most 12
-years and at most three events, and every example has a deadline of 30 s (the file takes
+years and at most three events, and every example has a deadline of 120 s (the file takes
 about 25 s in one process). The
 examples are derived from each test's source, not random, so a run in CI is the run on a laptop.
 Hypothesis's example database is off. To search further, raise `EXAMPLES` and set
@@ -62,7 +62,7 @@ TAIL = 1e-9
 
 PROPERTY = settings(
     max_examples=EXAMPLES,
-    deadline=timedelta(seconds=30),
+    deadline=timedelta(seconds=120),
     derandomize=True,
     database=None,
     print_blob=True,

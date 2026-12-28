@@ -38,5 +38,7 @@ class CapexEvent:
     origin: PresetOrigin | None
 
     def __post_init__(self) -> None:
+        if getattr(self.quantity, "__index__", None) is None:
+            raise ValueError(f"CapexEvent.quantity must be a whole number, got {self.quantity!r}")
         if self.quantity < 1:
             raise ValueError(f"CapexEvent.quantity must be at least 1, got {self.quantity}")

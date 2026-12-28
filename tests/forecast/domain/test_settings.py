@@ -26,6 +26,12 @@ def test_defaults_match_the_architecture() -> None:
     assert s.tail_trim is None
 
 
+@pytest.mark.parametrize("points", [4.0, 2.5])
+def test_inflation_points_must_be_a_whole_number(points: float) -> None:
+    with pytest.raises(ValueError, match="inflation_points must be a whole number"):
+        replace(make(), inflation_points=points)  # type: ignore[arg-type]
+
+
 @pytest.mark.parametrize(
     "change",
     [

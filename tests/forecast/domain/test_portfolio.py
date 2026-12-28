@@ -79,6 +79,12 @@ def test_quantity_must_be_at_least_one(quantity: int) -> None:
         make_event(quantity=quantity)
 
 
+@pytest.mark.parametrize("quantity", [2.0, 2.5])
+def test_quantity_must_be_a_whole_number(quantity: float) -> None:
+    with pytest.raises(ValueError, match="quantity must be a whole number"):
+        make_event(quantity=quantity)
+
+
 def test_an_event_may_have_no_category() -> None:
     Portfolio(events=(make_event(category=None),), inflation=make_inflation())
 

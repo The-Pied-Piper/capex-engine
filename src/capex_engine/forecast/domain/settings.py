@@ -44,6 +44,10 @@ class ForecastSettings:
                 raise ValueError("money_step must be positive")
         if not 0.0 < self.tail_tolerance < 1.0:
             raise ValueError("tail_tolerance must be between 0 and 1, exclusive")
+        if getattr(self.inflation_points, "__index__", None) is None:
+            raise ValueError(
+                f"inflation_points must be a whole number, got {self.inflation_points!r}"
+            )
         if self.inflation_points < 1:
             raise ValueError("inflation_points must be at least 1")
         if self.tail_trim is not None and not 0.0 <= self.tail_trim <= self.tail_tolerance:
