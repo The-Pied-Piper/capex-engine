@@ -120,3 +120,81 @@ def test_duration_is_immutable_and_comparable_by_value() -> None:
     assert Duration(Decimal(5)) == Duration(Decimal(5))
     with pytest.raises(FrozenInstanceError):
         Duration(Decimal(5)).days = Decimal(6)  # type: ignore[misc]
+
+
+# ---- Plain forms ----
+
+
+@pytest.mark.parametrize("amount", ["12.50", "12.5", "1234", "0.001", "-7.25", "1E+3"])
+def test_money_comes_back_from_its_plain_form_with_every_digit(amount: str) -> None:
+    money = Money(Decimal(amount), Currency("USD"))
+    again = Money.from_plain(*money.to_plain())
+    assert (again.amount, str(again.amount), again.currency) == (
+        money.amount,
+        str(money.amount),
+        money.currency,
+    )
+
+
+def test_money_is_written_in_the_smallest_unit_with_its_currency_code() -> None:
+    assert Money(Decimal("12.50"), Currency("USD")).to_plain() == ("1250", "USD")
+    assert Money(Decimal("1200"), Currency("JPY")).to_plain() == ("1200", "JPY")
+    assert Money.from_plain("1250", "USD") == Money(Decimal("12.50"), Currency("USD"))
+    assert Money.from_plain("1250", "JPY") == Money(Decimal("1250"), Currency("JPY"))
+
+
+@pytest.mark.parametrize(
+    ("minor", "currency"), [("lots", "USD"), ("NaN", "USD"), ("Infinity", "USD"), ("100", "XXX")]
+)
+def test_money_rejects_a_plain_form_that_is_not_money(minor: str, currency: str) -> None:
+    with pytest.raises(ValueError):
+        Money.from_plain(minor, currency)
+
+
+def test_a_duration_comes_back_from_its_plain_form() -> None:
+    duration = Duration.from_years(7)
+    assert duration.to_plain() == "2556.75"
+    assert Duration.from_plain(duration.to_plain()) == duration
+    assert str(Duration.from_plain("30.50").days) == "30.50"
+
+
+@pytest.mark.parametrize("days", ["soon", "NaN", "Infinity", "-Infinity", ""])
+def test_a_duration_rejects_a_plain_form_that_is_not_a_finite_number(days: str) -> None:
+    with pytest.raises(ValueError):
+        Duration.from_plain(days)
+
+
+def test_a_rate_is_a_plain_number() -> None:
+    assert Rate("0.02").to_plain() == 0.02
+    assert Rate.from_plain(0.02) == Rate("0.02")
+    assert isinstance(Rate.from_plain(0.02), Rate)
+    assert Rate.from_plain(1) == Rate("1")
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), -float("inf")])
+def test_a_rate_rejects_a_plain_number_that_is_not_finite(value: float) -> None:
+    with pytest.raises(ValueError):
+        Rate.from_plain(value)
+
+
+@pytest.mark.parametrize("value", [True, "0.02", None])
+def test_a_rate_rejects_a_plain_form_that_is_not_a_number(value: object) -> None:
+    with pytest.raises(TypeError):
+        Rate.from_plain(value)  # type: ignore[arg-type]
+
+
+def test_money_keeps_more_digits_than_the_decimal_context_holds() -> None:
+    amount = "1" + "0" * 40 + ".123456789012345678901234567890"
+    again = Money.from_plain(*usd(amount).to_plain())
+    assert str(again.amount) == amount
+
+
+@pytest.mark.parametrize("minor", ["1e999999999999999999", "-1e999999999999999999", "1e400"])
+def test_money_rejects_an_amount_out_of_range(minor: str) -> None:
+    with pytest.raises(ValueError):
+        Money.from_plain(minor, "USD")
+
+
+def test_a_duration_rejects_days_no_float_can_hold() -> None:
+    with pytest.raises(ValueError):
+        Duration.from_plain("1e400")

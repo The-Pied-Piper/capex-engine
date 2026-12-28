@@ -20,8 +20,8 @@ class FolderStageStore:
     key may hold letters, digits, `-` and `_` only, so a name cannot point out of the folder.
     """
 
-    def __init__(self, root: Path) -> None:
-        self._root = root
+    def __init__(self, root: Path | str) -> None:
+        self._root = Path(root)
 
     def save(self, run_id: str, key: str, stored: StoredStage) -> None:
         run = self._run(run_id)
