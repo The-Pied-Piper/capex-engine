@@ -10,14 +10,13 @@ from __future__ import annotations
 
 import sys
 from collections.abc import Sequence
-from pathlib import Path
 
 from capex_engine.adapters.compute.driven.folder_stage_store import FolderStageStore
 from capex_engine.adapters.compute.driver.packet_worker import PacketWorker
 from capex_engine.composition import compute_factory
 
 
-def build_worker(folder: Path) -> PacketWorker:
+def build_worker(folder: str) -> PacketWorker:
     """A packet worker over a compute service that keeps its stage results in `folder`."""
     return PacketWorker(compute_factory.build_compute_service(FolderStageStore(folder)))
 
@@ -27,9 +26,7 @@ def main(argv: Sequence[str]) -> int:
     if len(argv) != 1:
         sys.stderr.write("usage: python -m capex_engine.composition.worker_main <folder>\n")
         return 2
-    answer = build_worker(Path(argv[0])).handle(sys.stdin.buffer.read().decode("utf-8"))
-    sys.stdout.write(answer)
-    sys.stdout.flush()
+    build_worker(argv[0]).run(sys.stdin.buffer, sys.stdout)
     return 0
 
 

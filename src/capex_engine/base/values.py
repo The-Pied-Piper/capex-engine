@@ -53,16 +53,27 @@ class Currency:
 
 
 def _finite_decimal(text: str, what: str) -> Decimal:
-    """The `Decimal` that `text` writes, which must be a finite number."""
+    """The `Decimal` that `text` writes, which must be a number that a float can hold."""
     if not isinstance(text, str):
         raise TypeError(f"{what} is written as text, got {type(text).__name__}")
     try:
         value = Decimal(text)
     except InvalidOperation:
         raise ValueError(f"{what} is not a number: {text!r}") from None
-    if not value.is_finite():
-        raise ValueError(f"{what} must be finite, got {text!r}")
+    if not (value.is_finite() and math.isfinite(float(value))):
+        raise ValueError(f"{what} must be a finite number, got {text!r}")
     return value
+
+
+def _shifted(value: Decimal, places: int) -> Decimal:
+    """`value` times ten to the `places`, keeping every digit (`scaleb` rounds to the decimal
+    context's precision). Raises `ValueError` if the exponent is out of range."""
+    sign, digits, exponent = value.as_tuple()
+    assert isinstance(exponent, int)  # `value` is finite
+    try:
+        return Decimal((sign, digits, exponent + places))
+    except InvalidOperation:
+        raise ValueError(f"{value} is out of range") from None
 
 
 class Rate(Decimal):
@@ -147,7 +158,7 @@ class Money:
     def to_plain(self) -> tuple[str, str]:
         """The money as plain text: its amount in the currency's smallest unit (such as cents),
         with every digit kept, and the currency's code. `from_plain` gives the same money back."""
-        return str(self.amount.scaleb(self.currency.decimals)), self.currency.code
+        return str(_shifted(self.amount, self.currency.decimals)), self.currency.code
 
     @classmethod
     def from_plain(cls, minor: str, currency: str) -> Money:
@@ -156,7 +167,7 @@ class Money:
         Raises `ValueError` for text that is not a finite number or for an unsupported code.
         """
         currency_value = Currency(currency)
-        amount = _finite_decimal(minor, "an amount of money").scaleb(-currency_value.decimals)
+        amount = _shifted(_finite_decimal(minor, "an amount of money"), -currency_value.decimals)
         return cls(amount, currency_value)
 
     def rounded(self) -> Money:

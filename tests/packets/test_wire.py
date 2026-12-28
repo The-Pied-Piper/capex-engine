@@ -167,3 +167,17 @@ def test_a_whole_number_is_taken_for_a_float_but_never_a_boolean() -> None:
 def test_a_discard_message_is_one_run_id() -> None:
     text = wire.encode(dto.DiscardPacket("run-9"))
     assert json.loads(text) == {"version": 1, "type": "discard", "body": {"run_id": "run-9"}}
+
+
+def test_a_number_too_large_for_a_float_is_refused() -> None:
+    text = wire.encode(PACKETS[2]).replace(
+        '"tail_tolerance":1e-09', '"tail_tolerance":' + "9" * 400
+    )
+    assert "too large" in _refused(text)
+    text = wire.encode(PACKETS[2]).replace('"tail_tolerance":1e-09', '"tail_tolerance":1e999')
+    assert "too large" in _refused(text)
+
+
+def test_a_newer_version_is_read_even_if_its_shape_changed() -> None:
+    text = json.dumps({"version": 7, "type": "stage0", "body": {}, "new_field": 1})
+    assert wire.read_version(text) == 7

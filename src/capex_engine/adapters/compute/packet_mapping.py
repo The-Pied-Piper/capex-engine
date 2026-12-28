@@ -12,6 +12,7 @@ It does not read or write the byte form (`packets.wire`): the adapters do.
 from __future__ import annotations
 
 from datetime import date
+from decimal import Decimal
 
 from capex_engine.base.distribution import Distribution, Param
 from capex_engine.base.kinds import Kind
@@ -43,6 +44,10 @@ from capex_engine.compute.domain.results import (
     Stage2Result,
 )
 from capex_engine.packets import dto
+
+_DURATION = Duration(Decimal(0))
+_MONEY = Money(Decimal(0), Currency("USD"))
+_RATE = Rate(0)
 
 type ComputeRequest = Stage0Request | Stage1Request | Stage2Request | DiscardRequest
 type ComputeResult = Stage0Result | Stage1Result | Stage2Result | DiscardResult
@@ -81,9 +86,9 @@ def _request(packet: dto.Packet) -> ComputeRequest:
                 settings=_settings(packet.settings),
                 assets=tuple(_asset(a) for a in packet.assets),
                 inflation=InflationRequest(
-                    economy=_distribution(packet.inflation.economy),
+                    economy=_distribution(packet.inflation.economy, _RATE),
                     categories=tuple(
-                        CategoryOffset(c.category, _distribution(c.offset))
+                        CategoryOffset(c.category, _distribution(c.offset, _RATE))
                         for c in packet.inflation.categories
                     ),
                 ),
@@ -131,10 +136,10 @@ def _settings(s: dto.SettingsDto) -> StageSettings:
 def _asset(a: dto.AssetDto) -> AssetRequest:
     return AssetRequest(
         id=a.id,
-        lifetime=_distribution(a.lifetime),
-        cost=_distribution(a.cost),
+        lifetime=_distribution(a.lifetime, _DURATION),
+        cost=_distribution(a.cost, _MONEY),
         cost_as_of=date.fromisoformat(a.cost_as_of),
-        current_age=_distribution(a.current_age),
+        current_age=_distribution(a.current_age, _DURATION),
         quantity=a.quantity,
         category=a.category,
     )
@@ -156,14 +161,26 @@ def _point(p: dto.InflationPointDto) -> InflationPoint:
     return InflationPoint(p.weight, p.economy, tuple((o.category, o.offset) for o in p.offsets))
 
 
-def _distribution[T](d: dto.DistributionDto) -> Distribution[T]:
-    """The distribution that `d` names, built through the shared base's lookup."""
+def _distribution[T](d: dto.DistributionDto, of: T) -> Distribution[T]:
+    """The distribution that `d` names, built through the shared base's lookup. It must be a
+    distribution of values like `of` (a duration, an amount of money or a rate): the
+    definition itself says so, by refusing a value of another type."""
     params: dict[str, Param] = {}
     for p in d.params:
         if p.name in params:
             raise ValueError(f"{d.family}: parameter {p.name!r} is given twice")
         params[p.name] = _param(p)
-    return build_distribution(d.family, params)
+    distribution: Distribution[T] = build_distribution(d.family, params)
+    try:
+        distribution.cdf(of)
+    except TypeError:
+        raise ValueError(
+            f"{d.family} is not a distribution of {type(of).__name__} values"
+        ) from None
+    except ValueError:
+        pass  # a value of the right type that the distribution cannot compare, such as money of
+        # another currency: the type is right
+    return distribution
 
 
 def _param(p: dto.ParamDto) -> Param:

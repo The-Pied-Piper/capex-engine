@@ -181,3 +181,20 @@ def test_a_rate_rejects_a_plain_number_that_is_not_finite(value: float) -> None:
 def test_a_rate_rejects_a_plain_form_that_is_not_a_number(value: object) -> None:
     with pytest.raises(TypeError):
         Rate.from_plain(value)  # type: ignore[arg-type]
+
+
+def test_money_keeps_more_digits_than_the_decimal_context_holds() -> None:
+    amount = "1" + "0" * 40 + ".123456789012345678901234567890"
+    again = Money.from_plain(*usd(amount).to_plain())
+    assert str(again.amount) == amount
+
+
+@pytest.mark.parametrize("minor", ["1e999999999999999999", "-1e999999999999999999", "1e400"])
+def test_money_rejects_an_amount_out_of_range(minor: str) -> None:
+    with pytest.raises(ValueError):
+        Money.from_plain(minor, "USD")
+
+
+def test_a_duration_rejects_days_no_float_can_hold() -> None:
+    with pytest.raises(ValueError):
+        Duration.from_plain("1e400")

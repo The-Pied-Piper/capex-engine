@@ -616,10 +616,12 @@ ignore_imports = [
     "capex_engine.adapters.compute.packet_mapping -> typing",
     "capex_engine.adapters.compute.packet_mapping -> __future__",
     "capex_engine.adapters.compute.packet_mapping -> datetime",
+    "capex_engine.adapters.compute.packet_mapping -> decimal",
     "capex_engine.packets.* -> dataclasses",
     "capex_engine.packets.* -> typing",
     "capex_engine.packets.* -> __future__",
     "capex_engine.packets.wire -> json",
+    "capex_engine.packets.wire -> math",
     "capex_engine.packets.wire -> types",
 ]
 unmatched_ignore_imports_alerting = "none"
@@ -742,3 +744,31 @@ forbidden_modules = [
     "capex_engine.distributions",
 ]
 allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+id = "adapters-and-roots-allow-list"
+name = "The compute adapters and the composition roots import only these outside modules"
+type = "forbidden"
+source_modules = [
+    "capex_engine.adapters.compute.driver",
+    "capex_engine.adapters.compute.driven",
+    "capex_engine.composition",
+]
+forbidden_modules = ["*"]
+allow_indirect_imports = true
+ignore_imports = [
+    "capex_engine.** -> capex_engine.**",
+    "capex_engine.adapters.compute.** -> typing",
+    "capex_engine.adapters.compute.** -> dataclasses",
+    "capex_engine.adapters.compute.** -> __future__",
+    "capex_engine.adapters.compute.** -> collections",
+    "capex_engine.adapters.compute.driven.folder_stage_store -> pathlib",
+    "capex_engine.adapters.compute.driven.folder_stage_store -> shutil",
+    "capex_engine.adapters.compute.driven.folder_stage_store -> uuid",
+    "capex_engine.adapters.compute.driven.memory_stage_store -> threading",
+    "capex_engine.composition.* -> typing",
+    "capex_engine.composition.* -> __future__",
+    "capex_engine.composition.* -> collections",
+    "capex_engine.composition.worker_main -> sys",
+]
+unmatched_ignore_imports_alerting = "none"

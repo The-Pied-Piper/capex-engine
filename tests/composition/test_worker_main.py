@@ -68,3 +68,15 @@ def test_a_missing_folder_argument_is_a_usage_error() -> None:
     )
     assert process.returncode == 2
     assert "usage" in process.stderr
+
+
+def test_bytes_that_are_not_utf8_give_a_refusal_and_a_clean_exit(tmp_path: Path) -> None:
+    process = subprocess.run(
+        [sys.executable, "-m", MODULE, str(tmp_path)],
+        input=b"\xff\xfe",
+        capture_output=True,
+        check=False,
+        timeout=120,
+    )
+    assert process.returncode == 0, process.stderr
+    assert isinstance(wire.decode_result(process.stdout.decode()), dto.Refusal)

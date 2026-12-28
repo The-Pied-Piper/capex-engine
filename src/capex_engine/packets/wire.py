@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import math
 import types
 import typing
 from typing import Any, cast
@@ -77,7 +78,7 @@ def read_version(text: str) -> int:
 
     Raises `PacketRefused` if the text is not a JSON object with a whole-number `version`.
     """
-    version = _envelope(text).get("version")
+    version = _envelope(text, exact=False).get("version")
     if isinstance(version, bool) or not isinstance(version, int):
         raise PacketRefused("the message has no whole-number 'version' at the top")
     return version
@@ -122,7 +123,7 @@ def _reject_constant(name: str) -> Any:
     raise PacketRefused(f"{name} is not a JSON number")
 
 
-def _envelope(text: str) -> dict[str, Any]:
+def _envelope(text: str, exact: bool = True) -> dict[str, Any]:
     try:
         value = json.loads(text, parse_constant=_reject_constant)
     except PacketRefused:
@@ -131,7 +132,7 @@ def _envelope(text: str) -> dict[str, Any]:
         raise PacketRefused(f"the text is not JSON: {error}") from None
     if not isinstance(value, dict):
         raise PacketRefused("the message is not a JSON object")
-    if set(value) != {"version", "type", "body"}:
+    if exact and set(value) != {"version", "type", "body"}:
         raise PacketRefused("a message has exactly 'version', 'type' and 'body'")
     return value
 
@@ -166,7 +167,13 @@ def _decode(value: Any, hint: Any, path: str) -> Any:
     if hint is float:
         if isinstance(value, bool) or not isinstance(value, int | float):
             raise PacketRefused(f"{path}: expected a number")
-        return float(value)
+        try:
+            number = float(value)
+        except OverflowError:
+            raise PacketRefused(f"{path}: the number is too large") from None
+        if not math.isfinite(number):
+            raise PacketRefused(f"{path}: the number is too large")
+        return number
     if origin is tuple:
         if not isinstance(value, list):
             raise PacketRefused(f"{path}: expected a list")

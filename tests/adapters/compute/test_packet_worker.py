@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
+import io
 import json
 from pathlib import Path
 from typing import Any
@@ -11,6 +12,7 @@ import pytest
 
 from capex_engine.adapters.compute import packet_mapping
 from capex_engine.adapters.compute.driven.folder_stage_store import FolderStageStore
+from capex_engine.adapters.compute.driven.memory_stage_store import MemoryStageStore
 from capex_engine.adapters.compute.driver.packet_worker import PacketWorker
 from capex_engine.composition import compute_factory
 from capex_engine.compute.domain.requests import Stage1Request
@@ -112,3 +114,17 @@ def test_the_refusal_has_the_same_form_whatever_the_cause() -> None:
         assert set(json.loads(worker.handle(text))) == {"version", "type", "body"}
         assert json.loads(worker.handle(text))["type"] == "refusal"
         assert set(json.loads(worker.handle(text))["body"]) == {"reason"}
+
+
+def test_bytes_that_are_not_utf8_are_refused_by_run() -> None:
+    sink = io.StringIO()
+    PacketWorker(NoCalls()).run(io.BytesIO(b"\xff\xfe{"), sink)
+    answer = wire.decode_result(sink.getvalue())
+    assert isinstance(answer, dto.Refusal) and "UTF-8" in answer.reason
+
+
+def test_run_reads_a_packet_and_writes_its_answer() -> None:
+    sink = io.StringIO()
+    source = io.BytesIO(wire.encode(dto.DiscardPacket("nothing-here")).encode())
+    PacketWorker(compute_factory.build_compute_service(MemoryStageStore())).run(source, sink)
+    assert wire.decode_result(sink.getvalue()) == dto.DiscardPacketResult(None)

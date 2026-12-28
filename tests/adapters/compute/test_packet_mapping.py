@@ -166,3 +166,48 @@ def test_a_bad_stage_2_view_fails_too() -> None:
     result = packet_mapping.to_request(dataclasses.replace(packet, view="sideways"))
     assert isinstance(result, dto.FailedPacketResult)
     assert "sideways" in result.error
+
+
+def _economy(distribution: dto.DistributionDto) -> dto.Stage0Packet:
+    return dataclasses.replace(
+        STAGE0, inflation=dataclasses.replace(STAGE0.inflation, economy=distribution)
+    )
+
+
+def _dirac(kind: str, value: float | str | dto.MoneyDto) -> dto.DistributionDto:
+    return dto.DistributionDto("dirac", (dto.ParamDto("value", kind, value),))
+
+
+WRONG_KIND: dict[str, dto.Stage0Packet] = {
+    "an economy rate that is a duration": _economy(_dirac("duration", "3")),
+    "an economy rate that is money": _economy(_dirac("money", dto.MoneyDto("100", "USD"))),
+    "an economy rate that is a Weibull": _economy(dto.DistributionDto("weibull", (SHAPE, SCALE))),
+    "a category offset that is a duration": dataclasses.replace(
+        STAGE0,
+        inflation=dataclasses.replace(
+            STAGE0.inflation,
+            categories=(dto.CategoryOffsetDto("roof", _dirac("duration", "3")),),
+        ),
+    ),
+    "a lifetime that is a rate": _with_lifetime(_dirac("rate", 0.01)),
+    "a lifetime that is money": _with_lifetime(_dirac("money", dto.MoneyDto("100", "USD"))),
+    "a cost that is a Weibull": _asset(cost=dto.DistributionDto("weibull", (SHAPE, SCALE))),
+    "a cost that is a rate": _asset(cost=_dirac("rate", 0.01)),
+    "a current age that is money": _asset(current_age=_dirac("money", dto.MoneyDto("1", "USD"))),
+}
+
+
+@pytest.mark.parametrize("packet", WRONG_KIND.values(), ids=list(WRONG_KIND))
+def test_a_distribution_of_the_wrong_kind_gives_a_failed_packet_result(
+    packet: dto.Stage0Packet,
+) -> None:
+    result = packet_mapping.to_request(packet)
+    assert isinstance(result, dto.FailedPacketResult)
+    assert "is not a distribution of" in result.error
+
+
+@pytest.mark.parametrize("minor", ["-1e999999999999999999", "1e999999999999999999", "1e400"])
+def test_money_too_large_to_hold_gives_a_failed_packet_result(minor: str) -> None:
+    packet = _settings(money_step=dto.MoneyDto(minor, "USD"))
+    result = packet_mapping.to_request(packet)
+    assert isinstance(result, dto.FailedPacketResult)

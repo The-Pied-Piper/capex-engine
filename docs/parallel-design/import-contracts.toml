@@ -567,6 +567,7 @@ ignored_imports = [
     "capex_engine.packets.* -> dataclasses", "capex_engine.packets.* -> typing",
     "capex_engine.packets.* -> __future__", "capex_engine.packets.* -> collections",
     "capex_engine.packets.wire -> json",
+  "capex_engine.packets.wire -> math",
   "capex_engine.packets.wire -> types",
 ]
 unmatched_ignored_imports_alerting = "none"

@@ -6,11 +6,14 @@ request, the worker calls the driver port for computing stages, and the mapped r
 written back. If the mapping returns a failed packet result, that is written back and the port
 is not called. A discard message goes to the port the same way.
 
-The worker reads and writes text and holds no business rule. The process that runs it, and its
-standard input and output, belong to the composition root (`composition.worker_main`).
+The worker holds no business rule. `run` reads one packet from a byte stream and writes the
+answer to a text stream; which streams (the process's standard input and output) is the
+composition root's choice (`composition.worker_main`).
 """
 
 from __future__ import annotations
+
+from typing import BinaryIO, TextIO
 
 from capex_engine.adapters.compute import packet_mapping
 from capex_engine.compute.application.ports.driver.stage_computing import StageComputing
@@ -28,6 +31,20 @@ class PacketWorker:
 
     def __init__(self, stages: StageComputing) -> None:
         self._stages = stages
+
+    def run(self, source: BinaryIO, sink: TextIO) -> None:
+        """Read one packet from `source` and write the answer to `sink`. Bytes that are not
+        UTF-8 text are refused like any other packet that cannot be read."""
+        try:
+            text = source.read().decode("utf-8")
+        except UnicodeDecodeError as error:
+            answer = wire.encode(
+                dto.Refusal(f"the packet is not UTF-8 text: {error}", wire.PACKET_VERSION)
+            )
+        else:
+            answer = self.handle(text)
+        sink.write(answer)
+        sink.flush()
 
     def handle(self, text: str) -> str:
         """The JSON text of the answer to the packet in `text`: its result, a failed packet
