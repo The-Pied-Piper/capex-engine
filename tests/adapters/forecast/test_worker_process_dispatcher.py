@@ -8,6 +8,7 @@ the dispatcher names it as the worker entry point and is not told what it is.
 from __future__ import annotations
 
 import os
+import subprocess
 import sys
 import time
 from dataclasses import replace
@@ -263,6 +264,27 @@ def test_a_big_packet_does_not_hang_a_worker_that_fills_standard_error_first(
     big = replace(unit, assets=unit.assets * 600, factors=unit.factors * 600)
     results = dispatcher(tmp_path / "noisyfirst", workers=2).compute("r1", [big, big, big])
     assert [r.key for r in results] == ["k"] * 3
+
+
+def test_a_forecast_in_a_thread_the_main_thread_does_not_wait_for_still_finishes(
+    tmp_path: Path,
+) -> None:
+    script = tmp_path / "script.py"
+    script.write_text(
+        "import sys, threading\n"
+        "from pathlib import Path\n"
+        "from tests.adapters.forecast.test_worker_process_dispatcher import (\n"
+        "    a_stage_1_unit, dispatcher)\n"
+        "folder = Path(sys.argv[1]) / 'count'\n"
+        "def run():\n"
+        "    results = dispatcher(folder, workers=2).compute('r1', [a_stage_1_unit()] * 3)\n"
+        "    (Path(sys.argv[1]) / 'done.txt').write_text(','.join(r.key for r in results))\n"
+        "threading.Thread(target=run).start()\n"  # the main thread ends at once
+    )
+    environment = {**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)}
+    subprocess.run([sys.executable, str(script), str(tmp_path)], check=True, env=environment)
+    assert (tmp_path / "done.txt").read_text() == "k,k,k"
+    assert not any(alive(pid) for pid in pids(tmp_path / "count"))
 
 
 def test_at_most_n_workers_run_at_once_and_n_run_when_there_is_work(tmp_path: Path) -> None:

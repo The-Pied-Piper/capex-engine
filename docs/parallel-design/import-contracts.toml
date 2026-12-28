@@ -841,7 +841,7 @@ ignored_imports = [
     "capex_engine.adapters.forecast.driven.yaml_preset_source -> yaml",
     "capex_engine.adapters.forecast.driven.yaml_preset_source -> importlib",
     "capex_engine.adapters.forecast.driven.worker_process_dispatcher -> subprocess",
-    "capex_engine.adapters.forecast.driven.worker_process_dispatcher -> concurrent",
+    "capex_engine.adapters.forecast.driven.worker_process_dispatcher -> threading",
     "capex_engine.adapters.forecast.driven.worker_process_dispatcher -> uuid",
     "capex_engine.adapters.forecast.driven.worker_process_dispatcher -> sys",
     "capex_engine.adapters.compute.driver.packet_worker -> sys",

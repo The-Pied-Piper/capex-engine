@@ -16,10 +16,10 @@ workers. A worker is started as `<python> -m <worker> <folder>`.
 from __future__ import annotations
 
 import subprocess
+import threading
 import uuid
 from collections import deque
 from collections.abc import Sequence
-from concurrent.futures import Future, ThreadPoolExecutor
 from typing import cast
 
 from capex_engine.adapters.forecast import packet_mapping
@@ -67,25 +67,21 @@ class WorkerProcessDispatcher:
         encoded = [m.encode("utf-8") for m in messages]
         answers: list[str] = [""] * len(encoded)
         waiting = deque(range(len(encoded)))
-        running: deque[tuple[int, subprocess.Popen[bytes], Future[tuple[bytes, bytes]]]] = deque()
-        # One thread for each running worker gives it its packet and reads both its pipes, so
-        # no worker blocks on a full pipe whatever the sizes (`communicate` does that).
-        with ThreadPoolExecutor(max_workers=self._workers) as pool:
-            try:
-                while waiting or running:
-                    while waiting and len(running) < self._workers:
-                        index = waiting.popleft()
-                        process = self._start()
-                        running.append(
-                            (index, process, pool.submit(process.communicate, encoded[index]))
-                        )
-                    index, process, done = running[0]
-                    answers[index] = _receive(process, *done.result())
-                    running.popleft()
-                    _finish(process)
-            finally:
-                for _, process, _ in running:
-                    _finish(process)
+        running: deque[_Worker] = deque()
+        try:
+            while waiting or running:
+                while waiting and len(running) < self._workers:
+                    index = waiting.popleft()
+                    worker = _Worker(index, self._start())
+                    running.append(worker)  # before its thread starts, so a failure kills it
+                    worker.begin(encoded[index])
+                head = running[0]
+                answers[head.index] = _receive(head.process, *head.output())
+                running.popleft()
+                _finish(head.process)
+        finally:
+            for worker in running:
+                _finish(worker.process)
         return answers
 
     def _start(self) -> subprocess.Popen[bytes]:
@@ -98,6 +94,37 @@ class WorkerProcessDispatcher:
             )
         except OSError as error:
             raise WorkComputingError(f"a worker process could not be started: {error}") from error
+
+
+class _Worker:
+    """A running worker process and the thread that gives it its packet and reads both its pipes
+    (`communicate`), so that it never blocks on a full pipe. A plain thread, not a pool: a pool
+    refuses new work once the main thread has finished, and a forecast may run in a thread."""
+
+    def __init__(self, index: int, process: subprocess.Popen[bytes]) -> None:
+        self.index = index
+        self.process = process
+        self._result: tuple[bytes, bytes] | None = None
+        self._thread = threading.Thread(target=self._run)
+        self._message = b""
+
+    def begin(self, message: bytes) -> None:
+        self._message = message
+        try:
+            self._thread.start()
+        except RuntimeError as error:
+            raise WorkComputingError(f"a worker could not be served: {error}") from error
+
+    def output(self) -> tuple[bytes, bytes]:
+        """The worker's standard output and standard error, once it has finished writing."""
+        self._thread.join()
+        return self._result if self._result is not None else (b"", b"")
+
+    def _run(self) -> None:
+        try:
+            self._result = self.process.communicate(self._message)
+        except (OSError, ValueError):
+            pass  # the pipes were closed under it (the worker was killed): no output
 
 
 def _receive(process: subprocess.Popen[bytes], answer: bytes, complaint: bytes) -> str:
