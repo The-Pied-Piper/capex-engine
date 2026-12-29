@@ -102,6 +102,9 @@ class CapexEvent:
     `cost_as_of`; inflation applies from that date. `quantity` identical units share one
     computation. `category` picks the layer-2 inflation, or only the economy when `None`.
     `origin` says which preset the event came from, or is `None` for a custom event.
+
+    The `lifetime` must be longer than zero: no probability at 0 days or less (a Weibull or a
+    lognormal has none; a certain lifetime of 0 days or less does).
     """
 
     id: str
@@ -122,3 +125,5 @@ class CapexEvent:
             )
         if self.quantity < 1:
             raise ValueError(f"CapexEvent.quantity must be at least 1, got {self.quantity}")
+        if self.lifetime.cdf(Duration(Decimal(0))) > 0.0:
+            raise ValueError(f"event {self.id!r}: lifetime must be longer than zero")
