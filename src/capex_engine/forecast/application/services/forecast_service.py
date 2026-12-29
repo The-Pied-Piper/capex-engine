@@ -52,9 +52,9 @@ class ForecastService(Forecasting):
 
         Raises `InputsRejectedError` (a `ValueError`) naming the event id and field for a
         repeated id and for whatever the domain rejects (a portfolio without events, a cost in
-        another currency, a lifetime of zero or less). Raises `ForecastFailedError` for a work unit that failed (a grid too
-        big, a stage result that could not be kept) and if work units could not be delivered or
-        answered. The run is ended in every case.
+        another currency, a lifetime of zero or less). Raises `ForecastFailedError` for a work
+        unit that failed (a grid too big, a stage result that could not be kept) and if work units
+        could not be delivered or answered. The run is ended in every case.
         """
         try:
             portfolio = self._resolve(draft)
