@@ -8,7 +8,7 @@ from capex_engine.base.families.weibull import Weibull
 from capex_engine.base.values import Currency, Duration, Money, Rate
 from capex_engine.distributions.weibull.forecast import WeibullFamily
 from capex_engine.forecast.domain.figures import Quantiles
-from capex_engine.forecast.domain.fitting import DistributionFamily, FamilyRegistry
+from capex_engine.forecast.domain.fitting import DistributionFamily
 
 YEARS = Duration.from_years
 
@@ -72,11 +72,11 @@ def test_rejects_wrong_types() -> None:
 
 def test_params_round_trip() -> None:
     w = Weibull(2.5, YEARS(9))
-    assert WeibullFamily().from_params(w.params()) == w
+    assert Weibull.from_params(w.params()) == w
 
 
 def test_from_params_rejects_bad_input() -> None:
-    f = WeibullFamily()
+    f = Weibull
     with pytest.raises(ValueError, match="'shape' and 'scale'"):
         f.from_params({"shape": 2.0})
     with pytest.raises(ValueError, match="'shape' and 'scale'"):
@@ -91,8 +91,6 @@ def test_family_name_and_protocols() -> None:
     assert Weibull(2.0, YEARS(1)).family == "weibull" == WeibullFamily().name
     assert isinstance(Weibull(2.0, YEARS(1)), Distribution)
     assert isinstance(WeibullFamily(), DistributionFamily)
-    registry = FamilyRegistry([WeibullFamily()])
-    assert "weibull" in registry
 
 
 @pytest.mark.parametrize(("shape", "years"), [(0.7, 3), (1.0, 8), (2.0, 10), (3.5, 15), (8.0, 25)])
@@ -207,7 +205,7 @@ def test_quantile_inverts_cdf_with_a_delay() -> None:
 
 
 def test_delay_params_round_trip_and_are_optional_in_from_params() -> None:
-    f = WeibullFamily()
+    f = Weibull
     w = _dishwasher()
     assert w.params()["delay"] == YEARS(1)
     assert f.from_params(w.params()) == w
@@ -222,11 +220,9 @@ def test_rejects_bad_delay() -> None:
     with pytest.raises(TypeError, match="delay"):
         Weibull(2.0, YEARS(10), 1.0)  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="delay must be a Duration"):
-        WeibullFamily().from_params({"shape": 2.0, "scale": YEARS(1), "delay": 1.0})
+        Weibull.from_params({"shape": 2.0, "scale": YEARS(1), "delay": 1.0})
     with pytest.raises(ValueError, match="delay must not be negative"):
-        WeibullFamily().from_params(
-            {"shape": 2.0, "scale": YEARS(1), "delay": Duration(Decimal(-1))}
-        )
+        Weibull.from_params({"shape": 2.0, "scale": YEARS(1), "delay": Duration(Decimal(-1))})
 
 
 def test_fit_quantiles_returns_delay_zero() -> None:

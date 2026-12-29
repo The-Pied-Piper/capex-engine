@@ -9,16 +9,17 @@ from capex_engine.distributions.weibull.numerics import WeibullKernel
 from capex_engine.forecast.domain.enums import Renewal
 
 
-def test_families_and_kernels_list_the_same_plugins() -> None:
-    assert sorted(registrations.families()) == ["dirac", "lognormal", "weibull"]
+def test_fitters_and_kernels_list_the_same_plugins() -> None:
+    assert sorted(f.name for f in registrations.fitters()) == ["dirac", "lognormal", "weibull"]
     registry = compute_registrations.kernels()
     assert isinstance(registry.get("dirac"), DiracKernel)
     assert isinstance(registry.get("lognormal"), LognormalKernel)
     assert isinstance(registry.get("weibull"), WeibullKernel)
 
 
-def test_each_call_builds_a_new_registry() -> None:
-    assert registrations.families() is not registrations.families()
+def test_each_call_builds_new_values() -> None:
+    assert registrations.fitters() is not registrations.fitters()
+    assert registrations.fitters()[0] is not registrations.fitters()[0]
     assert compute_registrations.kernels() is not compute_registrations.kernels()
 
 

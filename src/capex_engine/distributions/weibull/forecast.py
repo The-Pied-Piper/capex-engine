@@ -3,11 +3,9 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import Decimal
 
-from capex_engine.base.distribution import Distribution, Param
 from capex_engine.base.families.weibull import FAMILY, Weibull
 from capex_engine.base.values import Duration
 from capex_engine.forecast.domain.figures import Fit, Quantiles
@@ -28,10 +26,6 @@ class WeibullFamily:
     @property
     def name(self) -> str:
         return FAMILY
-
-    def from_params(self, params: Mapping[str, Param]) -> Distribution[Duration]:
-        """Build a Weibull from its named values. See `Weibull.from_params`."""
-        return Weibull.from_params(params)
 
     def fit_quantiles(self, q: Quantiles[Duration]) -> Fit[Weibull]:
         """Fit a Weibull to the P10, P50 and P90 lifetimes in `q`.

@@ -18,6 +18,7 @@ from capex_engine.compute.domain.periods import Period as ComputePeriod
 from capex_engine.compute.domain.results import PeriodTable
 from capex_engine.distributions.dirac.numerics import DiracKernel
 from capex_engine.distributions.weibull.numerics import WeibullKernel
+from capex_engine.forecast.application.ports.driver.forecasting import ForecastFailedError
 from capex_engine.forecast.domain.enums import Period, Renewal, Step, View
 from capex_engine.forecast.domain.events import CapexEvent
 from capex_engine.forecast.domain.forecast import PeriodDistribution, ReserveForecast
@@ -357,7 +358,7 @@ def test_repeated_event_ids_are_refused() -> None:
 
 
 def test_a_horizon_past_the_last_date_is_refused() -> None:
-    with pytest.raises(ValueError, match="last date"):
+    with pytest.raises(ForecastFailedError, match="last date"):
         forecast(
             portfolio(event()), settings(start=date(9999, 6, 1), horizon=days(4380)), kernels()
         )
@@ -739,10 +740,10 @@ def test_a_zero_trim_runs_and_stays_within_a_step_of_the_default() -> None:
 
 def test_a_trim_that_can_cut_more_than_the_tolerance_is_rejected_by_name() -> None:
     p = portfolio(event("a", quantity=10))
-    with pytest.raises(ValueError, match="tail_trim"):
+    with pytest.raises(ForecastFailedError, match="tail_trim"):
         forecast(p, settings(tail_tolerance=0.5, tail_trim=0.2), kernels())
     many = portfolio(event("a", quantity=100))
-    with pytest.raises(ValueError, match="tail_trim"):
+    with pytest.raises(ForecastFailedError, match="tail_trim"):
         forecast(many, settings(tail_tolerance=1e-3, tail_trim=1e-3), kernels())
     # a smaller trim on one unit is inside the limit (6e-4 is below 1e-3)
     forecast(portfolio(event("a")), settings(tail_tolerance=1e-3, tail_trim=1e-4), kernels())
@@ -759,7 +760,7 @@ def test_the_largest_accepted_trim_runs_and_a_larger_one_is_named_in_the_error()
         settings(tail_tolerance=tol, tail_trim=tol / 18, horizon=horizon),
         kernels(),
     )
-    with pytest.raises(ValueError, match="tail_trim"):
+    with pytest.raises(ForecastFailedError, match="tail_trim"):
         forecast(
             portfolio(event("a", lifetime=life, quantity=3)),
             settings(tail_tolerance=tol, tail_trim=1e-9, horizon=horizon),

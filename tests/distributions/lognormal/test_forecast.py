@@ -9,27 +9,25 @@ from capex_engine.base.families.lognormal import Lognormal
 from capex_engine.base.values import Duration, Rate
 from capex_engine.distributions.lognormal.forecast import LognormalFamily
 from capex_engine.forecast.domain.figures import Quantiles
-from capex_engine.forecast.domain.fitting import DistributionFamily, FamilyRegistry
+from capex_engine.forecast.domain.fitting import DistributionFamily
 
 Y = Duration.from_years
 
 
 def test_params_round_trip() -> None:
     ln = Lognormal(Y(8), 0.4)
-    assert LognormalFamily().from_params(ln.params()) == ln
+    assert Lognormal.from_params(ln.params()) == ln
     assert dict(ln.params()) == {"median": Y(8), "sigma": 0.4}
 
 
 def test_integer_sigma_is_accepted_from_params() -> None:
-    assert LognormalFamily().from_params({"median": Y(8), "sigma": 1}) == Lognormal(Y(8), 1.0)
+    assert Lognormal.from_params({"median": Y(8), "sigma": 1}) == Lognormal(Y(8), 1.0)
 
 
 def test_family_name_and_protocols() -> None:
     assert Lognormal(Y(8), 0.4).family == "lognormal" == LognormalFamily().name
     assert isinstance(Lognormal(Y(8), 0.4), Distribution)
     assert isinstance(LognormalFamily(), DistributionFamily)
-    registry = FamilyRegistry([LognormalFamily()])
-    assert "lognormal" in registry
 
 
 def test_cdf_is_half_at_the_median_and_zero_for_no_time() -> None:
@@ -101,18 +99,18 @@ def test_wrong_types_are_refused() -> None:
 )
 def test_from_params_needs_exactly_median_and_sigma(params: dict[str, float | Duration]) -> None:
     with pytest.raises(ValueError, match="median"):
-        LognormalFamily().from_params(params)
+        Lognormal.from_params(params)
 
 
 def test_from_params_checks_the_types() -> None:
     with pytest.raises(ValueError, match="Duration"):
-        LognormalFamily().from_params({"median": 8.0, "sigma": 0.4})
+        Lognormal.from_params({"median": 8.0, "sigma": 0.4})
     with pytest.raises(ValueError, match="number"):
-        LognormalFamily().from_params({"median": Y(8), "sigma": Y(1)})
+        Lognormal.from_params({"median": Y(8), "sigma": Y(1)})
     with pytest.raises(ValueError, match="number"):
-        LognormalFamily().from_params({"median": Y(8), "sigma": True})
+        Lognormal.from_params({"median": Y(8), "sigma": True})
     with pytest.raises(ValueError, match="sigma"):
-        LognormalFamily().from_params({"median": Y(8), "sigma": -1.0})
+        Lognormal.from_params({"median": Y(8), "sigma": -1.0})
 
 
 def _quantiles_of(ln: Lognormal) -> Quantiles[Duration]:

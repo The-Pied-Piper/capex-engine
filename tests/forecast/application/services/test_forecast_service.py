@@ -1,4 +1,5 @@
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from typing import Any
@@ -16,6 +17,10 @@ from capex_engine.forecast.application.inputs import (
     PortfolioDraft,
 )
 from capex_engine.forecast.application.ports.driven.work_computing import WorkComputingError
+from capex_engine.forecast.application.ports.driver.forecasting import (
+    ForecastFailedError,
+    InputsRejectedError,
+)
 from capex_engine.forecast.application.services.forecast_service import ForecastService
 from capex_engine.forecast.domain.enums import Renewal
 from capex_engine.forecast.domain.events import PresetOrigin, Source
@@ -117,7 +122,7 @@ def test_origin_passes_through() -> None:
 
 def test_a_repeated_event_id_is_named() -> None:
     draft = PortfolioDraft((draft_event("roof"), draft_event("hvac"), draft_event("roof")))
-    with pytest.raises(ValueError, match=r"event 'roof'.*\bid\b"):
+    with pytest.raises(InputsRejectedError, match=r"event 'roof'.*\bid\b"):
         service().forecast(draft, SETTINGS)
 
 
@@ -251,7 +256,7 @@ def test_the_run_is_ended_when_a_unit_fails() -> None:
             self.ended.append(run)
 
     work = Failing()
-    with pytest.raises(ValueError, match="stopped"):
+    with pytest.raises(ForecastFailedError, match="stopped"):
         ForecastService(work, DEFAULTS, 1).forecast(PortfolioDraft((draft_event(),)), SETTINGS)
     assert work.ended == ["run"]
     assert isinstance(work.units[0], Stage0Unit)
@@ -261,14 +266,14 @@ def test_the_run_is_ended_when_a_unit_fails() -> None:
 @pytest.mark.parametrize("batch", [0, 1, 2])
 def test_the_run_is_ended_when_the_workers_fail_and_the_error_is_theirs(batch: int) -> None:
     work = Scripted(fail_batch=batch, fail_end=True)
-    with pytest.raises(WorkComputingError, match="the workers are gone"):
+    with pytest.raises(ForecastFailedError, match="the workers are gone"):
         ForecastService(work, DEFAULTS, 2).forecast(two_events_draft(), SETTINGS)
     assert work.ended == work.begun
 
 
 def test_a_failed_end_is_an_error_when_the_forecast_itself_worked() -> None:
     work = Scripted(fail_end=True)
-    with pytest.raises(WorkComputingError, match="could not discard"):
+    with pytest.raises(ForecastFailedError, match="could not discard"):
         ForecastService(work, DEFAULTS, 2).forecast(two_events_draft(), SETTINGS)
 
 
@@ -281,7 +286,7 @@ def test_a_stage_1_unit_that_failed_stops_the_forecast_with_its_reason() -> None
             return results
 
     work = Stage1Fails()
-    with pytest.raises(ValueError, match="out of memory"):
+    with pytest.raises(ForecastFailedError, match="out of memory"):
         ForecastService(work, DEFAULTS, 2).forecast(two_events_draft(), SETTINGS)
     assert work.ended == work.begun
 
@@ -295,7 +300,7 @@ def test_a_stage_2_unit_that_failed_stops_the_forecast_with_its_reason() -> None
             return results
 
     work = Stage2Fails()
-    with pytest.raises(ValueError, match="bad table"):
+    with pytest.raises(ForecastFailedError, match="bad table"):
         ForecastService(work, DEFAULTS, 2).forecast(two_events_draft(), SETTINGS)
     assert work.ended == work.begun
 
@@ -312,3 +317,45 @@ def test_the_bundle_size_does_not_change_the_forecast_beyond_rounding() -> None:
         assert float(b.expected.amount) == pytest.approx(float(a.expected.amount), rel=1e-9)
         for (_, x), (_, y) in zip(a.table, b.table, strict=True):
             assert float(y.amount) == pytest.approx(float(x.amount), rel=1e-6, abs=1.0)
+
+
+def test_a_run_that_cannot_begin_is_a_failed_forecast() -> None:
+    class CannotBegin(Scripted):
+        def begin(self) -> str:
+            raise WorkComputingError("no folder")
+
+    with pytest.raises(ForecastFailedError, match="no folder"):
+        ForecastService(CannotBegin(), DEFAULTS, 2).forecast(two_events_draft(), SETTINGS)
+
+
+def test_the_port_errors_are_the_only_ones_a_caller_needs_to_handle() -> None:
+    assert issubclass(InputsRejectedError, ValueError)
+    assert not issubclass(ForecastFailedError, ValueError)
+    assert not issubclass(ForecastFailedError, WorkComputingError)
+
+
+def test_a_portfolio_without_events_is_rejected_before_a_run_begins() -> None:
+    work = Scripted()
+    with pytest.raises(InputsRejectedError, match="no events"):
+        ForecastService(work, DEFAULTS, 2).forecast(PortfolioDraft(()), SETTINGS)
+    assert work.begun == []
+
+
+def test_a_cost_in_another_currency_is_rejected_before_a_run_begins() -> None:
+    yen = Money(Decimal(1000), Currency("JPY"))
+    bad = PortfolioDraft((replace(draft_event("a"), cost=Dirac(yen)),))
+    work = Scripted()
+    with pytest.raises(InputsRejectedError, match="JPY"):
+        ForecastService(work, DEFAULTS, 2).forecast(bad, SETTINGS)
+    assert work.begun == []
+
+
+def test_a_faulty_answer_from_the_work_is_a_failed_forecast() -> None:
+    class Faulty(Scripted):
+        def compute(self, run: str, units: Sequence[Any]) -> tuple[Any, ...]:
+            raise ValueError("stage 0 gave the factors of a different number of assets")
+
+    work = Faulty()
+    with pytest.raises(ForecastFailedError, match="different number"):
+        ForecastService(work, DEFAULTS, 2).forecast(two_events_draft(), SETTINGS)
+    assert work.ended == work.begun

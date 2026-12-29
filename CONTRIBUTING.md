@@ -42,7 +42,7 @@ CI runs on Python 3.12 to 3.15 for pull requests targeting `main` and pushes to 
 
 ## Architecture rules
 
-`docs/architecture.md` is the design, and the import-linter contracts in `pyproject.toml` are its enforced copy. Change both in the same pull request as the code that changes the design. The package folders the contracts name exist as empty `__init__.py` files, so every contract resolves. The `numpy-contained` contract already ignores the plugin kernels' NumPy import. When a kernel first needs SciPy, add the matching `ignore_imports` line to the `scipy-contained` contract in the same pull request. import-linter fails on an ignore that matches nothing, which is why the SciPy line is not there yet.
+`docs/architecture.md` is the design, and the import-linter contracts in `pyproject.toml` are its enforced copy: the 92 contracts of `docs/parallel-design/import-contracts.toml`, which `tests/test_import_contracts.py` requires to be equal to the ones in `pyproject.toml`. Change the design, the contracts file and `pyproject.toml` in the same pull request as the code that changes them. The package folders the contracts name exist as empty `__init__.py` files, so every contract resolves, and a new module or package must be given a place by the contracts (several are closed to new modules on purpose). NumPy is allowed only in the compute domain and the numerics halves of the plugins (`numpy-only-in-compute-domain`), and SciPy nowhere (`no-scipy`). import-linter fails on an `ignore_imports` line that matches nothing, unless the contract sets `unmatched_ignore_imports_alerting = "none"`.
 
 ## Docstrings
 

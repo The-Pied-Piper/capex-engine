@@ -12,13 +12,25 @@ from capex_engine.forecast.domain.forecast import ReserveForecast
 from capex_engine.forecast.domain.settings import ForecastSettings
 
 
+class InputsRejectedError(ValueError):
+    """The hexagon rejects the inputs: a repeated event id, a portfolio without events, a cost in
+    another currency than the forecast's. The message names the event id and field."""
+
+
+class ForecastFailedError(Exception):
+    """The inputs were accepted but the forecast could not be computed: a work unit failed (a
+    grid too big, a stage result that could not be kept), or work units could not be delivered or
+    answered."""
+
+
 class Forecasting(Protocol):
     """Forecasts the spend of a portfolio."""
 
     def forecast(self, draft: PortfolioDraft, settings: ForecastSettings) -> ReserveForecast:
         """The spend distribution of `draft` per period and cumulatively.
 
-        Raises `ValueError` naming the event id and field for an input the hexagon rejects,
-        and for a work unit that failed (a grid too big).
+        Raises `InputsRejectedError` (a `ValueError`) naming the event id and field for an
+        input the hexagon rejects, and `ForecastFailedError` for a work unit that failed and if
+        work units could not be delivered or answered.
         """
         ...
