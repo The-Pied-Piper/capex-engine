@@ -23,10 +23,10 @@ from typing import Any
 import pytest
 
 from capex_engine.base.distribution import Distribution
+from capex_engine.base.lookup import build_distribution
 from capex_engine.base.values import Currency, Duration, Money
-from capex_engine.composition.forecast_factory import build_families, build_preset_catalog
+from capex_engine.composition.forecast_factory import build_preset_catalog
 from capex_engine.forecast.application.inputs import EventDraft, PortfolioDraft
-from capex_engine.forecast.domain.fitting import DistributionFamily
 from capex_engine.forecast.domain.forecast import ReserveForecast
 from capex_engine.forecast.domain.settings import ForecastSettings
 from tests.forecast_support import in_process_forecaster
@@ -41,15 +41,13 @@ REL_TOLERANCE = 1e-3
 
 
 def years(n: int) -> Distribution[Duration]:
-    """An age of exactly `n` years, built through the family registry like any caller does."""
-    ages: DistributionFamily[Duration] = build_families().get("dirac")
-    return ages.from_params({"value": Duration.from_years(n)})
+    """An age of exactly `n` years, built through the lookup like any caller does."""
+    return build_distribution("dirac", {"value": Duration.from_years(n)})
 
 
 def dollars(amount: int) -> Distribution[Money]:
     """A cost of exactly `amount` dollars."""
-    costs: DistributionFamily[Money] = build_families().get("dirac")
-    return costs.from_params({"value": Money(Decimal(amount), USD)})
+    return build_distribution("dirac", {"value": Money(Decimal(amount), USD)})
 
 
 def preset(preset_id: str, event_id: str, age: int, **edits: Any) -> EventDraft:

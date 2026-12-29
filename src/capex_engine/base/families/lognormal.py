@@ -80,4 +80,8 @@ class Lognormal:
             raise ValueError(f"lognormal median must be a Duration, got {type(median)}")
         if isinstance(sigma, bool) or not isinstance(sigma, int | float):
             raise ValueError(f"lognormal sigma must be a number, got {type(sigma)}")
-        return cls(median, float(sigma))
+        try:
+            number = float(sigma)
+        except OverflowError:
+            raise ValueError(f"lognormal sigma is too large to hold as a number: {sigma}") from None
+        return cls(median, number)

@@ -29,7 +29,9 @@ flowchart LR
       end
       fdom["forecast.domain<br/>events, settings, work units, breakdown, assembly, results, presets, figures, fitting"]
     end
+    apidto["api: dto<br/>request and response dataclasses"]
     subgraph fadapters[adapters.forecast]
+      fdriver["driver: request_adapter, preset_adapter, distribution_adapter"]
       fdriven["driven: worker_process_dispatcher, yaml_preset_source"]
       fmap["packet_mapping"]
     end
@@ -51,7 +53,10 @@ flowchart LR
     packs["packs<br/>general, rental, trucking (data)"]
     roots["composition<br/>forecast_registrations, forecast_factory, compute_registrations,<br/>compute_factory, worker_main, preset_packs"]
   end
-  caller --> dports
+  caller --> fdriver
+  fdriver --> apidto
+  fdriver --> dports
+  caller -. "notebook or test" .-> dports
   svc -. implements .-> dports
   svc --> drivenports
   svc --> fdom
@@ -81,12 +86,12 @@ flowchart LR
 ```
 
 - **Forecast application** (`forecast.application`) holds three **driver ports**, the three things a caller can do, and a service that implements each. The services are concrete classes that composition roots wire; callers hold the ports.
-  - `ports/driver/forecasting.py`: `Forecasting.forecast(draft: PortfolioDraft, settings: ForecastSettings) -> ReserveForecast`, implemented by `ForecastService(work: WorkComputing, defaults: Defaults, bundle_size: int)`. It resolves the draft into a domain `Portfolio`, filling every assumption the caller left empty from `Defaults`, begins a run on its `WorkComputing` driven port, has the domain break the work down into work units, gets each stage's units computed through the port (stage 0, then stage 1, then stage 2; see "The forecast side's work" below), has the domain assemble the forecast, and ends the run, also when the forecast fails. It holds that one port and does no I/O. `bundle_size` is how many assets go in one stage 1 work unit (the composition root gives it). It raises `ValueError` for what the domain rejects and for the reason of a work unit that failed, and `WorkComputingError` for units that could not be delivered or answered.
+  - `ports/driver/forecasting.py`: `Forecasting.forecast(draft: PortfolioDraft, settings: ForecastSettings) -> ReserveForecast`, implemented by `ForecastService(work: WorkComputing, defaults: Defaults, bundle_size: int)`. It resolves the draft into a domain `Portfolio`, filling every assumption the caller left empty from `Defaults`, begins a run on its `WorkComputing` driven port, has the domain break the work down into work units, gets each stage's units computed through the port (stage 0, then stage 1, then stage 2; see "The forecast side's work" below), has the domain assemble the forecast, and ends the run, also when the forecast fails. It holds that one port and does no I/O. `bundle_size` is how many assets go in one stage 1 work unit (the composition root gives it). The port declares its own errors in `ports/driver/forecasting.py`: `InputsRejectedError` (a `ValueError`) for what the domain rejects and for the reason of a work unit that failed, and `ForecastFailedError` for units that could not be delivered or answered (the service maps the driven port's `WorkComputingError` to it, so a caller of the port never meets a driven port's error).
   - `ports/driver/presets.py`: `Presets` (`packs() -> tuple[PackInfo, ...]`, `presets(pack) -> tuple[Preset, ...]` and `event_from(preset_id) -> EventDraft`) and `UnknownPresetError` (a `LookupError`), implemented by `PresetCatalog(source: PresetSource)`. `event_from` turns a preset into a draft the caller can edit; fields a preset doesn't cover (such as `current_age` and `quantity`) stay empty for `ForecastService` to fill. It looks the id up across all packs and raises `UnknownPresetError` when none has it. The draft's `id` is the preset id.
-  - `ports/driver/distributions.py`: `Distributions`, implemented by `DistributionCatalog(families: FamilyRegistry)`. `families()` lists the family names, `values_of(family)` gives the named values a family takes (`ValueSpec`: name, kinds, required), `build(family, values)` builds a distribution from named values, `write_out(distribution)` gives its family name and values (`WrittenDistribution`), and `fit(family, figures)` fits one to `Quantiles` (a `Fit`, or `None` for a family that can't be fitted, such as Dirac). The port names the general `Distribution`, never a family. Building and listing go through the shared base's lookup, fitting through the registry of forecast halves.
+  - `ports/driver/distributions.py`: `Distributions`, implemented by `DistributionCatalog(fitters)`, which takes the forecast halves of the families. `families()` lists the family names, `values_of(family)` gives the named values a family takes (`ValueSpec`: name, kinds, required), `build(family, values)` builds a distribution from named values, `write_out(distribution)` gives its family name and values (`WrittenDistribution`), and `fit(family, figures)` fits one to `Quantiles` (a `Fit`, or `None` for a family that can't be fitted, such as Dirac). The port names the general `Distribution`, never a family. Building and listing go through the shared base's lookup, fitting by family name through the forecast halves it is given.
   - `ports/driven/preset_source.py`: `PresetSource`, the driven port that supplies preset packs, like tax-engine's `JurisdictionSource`: `packs() -> tuple[PackInfo, ...]` and `presets(pack: str) -> tuple[Preset, ...]`. `ports/driven/work_computing.py` is the work port (below).
   - **Input types** (`inputs.py`): `EventDraft`, `InflationDraft` and `PortfolioDraft` mirror the domain types. `id`, `name`, `lifetime`, `cost` and `cost_as_of` are required; `current_age`, `quantity`, `renewal` and the inflation assumptions are optional, each with a fallback in `Defaults`. The domain never sees a draft or a default.
-- **Forecast domain** (`forecast.domain`) is pure calculation with no I/O, in pure Python and `Decimal`: events, `InflationModel`, `CategoryInflation`, portfolio, settings (`ForecastSettings`, `Period`, `View`, `Step`), `Renewal`, the preset origin an event carries (`PresetOrigin`, `Source`), the forecast types, presets (`Preset`, `PackInfo`), the work units, the work breakdown and the assembly. `figures` holds the published figures a distribution or preset was fitted from and what a fit returns (`Quantiles`, `Fit`, `FittedFrom`), apart from `fitting`, which holds the fitting logic (`DistributionFamily` and `FamilyRegistry`, the registry of the forecast halves, for fitting), so an adapter can import the figures without the logic. The value types, `Distribution` and `Param` are in the shared base; modules import them from there, since package files re-export nothing.
+- **Forecast domain** (`forecast.domain`) is pure calculation with no I/O, in pure Python and `Decimal`: events, `InflationModel`, `CategoryInflation`, portfolio, settings (`ForecastSettings`, `Period`, `View`, `Step`), `Renewal`, the preset origin an event carries (`PresetOrigin`, `Source`), the forecast types, presets (`Preset`, `PackInfo`), the work units, the work breakdown and the assembly. `figures` holds the published figures a distribution or preset was fitted from and what a fit returns (`Quantiles`, `Fit`, `FittedFrom`), apart from `fitting`, which holds the fitting logic (`DistributionFamily`, the protocol of the forecast half of a family, which fits), so an adapter can import the figures without the logic. The value types, `Distribution` and `Param` are in the shared base; modules import them from there, since package files re-export nothing.
 - **Shared base** (`capex_engine.base`) sits under both hexagons and imports nothing of the engine (see "The shared base" below).
 - **Compute hexagon** (`capex_engine.compute`; the design is [parallel-design.md](parallel-design.md)). It imports nothing of the forecast side: it takes its own requests (`compute.domain.requests`) and returns its own results (`compute.domain.results`), frozen values of text, numbers, dates, tuples, shared-base values and distributions (through the shared base's interface), with no grid and no array.
   - `compute.domain`: the three stages as entry functions in `pipeline.py` (`size_grids`, `price_assets`, `total_report_date`), and their parts: discretiser, FFT renewal, dollar mapping, convolution, quadrature over shared assumptions (`inflation_scenarios` takes the economy's distribution and the category offsets, no model type), and the pricing of cumulative spend by replacement date. It also defines `Grid`, `Pmf`, the `Kernel` protocol and `KernelRegistry`, which plugin kernels import, the time grid and reporting periods (`periods.py`), what stage 1 keeps (`stage_output.py`, which writes and reads its own bytes) and the key of a stage 1 result (`keys.py`, a `hashlib` hash of the request's content, the same in every process).
@@ -101,20 +106,87 @@ flowchart LR
 - **The forecast side's work** (ticket #106; the design is [parallel-design.md](parallel-design.md)). The forecast side breaks a forecast into work units, has them computed through a driven port, and assembles the answer. It imports nothing of the compute side, in either direction.
   - `forecast.domain.work_units`: the published values of the work port. `Stage0Unit`, `Stage1Unit` and `Stage2Unit`, each a frozen value of text, numbers, dates, tuples, shared-base values and distributions (through the shared base's interface), so a unit holds no grid and no array; and `Stage0Result`, `Stage1Result` and `Stage2Result`, which carry the figures or an `error`. A unit says everything the compute side needs (the assets, the inflation point, the dates, the settings, `tail_trim` included) and does not name its run: `compute` takes the run beside the units. A stage 2 unit names the stage 1 results it needs by the keys of their acknowledgements (`Stage1Part`). `WorkUnit[R]` ties a unit to the type of its result.
   - `forecast.domain.work_breakdown`: pure functions that decide the units. `stage0_unit` is one unit with every asset and the inflation. `stage1_units` is one unit for each inflation point and each bundle of `bundle_size` assets, point by point; it refuses a cost in another currency than the forecast's. `stage2_units` builds one unit for each view and report period from the stage 1 units and their acknowledgements; it refuses an acknowledgement without a key and a stage 1 money step that differs from stage 2's. `forecast.domain.assembly.assemble` builds and validates the `ReserveForecast` from the stage 2 results.
-  - `forecast.application.ports.driven.work_computing`: the **driven port for getting work units computed**. `begin()` gives a run id, `compute(run, units)` gives the result of each unit, in order, once all are done, and `end(run)` says the run is over. A calculation that fails comes back as a result with `error` set, and so does a packet the compute side found well formed but invalid (a version mismatch or a fault in a mapping): the service stops the forecast with a `ValueError` and still ends the run. The port's one error type, `WorkComputingError`, is for units that could not be delivered or answered at all. The port names only the work units.
+  - `forecast.application.ports.driven.work_computing`: the **driven port for getting work units computed**. `begin()` gives a run id, `compute(run, units)` gives the result of each unit, in order, once all are done, and `end(run)` says the run is over. A calculation that fails comes back as a result with `error` set, and so does a packet the compute side found well formed but invalid (a version mismatch or a fault in a mapping): the service stops the forecast with an `InputsRejectedError` and still ends the run. The port's one error type, `WorkComputingError`, is for units that could not be delivered or answered at all. The port names only the work units.
   - `adapters.forecast.packet_mapping`: library code that the forecast outbound adapters share. `to_packet(run, unit)` gives exactly one packet for one unit, `to_result(unit, answer)` gives one work unit result for one packet result (a `FailedPacketResult` becomes the unit's own kind of result with its `error`; a `Refusal` becomes a `WorkComputingError`), and `to_discard_packet(run)` is the end of a run. It decides nothing and never groups units. It imports no `packets.wire`, no lookup and nothing of the compute side.
   - `adapters.forecast.driven.worker_process_dispatcher.WorkerProcessDispatcher(python, worker, folder, workers)` implements the port. `begin()` makes a fresh random run id. For each batch, `compute` maps the units to packets, starts a worker process for each (`<python> -m <worker> <folder>`, with the standard library's `subprocess`; the worker's name is text, so the dispatcher never imports the compute side), at most `workers` at a time, sends each one packet as JSON on its standard input, reads the answer (one plain thread for each running worker (not a pool, which refuses new work once the main thread has finished) gives it its packet and reads both its pipes, so a worker that writes a lot to its standard error cannot block the run), checks its version (`wire.read_version`) before it decodes it, and maps it back. Every worker exits after its one packet, and no process keeps running between batches. A worker that dies, answers nothing, answers text that is not a result of this version, or refuses its packet is a `WorkComputingError`, and every process started is killed and waited for before `compute` returns or raises. `end(run)` sends the discard message to one more worker. The workers of a batch are waited for in the order they were started, so a slow first worker is waited for before a crashed later one is noticed.
   - `composition.forecast_factory.build_forecaster(workers=None, bundle_size=None, folder=None)` wires the dispatcher (the running interpreter, `capex_engine.composition.worker_main` as text, the folder, the workers), the registered defaults and the service. `workers` defaults to one fewer than the machine's cores (at least 1): the number of work packets that run at once, which changes the run time and never the answer. `bundle_size` defaults to 25 assets. `folder` defaults to `capex-engine-<user id>` under the system's temporary folder (`TMPDIR`, `TEMP` or `TMP`, else `/tmp`); the workers keep stage 1 results there for the length of a forecast and `end` removes them. The factory never imports the compute side, so a forecast host never loads NumPy (a test checks it).
   - In tests, `tests/forecast_support.py` has an in-process dispatcher that implements the port by calling the compute service through both mappings and the JSON text (it calls the compute driver port itself and uses no compute inbound adapter), in one process, so most tests spawn no worker. A family that only a test knows (a uniform inflation rate) cannot be written into a packet, since the shared base's lookup is fixed, so such a test runs the dispatcher without packets, turning each unit into the compute request field for field. The in-process dispatcher is the one place that imports both sides.
   - Stage 1 results are kept by the compute side's folder store, so `forecast()` needs a writable folder and a Python interpreter that can run `python -m capex_engine.composition.worker_main`. The old single-process path is gone: `ForecastRunner` and `StageForecastRunner` were removed, and the in-memory store is a test double (`tests/compute/memory_stage_store.py`).
-- **Forecast adapters.** Driven: `WorkerProcessDispatcher` and the forecast packet mapping (above), and `adapters.forecast.driven.yaml_preset_source.YamlPresetSource(roots)`, which implements `PresetSource`: it reads the pack folders it is given and builds distributions through the shared base's lookup (`build_distribution`). It imports the presets, events, enums and figures, never the fitting logic, and no plugin. The forecast driver adapters (a request adapter, a preset adapter and a distribution adapter in front of the three driver ports, each with its own plain request and response dataclasses) arrive with ticket #108; until then a caller holds the driver ports.
+- **Forecast adapters.** Driven: `WorkerProcessDispatcher` and the forecast packet mapping (above), and `adapters.forecast.driven.yaml_preset_source.YamlPresetSource(roots)`, which implements `PresetSource`: it reads the pack folders it is given and builds distributions through the shared base's lookup (`build_distribution`). It imports the presets, events, enums and figures, never the fitting logic, and no plugin. The forecast driver adapters are described under "Calling the engine from a service".
 - **Plugin packages:** `distributions/` (Dirac, Weibull, lognormal) and `packs/`, the equivalent of tax-engine's `jurisdictions/`. Each distribution plugin has two halves: a pure `forecast.py` (fitting and whatever else only the forecast side needs) and a vectorised `numerics.py` (the kernel). The distribution's definition is not in the plugin: it is in the shared base. Each pack is a Python package whose YAML ships as package data, and packs import nothing of the engine; how a pack plugs in is under "Preset packs".
 - **Composition roots** (`capex_engine.composition`) are the only code that builds objects and chooses adapters. There is one root for each hexagon and one for the worker process:
-  - `forecast_registrations` lists the forecast halves of the plugins and the packs and builds fresh values on every call, as tax-engine's `registrations.units()` does; the only module-level value is `PACKS`, an immutable `PresetPacks` (from `preset_packs`, the list of pack packages and their folders, `roots()`) of the pack packages, `PresetPacks((general, rental))`; a pack is listed once it ships its first `presets.yaml` (the adapter rejects a pack folder without one). `families() -> FamilyRegistry` maps a family name to the forecast half of the family (its `DistributionFamily`), used to fit; it is not how a distribution is built from a name (that is the shared base's lookup, a fixed table that no composition root fills). `defaults() -> Defaults` gives the fallback assumptions.
-  - `forecast_factory` wires the forecast hexagon: `build_forecaster(workers, bundle_size, folder) -> Forecasting` (above), `build_preset_catalog() -> Presets`, `build_distribution_catalog() -> Distributions` and `build_families() -> FamilyRegistry`. It never imports the compute side.
+  - `forecast_registrations` lists the forecast halves of the plugins and the packs and builds fresh values on every call, as tax-engine's `registrations.units()` does; the only module-level value is `PACKS`, an immutable `PresetPacks` (from `preset_packs`, the list of pack packages and their folders, `roots()`) of the pack packages, `PresetPacks((general, rental))`; a pack is listed once it ships its first `presets.yaml` (the adapter rejects a pack folder without one). `fitters()` gives the forecast half of every family (its `DistributionFamily`), which `DistributionCatalog` fits through by family name; it is not how a distribution is built from a name (that is the shared base's lookup, a fixed table that no composition root fills). `defaults() -> Defaults` gives the fallback assumptions.
+  - `forecast_factory` wires the forecast hexagon: `build_forecaster(workers, bundle_size, folder) -> Forecasting` (above), `build_preset_catalog() -> Presets`, `build_distribution_catalog() -> Distributions`, and `build_forecast_hexagon(workers, bundle_size, folder, work) -> ForecastHexagon`, which builds all of these and the three driver adapters in front of them and hands back the three adapters and the three ports. `build_forecaster` and `build_forecast_hexagon` take an optional `work: WorkComputing`; capex-service passes its AWS dispatcher there. It never imports the compute side.
   - `compute_registrations` lists the numerics half of each family and builds the `KernelRegistry`, which maps a family name to its vectorised CDF; `compute_factory.build_compute_service(store)` builds the compute service; `worker_main` starts a worker (above).
 
 There is no trace or text renderer. The explanations a user needs are structured data: each event's share of spend (`drivers` on the result) and each fitted distribution's misfit (the `Fit` a fitter returns, for the caller to show or act on).
+
+## Calling the engine from a service
+
+A host such as capex-service never touches a domain value. It receives a JSON POST, fills in a `ForecastRequest` (a simple frozen dataclass in `capex_engine.api.dto`, made of text, numbers and dates, with money in the currency's smallest unit), calls an adapter and reads the answer. Turning JSON into the dataclass is the host's job; there is no JSON in the engine's adapters.
+
+`composition.forecast_factory.build_forecast_hexagon()` builds the forecast hexagon and hands back three adapters, one in front of each driver port, and the three driver ports:
+
+| Adapter | In front of | Calls |
+| --- | --- | --- |
+| `RequestAdapter` | `Forecasting` | `forecast(request: ForecastRequest) -> ForecastResponse` |
+| `PresetAdapter` | `Presets` | `packs()`, `presets(pack)` and `event_entry(preset_id)`, which gives an `EventEntry` that goes straight into a `ForecastRequest` |
+| `DistributionAdapter` | `Distributions` | `families()`, `values_of(family)`, `check(distribution)`, `write_out(distribution)` and `fit(family, figures)` |
+
+The adapters convert and decide nothing: no defaults (a field that is not given is `None`, and the service fills it in), no unit conversion beyond the plain forms, no business rule. A distribution is a family name and named values, each with its kind (`number`, `duration`, `money` or `rate`); a duration is its days as text, money is its amount in the smallest unit as text with a currency code, and a rate is a number. Each value is checked by its own type as it is built. The request adapter gets each distribution from the shared base's lookup; the other two ask their ports. The three adapters are separate modules and never import each other, so the few conversion functions they need (a value as a dataclass, a dataclass as a value) are written in each that needs them.
+
+Two errors, defined beside the dataclasses, are all a host handles:
+
+- `InvalidRequestError` has a `field`, the path of the dataclass field at fault (`events[2].lifetime.values[0].number`, `settings.horizon_days`), and a `reason`. Its field is `request` when the forecast service rejects the inputs as a whole (a repeated event id, no events); the reason then names the event and the field. The preset adapter raises it for an unknown pack (`pack`) or preset (`preset_id`), and the distribution adapter for an unknown family (`family`), values a family rejects (`values`) or figures that cannot be fitted (`figures`).
+- `ForecastFailedError` is for a valid request whose forecast could not be computed (work could not be delivered or answered).
+
+An `EventEntry` does not carry where an event came from (a preset's origin): it changes no number, and the response does not echo it.
+
+A worked example. A host holds the three adapters from its main and, in its handler, builds a request and reads the response:
+
+```python
+from datetime import date
+
+from capex_engine.api.dto import (
+    DistributionDto,
+    EventEntry,
+    ForecastRequest,
+    NamedValueDto,
+    SettingsEntry,
+    ValueDto,
+)
+from capex_engine.composition.forecast_factory import build_forecast_hexagon
+
+hexagon = build_forecast_hexagon()  # in the host's main, once
+
+roof = EventEntry(
+    id="roof",
+    name="Roof",
+    lifetime=DistributionDto(
+        "weibull",
+        (
+            NamedValueDto("shape", ValueDto("number", number=3.0)),
+            NamedValueDto("scale", ValueDto("duration", text="2922")),  # days
+        ),
+    ),
+    cost=DistributionDto(
+        "dirac", (NamedValueDto("value", ValueDto("money", text="1000000", currency="USD")),)
+    ),  # 10,000.00 USD, in cents
+    cost_as_of=date(2030, 1, 1),
+)
+request = ForecastRequest(
+    events=(roof,),
+    settings=SettingsEntry(start=date(2030, 1, 1), horizon_days="1826", currency="USD"),
+)
+
+response = hexagon.request_adapter.forecast(request)
+last = response.cumulative[-1]  # spend from the start to the end of the forecast
+print(last.end, last.currency, last.expected)  # the mean, in cents, as text
+p95 = next(point for point in last.table if point.probability >= 0.95)
+print(p95.amount)  # a point of the table, in cents, as text
+```
+
+`tests/test_calling_from_a_service.py` runs this example. A notebook or a test may instead call `hexagon.forecasting.forecast(draft, settings)` with domain values.
 
 ## Package layout
 
@@ -128,7 +200,7 @@ capex_engine/
     lookup.py              build_distribution(), family_names(), family_values(): the fixed table of families
   forecast/                the forecast hexagon; imports nothing of the compute side
     domain/                enums, events, inflation, portfolio, settings, forecast, presets,
-                           figures (Quantiles, Fit, FittedFrom), fitting (DistributionFamily, FamilyRegistry),
+                           figures (Quantiles, Fit, FittedFrom), fitting (DistributionFamily),
                            work_units, work_breakdown, assembly (pure Python, Decimal)
     application/
       inputs.py            EventDraft, InflationDraft, PortfolioDraft, Defaults
@@ -154,8 +226,11 @@ capex_engine/
       numerics.py          WeibullKernel: vectorised CDF (NumPy only)
     lognormal/             forecast.py: LognormalFamily; numerics.py: LognormalKernel
   packets/                 dto.py: the packet and result dataclasses; wire.py: JSON, PACKET_VERSION, BASE_FINGERPRINT
+  api/                     dto.py: the request and response dataclasses of the three forecast driver adapters, and their errors
   adapters/
     forecast/driven/       worker_process_dispatcher.py: WorkerProcessDispatcher; yaml_preset_source.py: YamlPresetSource
+    forecast/driver/       request_adapter.py: RequestAdapter; preset_adapter.py: PresetAdapter;
+                           distribution_adapter.py: DistributionAdapter
     forecast/              packet_mapping.py: to_packet, to_result, to_discard_packet
     compute/driven/        folder_stage_store.py: FolderStageStore
     compute/driver/        packet_worker.py: PacketWorker
@@ -172,7 +247,7 @@ Every `__init__.py` is empty and nothing imports a bare package: an import names
 
 ## Dependency rules
 
-The enforced rules are the contracts of [docs/parallel-design/import-contracts.toml](parallel-design/import-contracts.toml), copied into `pyproject.toml`; a test (`tests/test_import_contracts.py`) checks that the two agree. Only the contracts and entries that name the packages of ticket #108 (`capex_engine.api` and `capex_engine.adapters.forecast.driver`) are left out of `pyproject.toml` until that ticket adds the packages. The skeleton checks that tested the file are in `docs/parallel-design/`. The table groups the contracts; each contract has an `id` and a `name` in the file.
+The enforced rules are the contracts of [docs/parallel-design/import-contracts.toml](parallel-design/import-contracts.toml), copied into `pyproject.toml`; a test (`tests/test_import_contracts.py`) checks that the two agree. `pyproject.toml` holds all 92 contracts of the file. The skeleton checks that tested the file are in `docs/parallel-design/`. The table groups the contracts; each contract has an `id` and a `name` in the file.
 
 | Group | What the contracts enforce |
 | --- | --- |
@@ -210,20 +285,15 @@ kinds_of(distribution) -> Mapping[str, Kind]   # NUMBER, DURATION, MONEY or RATE
 # forecast.domain.fitting
 class DistributionFamily[T](Protocol):
     name: str
-    def from_params(self, params: Mapping[str, Param]) -> Distribution[T]: ...
-    # Param = float | Duration | Money | Rate: always parsed domain values, never
-    # unit strings. Parsing "7.0y" or "25000 USD" is the YAML adapter's job, and
-    # the job of callers such as capex-service for wire data
     def fit_quantiles(self, q: Quantiles[T]) -> Fit[Distribution[T]] | None: ...
     # None when the family can't be fitted from quantiles (e.g. Dirac). Otherwise the fit is least
     # squares on ln(t) over the three quantiles, so the fitted P50 need not equal the one given, and
     # misfit is the RMS of ln(fitted/given) (0.0 exact, about 0.05 for 5% off), the same for every
     # family. Quantiles that aren't 0 < P10 < P50 < P90, finite and in float range, raise ValueError
 
-FamilyRegistry   # family name -> DistributionFamily (the forecast half); built in composition.forecast_registrations,
-                 # used to fit, and by callers that fit or parse
-                 # register(family), get(name); ValueError on a duplicate or unknown name.
-                 # Holds families of different T, so the caller states T on get()
+# Param = float | Duration | Money | Rate: always parsed domain values, never unit strings. Parsing
+# "7.0y" or "25000 USD" is the YAML adapter's job; for wire data the request adapter builds them
+# from the request dataclasses. A distribution is built from a name by the shared base's lookup.
 
 Fit[D](distribution: D, misfit: float)   # what a fitter returns
 Quantiles[T](p10: T, p50: T, p90: T)     # plain-language low / typical / high
@@ -275,7 +345,7 @@ ReplacementCounts(grid: Grid, at_least: NDArray)   # at_least[n - 1, i] = P(n or
                  # ValueError if first and later sit on different grids
 KernelRegistry   # family name -> Kernel, built in composition/compute_registrations.py, injected by the compute factory
                  # register(family, kernel), get(family); ValueError on a duplicate or unknown
-                 # family. Like FamilyRegistry, the caller states T on get()
+                 # family. The caller states T on get()
 
 # family definitions (capex_engine.base.families.<family>), each with a `from_params(params)`
 # classmethod that raises ValueError on missing, extra or wrongly typed values and checks the
@@ -293,8 +363,8 @@ Weibull(shape: float, scale: Duration, delay: Duration = Duration(0))   # lifeti
                           # A delay is a published fitting parameter, not a warranty
 Lognormal(median: Duration, sigma: float)
 
-# each family's DistributionFamily object exposes its fitter, so callers reach it
-# through the FamilyRegistry (build_families()) or the Distributions driver port, never by importing a plugin
+# each family's forecast half (DistributionFamily) is its fitter, which callers reach
+# through the Distributions driver port, never by importing a plugin
 ```
 
 ### The shared base
@@ -602,7 +672,7 @@ Do not build this until a source gives warranty lengths for an item that has a p
 | Inflation | Three layers: economy-wide (default Dirac 2%), category offsets, asset-specific via the cost distribution. One uncertain rate in v1; persistence over time later |
 | Distribution plugins | Every family is a plugin, Dirac included; the domain names none. Weibull and lognormal ship to prove the seam. The definition of each family is in the shared base; each plugin splits into a pure forecast half (fitting) and a vectorised numerics half |
 | Defaults | Callers send drafts; `Defaults` (an application type, built in forecast_registrations) fills empty assumptions in `ForecastService`. No assumption has a default in the domain |
-| Plugin wiring | Only `composition.forecast_registrations` and `composition.compute_registrations` import plugins. Registries (families in the first, kernels in the second) are built fresh there; `PACKS` is an immutable module-level list. The factories inject them, as in tax-engine. No global registries |
+| Plugin wiring | Only `composition.forecast_registrations` and `composition.compute_registrations` import plugins. The list of forecast halves (`fitters()`) in the first and the kernel registry in the second are built fresh there; `PACKS` is an immutable module-level list. The factories inject them, as in tax-engine. No global registries |
 | Cost | A distribution; presets use Dirac until there is data for a range |
 | Published lifetimes | Weibull parameters as printed; P10/P50/P90 fitted (misfit at most 0.05); two stated percentiles solved exactly; a survival table read at 90%, 50% and 10% still in service (form (c2), an estimate); an average, an opinion range or an assumed wide range (no published life) is an estimate. A range's ends are never silently read as P10 and P90 (see Preset packs) |
 | Lifetimes are time only | The engine has no miles input. A caller converts a mileage-based life with their own miles per year (years = miles / miles per year). A pack that converts source miles states the annual-miles assumption it used (see Preset packs) |

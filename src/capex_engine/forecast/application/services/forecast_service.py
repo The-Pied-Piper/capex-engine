@@ -12,7 +12,11 @@ from capex_engine.forecast.application.ports.driven.work_computing import (
     WorkComputing,
     WorkComputingError,
 )
-from capex_engine.forecast.application.ports.driver.forecasting import Forecasting
+from capex_engine.forecast.application.ports.driver.forecasting import (
+    ForecastFailedError,
+    Forecasting,
+    InputsRejectedError,
+)
 from capex_engine.forecast.domain.assembly import assemble
 from capex_engine.forecast.domain.events import CapexEvent
 from capex_engine.forecast.domain.forecast import ReserveForecast
@@ -41,22 +45,31 @@ class ForecastService(Forecasting):
     def forecast(self, draft: PortfolioDraft, settings: ForecastSettings) -> ReserveForecast:
         """The spend distribution of `draft` per period and cumulatively.
 
-        Raises `ValueError` naming the event id and field for a repeated id, for whatever the
-        domain rejects (a portfolio without events), and for the reason of a work unit that
-        failed (a grid too big). Raises `WorkComputingError` if work units could not be
-        delivered or answered. The run is ended in every case.
+        Raises `InputsRejectedError` (a `ValueError`) naming the event id and field for a
+        repeated id, for whatever the domain rejects (a portfolio without events), and for the
+        reason of a work unit that failed (a grid too big). Raises `ForecastFailedError` if work
+        units could not be delivered or answered. The run is ended in every case.
         """
-        portfolio = self._resolve(draft)
-        run = self._work.begin()
+        try:
+            portfolio = self._resolve(draft)
+        except ValueError as error:
+            raise InputsRejectedError(str(error)) from error
+        try:
+            run = self._work.begin()
+        except WorkComputingError as error:
+            raise ForecastFailedError(str(error)) from error
         try:
             forecast = self._compute(run, portfolio, settings)
-        except BaseException:
+        except BaseException as error:
             try:
                 self._work.end(run)
             except WorkComputingError:
                 pass  # the first error is the one to report
-            raise
-        self._work.end(run)
+            raise _declared(error) from error
+        try:
+            self._work.end(run)
+        except WorkComputingError as error:
+            raise ForecastFailedError(str(error)) from error
         return forecast
 
     def _compute(
@@ -113,3 +126,12 @@ class ForecastService(Forecasting):
             economy=self._defaults.economy_inflation if economy is None else economy,
             categories={c: CategoryInflation(o) for c, o in offsets.items()},
         )
+
+
+def _declared(error: BaseException) -> BaseException:
+    """The port's own error for `error`, or `error` itself if the port declares none for it."""
+    if isinstance(error, WorkComputingError):
+        return ForecastFailedError(str(error))
+    if isinstance(error, ValueError):
+        return InputsRejectedError(str(error))
+    return error

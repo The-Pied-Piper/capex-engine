@@ -116,4 +116,8 @@ class Weibull:
             raise ValueError(f"weibull scale must be a Duration, got {type(scale)}")
         if not isinstance(delay, Duration):
             raise ValueError(f"weibull delay must be a Duration, got {type(delay)}")
-        return cls(float(shape), scale, delay)
+        try:
+            number = float(shape)
+        except OverflowError:
+            raise ValueError(f"weibull shape is too large to hold as a number: {shape}") from None
+        return cls(number, scale, delay)

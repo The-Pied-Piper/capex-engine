@@ -17,21 +17,14 @@ from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 
+from capex_engine.base.lookup import build_distribution
 from capex_engine.base.values import Currency, Duration, Money
-from capex_engine.composition.forecast_factory import (
-    build_families,
-    build_forecaster,
-    build_preset_catalog,
-)
+from capex_engine.composition.forecast_factory import build_forecaster, build_preset_catalog
 from capex_engine.forecast.application.inputs import PortfolioDraft
-from capex_engine.forecast.domain.fitting import DistributionFamily
 from capex_engine.forecast.domain.settings import ForecastSettings
 
 USD = Currency("USD")
 settings = ForecastSettings(start=date(2027, 1, 1), horizon=Duration.from_years(10), currency=USD)
-# A single known value, no spread: an exact age or an exact cost.
-ages: DistributionFamily[Duration] = build_families().get("dirac")
-costs: DistributionFamily[Money] = build_families().get("dirac")
 
 catalog = build_preset_catalog()
 draft = catalog.event_from("rental.dishwasher")  # an EventDraft: an editable copy
@@ -42,7 +35,7 @@ copies the draft with what they know (`dataclasses.replace`), puts the drafts in
 `PortfolioDraft` and asks the forecaster:
 
 ```python
-nine_years = ages.from_params({"value": Duration.from_years(9)})
+nine_years = build_distribution("dirac", {"value": Duration.from_years(9)})
 dishwasher = replace(draft, id="unit-a.dishwasher", current_age=nine_years)
 forecast = build_forecaster().forecast(PortfolioDraft((dishwasher,)), settings)
 forecast.cumulative[-1].quantile(0.95)  # Money: the P95 reserve for 10 years
@@ -90,8 +83,8 @@ draft:
 roof = replace(
     catalog.event_from("rental.roof-asphalt-shingle-hail-states"),
     id="roof",
-    current_age=ages.from_params({"value": Duration.from_years(17)}),
-    cost=costs.from_params({"value": Money(Decimal(19500), USD)}),
+    current_age=build_distribution("dirac", {"value": Duration.from_years(17)}),
+    cost=build_distribution("dirac", {"value": Money(Decimal(19500), USD)}),
     cost_as_of=date(2026, 10, 1),
 )
 ```

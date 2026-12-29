@@ -3,12 +3,11 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import Decimal
 from statistics import NormalDist
 
-from capex_engine.base.distribution import Distribution, Param
+from capex_engine.base.distribution import Distribution
 from capex_engine.base.families.lognormal import FAMILY, Lognormal
 from capex_engine.base.values import Duration
 from capex_engine.forecast.domain.figures import Fit, Quantiles
@@ -29,10 +28,6 @@ class LognormalFamily:
     @property
     def name(self) -> str:
         return FAMILY
-
-    def from_params(self, params: Mapping[str, Param]) -> Distribution[Duration]:
-        """Build a Lognormal from its named values. See `Lognormal.from_params`."""
-        return Lognormal.from_params(params)
 
     def fit_quantiles(self, q: Quantiles[Duration]) -> Fit[Distribution[Duration]]:
         """Fit a Lognormal to the P10, P50 and P90 lifetimes in `q`.

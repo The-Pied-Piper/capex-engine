@@ -17,10 +17,10 @@ def test_the_lookup_lists_the_three_families() -> None:
 
 
 def test_every_family_in_the_lookup_has_both_plugin_halves_registered() -> None:
-    fitting = registrations.families()
+    fitting = {f.name for f in registrations.fitters()}
     kernels = compute_registrations.kernels()
     for name in family_names():
-        assert name in fitting, f"{name} has no forecast half in registrations.families()"
+        assert name in fitting, f"{name} has no forecast half in registrations.fitters()"
         assert name in kernels, f"{name} has no numerics half in compute_registrations.kernels()"
     assert sorted(fitting) == sorted(family_names())
     assert len(kernels) == len(family_names())
@@ -76,3 +76,17 @@ def test_kinds_of_names_the_kind_of_each_value() -> None:
     assert kinds_of(money) == {"value": Kind.MONEY}
     rate: Distribution[Rate] = build_distribution("dirac", {"value": Rate(Decimal("0.02"))})
     assert kinds_of(rate) == {"value": Kind.RATE}
+
+
+@pytest.mark.parametrize(
+    ("family", "params"),
+    [
+        ("weibull", {"shape": 10**400, "scale": Y(8)}),
+        ("lognormal", {"median": Y(8), "sigma": 10**400}),
+    ],
+)
+def test_a_number_too_large_for_a_float_is_a_value_error(
+    family: str, params: dict[str, object]
+) -> None:
+    with pytest.raises(ValueError, match="too large"):
+        build_distribution(family, params)  # type: ignore[arg-type]

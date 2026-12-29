@@ -15,10 +15,13 @@ from typing import Any
 import pytest
 
 from capex_engine.base.distribution import Distribution
+from capex_engine.base.lookup import build_distribution
 from capex_engine.base.values import Currency, Duration, Money
-from capex_engine.composition.forecast_factory import build_families, build_preset_catalog
+from capex_engine.composition.forecast_factory import (
+    build_distribution_catalog,
+    build_preset_catalog,
+)
 from capex_engine.forecast.application.inputs import EventDraft, PortfolioDraft
-from capex_engine.forecast.domain.fitting import DistributionFamily
 from capex_engine.forecast.domain.settings import ForecastSettings
 from tests.forecast_support import in_process_forecaster
 
@@ -74,8 +77,7 @@ PRESET_IDS = [p.id for p in build_preset_catalog().presets("rental")]
 
 
 def dirac(value: Duration) -> Distribution[Duration]:
-    family: DistributionFamily[Duration] = build_families().get("dirac")
-    return family.from_params({"value": value})
+    return build_distribution("dirac", {"value": value})
 
 
 def with_quantity_and_age(draft: EventDraft) -> EventDraft:
@@ -121,8 +123,7 @@ def test_every_fitted_preset_has_a_stated_misfit_bound() -> None:
 def test_a_fitted_lifetime_stays_close_to_its_published_percentiles(preset_id: str) -> None:
     preset = next(p for p in fitted_presets() if p.id == preset_id)
     quantiles = preset.origin.fitted_from["lifetime"]
-    family: DistributionFamily[Duration] = build_families().get(preset.lifetime.family)
-    fit = family.fit_quantiles(quantiles)
+    fit = build_distribution_catalog().fit(preset.lifetime.family, quantiles)
     assert fit is not None
     assert fit.misfit <= MAX_MISFIT[preset_id]
 
