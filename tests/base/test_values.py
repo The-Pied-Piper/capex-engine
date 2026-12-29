@@ -3,7 +3,7 @@ from decimal import Decimal
 
 import pytest
 
-from capex_engine.domain.model import DAYS_PER_YEAR, Currency, Duration, Money, Rate
+from capex_engine.base.values import DAYS_PER_YEAR, Currency, Duration, Money, Rate
 
 USD = Currency("USD")
 

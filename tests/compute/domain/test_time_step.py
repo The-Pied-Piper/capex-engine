@@ -47,7 +47,10 @@ import pytest
 
 from capex_engine.base.families.dirac import Dirac
 from capex_engine.base.families.weibull import Weibull
-from capex_engine.domain.model import ForecastSettings, Portfolio, ReserveForecast, Step
+from capex_engine.forecast.domain.enums import Step
+from capex_engine.forecast.domain.forecast import ReserveForecast
+from capex_engine.forecast.domain.portfolio import Portfolio
+from capex_engine.forecast.domain.settings import ForecastSettings
 from tests.compute.domain.monte_carlo import (
     LEVELS,
     Simulation,

@@ -7,7 +7,9 @@ from decimal import Decimal
 import numpy as np
 import pytest
 
+from capex_engine.base.distribution import Distribution, Param
 from capex_engine.base.families.dirac import Dirac
+from capex_engine.base.values import Currency, Money, Rate
 from capex_engine.compute.domain.discretiser import Lifetimes
 from capex_engine.compute.domain.dollars import AssetSpend, asset_spend, money_grid, spend_bound
 from capex_engine.compute.domain.grid import Grid, Unit
@@ -22,15 +24,7 @@ from capex_engine.compute.domain.quadrature import (
 )
 from capex_engine.compute.domain.renewal import replacement_counts
 from capex_engine.distributions.dirac.numerics import DiracKernel
-from capex_engine.domain.model import (
-    CategoryInflation,
-    Currency,
-    Distribution,
-    InflationModel,
-    Money,
-    Param,
-    Rate,
-)
+from capex_engine.forecast.domain.inflation import CategoryInflation, InflationModel
 
 TOL = 1e-9
 USD = Currency("USD")

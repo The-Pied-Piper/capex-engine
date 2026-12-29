@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 from capex_engine.base.distribution import Distribution, Param
 from capex_engine.base.families.dirac import FAMILY, Dirac, DiracValue
-from capex_engine.domain.model import Fit, Quantiles
+from capex_engine.forecast.domain.figures import Fit, Quantiles
 
 
 @dataclass(frozen=True, slots=True)

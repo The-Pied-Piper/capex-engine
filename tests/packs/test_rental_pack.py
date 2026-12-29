@@ -15,9 +15,11 @@ from pathlib import Path
 
 import pytest
 
-from capex_engine import registrations
-from capex_engine.domain.model import Currency, Duration, Money, Preset, Renewal
-from capex_engine.factory import build_preset_catalog
+from capex_engine.base.values import Currency, Duration, Money
+from capex_engine.composition import forecast_registrations as registrations
+from capex_engine.composition.forecast_factory import build_preset_catalog
+from capex_engine.forecast.domain.enums import Renewal
+from capex_engine.forecast.domain.presets import Preset
 
 ROOT = Path(__file__).parents[2]
 
@@ -43,17 +45,12 @@ def test_the_rental_pack_is_registered_and_loads() -> None:
     assert len(rental()) > 0
 
 
-def test_every_package_under_packs_is_in_the_packs_independent_contract() -> None:
+def test_the_packs_independent_contract_covers_every_pack_by_wildcard() -> None:
     config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     contract = next(
         c for c in config["tool"]["importlinter"]["contracts"] if c["id"] == "packs-independent"
     )
-    on_disk = {
-        f"capex_engine.packs.{folder.name}"
-        for folder in (ROOT / "src" / "capex_engine" / "packs").iterdir()
-        if (folder / "__init__.py").is_file()
-    }
-    assert set(contract["modules"]) == on_disk
+    assert contract["modules"] == ["capex_engine.packs.*"]
 
 
 def test_every_preset_is_in_one_category_with_like_new_renewal() -> None:

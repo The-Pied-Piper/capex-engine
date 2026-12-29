@@ -6,10 +6,14 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import Decimal
 
-from capex_engine.base.distribution import Param
+from capex_engine.base.distribution import Param, ValueSpec
+from capex_engine.base.kinds import Kind
 from capex_engine.base.values import Duration, Money, Rate
 
 FAMILY = "dirac"
+
+VALUES = (ValueSpec("value", (Kind.DURATION, Kind.MONEY, Kind.RATE)),)
+"""The named values the family takes."""
 
 type DiracValue = Duration | Money | Rate
 """What a Dirac can hold: a lifetime, a cost or a rate."""

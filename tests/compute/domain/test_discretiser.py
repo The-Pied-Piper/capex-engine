@@ -7,11 +7,12 @@ from decimal import Decimal
 import numpy as np
 import pytest
 
+from capex_engine.base.distribution import Distribution
+from capex_engine.base.values import Duration
 from capex_engine.compute.domain.discretiser import discretise_lifetimes
 from capex_engine.compute.domain.grid import Grid, Unit
 from capex_engine.compute.domain.kernel import KernelRegistry
 from capex_engine.compute.domain.pmf import Pmf
-from capex_engine.domain.model import Distribution, Duration
 
 TOL = 1e-9
 

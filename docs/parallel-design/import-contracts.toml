@@ -148,10 +148,10 @@ type = "forbidden"
 source_modules = ["capex_engine.forecast.application.ports.driven.work_computing"]
 forbidden_modules = ["capex_engine.forecast.domain", "capex_engine.forecast.application.inputs", "capex_engine.base"]
 allow_indirect_imports = true
-ignored_imports = [
+ignore_imports = [
     "capex_engine.forecast.application.ports.driven.work_computing -> capex_engine.forecast.domain.work_units",
 ]
-unmatched_ignored_imports_alerting = "none"
+unmatched_ignore_imports_alerting = "none"
 
 [[tool.importlinter.contracts]]
 id = "compute-port-names-published-values-only"
@@ -160,11 +160,11 @@ type = "forbidden"
 source_modules = ["capex_engine.compute.application.ports.driver"]
 forbidden_modules = ["capex_engine.compute.domain", "capex_engine.base"]
 allow_indirect_imports = true
-ignored_imports = [
+ignore_imports = [
     "capex_engine.compute.application.ports.driver.* -> capex_engine.compute.domain.requests",
     "capex_engine.compute.application.ports.driver.* -> capex_engine.compute.domain.results",
 ]
-unmatched_ignored_imports_alerting = "none"
+unmatched_ignore_imports_alerting = "none"
 
 [[tool.importlinter.contracts]]
 id = "store-port-plain"
@@ -186,9 +186,13 @@ source_modules = [
 ]
 forbidden_modules = ["*", "capex_engine.**"]
 as_packages = false
-ignored_imports = [
+ignore_imports = [
     "capex_engine.*.domain.* -> capex_engine.base.values",
     "capex_engine.forecast.domain.forecast -> capex_engine.forecast.domain.enums",
+    # added with ticket #107 (reasons in parallel-design.md): the forecast result's quantile
+    # lookup and its read-only copy of the drivers
+    "capex_engine.forecast.domain.forecast -> bisect", "capex_engine.forecast.domain.forecast -> decimal",
+    "capex_engine.forecast.domain.forecast -> types",
     # added with ticket #104: a stage 1 request carries what stage 0 found
     "capex_engine.compute.domain.requests -> capex_engine.compute.domain.results",
     "capex_engine.*.domain.* -> capex_engine.base.distribution",
@@ -198,7 +202,7 @@ ignored_imports = [
     "capex_engine.*.domain.* -> __future__", "capex_engine.*.domain.* -> collections",
     "capex_engine.base.** -> *", "capex_engine.base.** -> capex_engine.base.**",
 ]
-unmatched_ignored_imports_alerting = "none"
+unmatched_ignore_imports_alerting = "none"
 
 # ---- Adapters ----
 
@@ -209,7 +213,7 @@ type = "forbidden"
 source_modules = ["capex_engine.adapters"]
 forbidden_modules = ["capex_engine.forecast"]
 allow_indirect_imports = true
-ignored_imports = [
+ignore_imports = [
     "capex_engine.adapters.** -> capex_engine.forecast.application.ports.**",
     "capex_engine.adapters.forecast.packet_mapping -> capex_engine.forecast.domain.work_units",
     "capex_engine.adapters.forecast.driven.worker_process_dispatcher -> capex_engine.forecast.domain.work_units",
@@ -229,7 +233,7 @@ ignored_imports = [
     "capex_engine.adapters.forecast.driven.yaml_preset_source -> capex_engine.forecast.domain.enums",
     "capex_engine.adapters.forecast.driven.yaml_preset_source -> capex_engine.forecast.domain.figures",
 ]
-unmatched_ignored_imports_alerting = "none"
+unmatched_ignore_imports_alerting = "none"
 
 [[tool.importlinter.contracts]]
 id = "adapters-reach-compute-at-ports"
@@ -238,14 +242,14 @@ type = "forbidden"
 source_modules = ["capex_engine.adapters"]
 forbidden_modules = ["capex_engine.compute"]
 allow_indirect_imports = true
-ignored_imports = [
+ignore_imports = [
     "capex_engine.adapters.** -> capex_engine.compute.application.ports.**",
     "capex_engine.adapters.compute.packet_mapping -> capex_engine.compute.domain.requests",
     "capex_engine.adapters.compute.driver.packet_worker -> capex_engine.compute.domain.requests",
     "capex_engine.adapters.compute.driver.packet_worker -> capex_engine.compute.domain.results",
     "capex_engine.adapters.compute.packet_mapping -> capex_engine.compute.domain.results",
 ]
-unmatched_ignored_imports_alerting = "none"
+unmatched_ignore_imports_alerting = "none"
 
 [[tool.importlinter.contracts]]
 id = "forecast-adapters-never-touch-compute"
@@ -301,11 +305,11 @@ forbidden_modules = [
     "capex_engine.base",
 ]
 allow_indirect_imports = true
-ignored_imports = [
+ignore_imports = [
     "capex_engine.adapters.compute.driver.packet_worker -> capex_engine.compute.domain.requests",
     "capex_engine.adapters.compute.driver.packet_worker -> capex_engine.compute.domain.results",
 ]
-unmatched_ignored_imports_alerting = "none"
+unmatched_ignore_imports_alerting = "none"
 
 [[tool.importlinter.contracts]]
 id = "adapters-independent"
@@ -360,7 +364,7 @@ source_modules = [
 ]
 forbidden_modules = ["yaml"]
 allow_indirect_imports = true
-ignored_imports = ["capex_engine.adapters.forecast.driven.yaml_preset_source -> yaml"]
+ignore_imports = ["capex_engine.adapters.forecast.driven.yaml_preset_source -> yaml"]
 
 [[tool.importlinter.contracts]]
 id = "adapters-never-import-plugins"
@@ -442,6 +446,18 @@ forbidden_modules = [
     "capex_engine.composition.forecast_registrations", "capex_engine.composition.forecast_factory",
     "capex_engine.composition.preset_packs",
 ]
+
+[[tool.importlinter.contracts]]
+id = "worker-main-builds-the-compute-side"
+name = "The worker's main imports only the compute factory, the folder store and the packet worker, and no other adapter"
+type = "forbidden"
+source_modules = ["capex_engine.composition.worker_main"]
+forbidden_modules = [
+    "capex_engine.compute", "capex_engine.base", "capex_engine.packets",
+    "capex_engine.adapters.compute.packet_mapping", "capex_engine.adapters.forecast",
+    "capex_engine.distributions",
+]
+allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
 id = "forecast-roots-stay-forecast"
@@ -559,7 +575,7 @@ source_modules = [
 ]
 forbidden_modules = ["*"]
 allow_indirect_imports = true
-ignored_imports = [
+ignore_imports = [
     "capex_engine.** -> capex_engine.**",
     "capex_engine.adapters.*.packet_mapping -> dataclasses", "capex_engine.adapters.*.packet_mapping -> typing",
     "capex_engine.adapters.*.packet_mapping -> __future__", "capex_engine.adapters.*.packet_mapping -> collections",
@@ -568,7 +584,7 @@ ignored_imports = [
     "capex_engine.packets.* -> __future__", "capex_engine.packets.* -> collections",
     "capex_engine.packets.wire -> json",
 ]
-unmatched_ignored_imports_alerting = "none"
+unmatched_ignore_imports_alerting = "none"
 
 [[tool.importlinter.contracts]]
 id = "composition-shape"
@@ -585,7 +601,7 @@ type = "forbidden"
 source_modules = ["capex_engine.adapters"]
 forbidden_modules = ["capex_engine.base"]
 allow_indirect_imports = true
-ignored_imports = [
+ignore_imports = [
     "capex_engine.adapters.forecast.driven.yaml_preset_source -> capex_engine.base.values",
     "capex_engine.adapters.forecast.driven.yaml_preset_source -> capex_engine.base.kinds",
     "capex_engine.adapters.forecast.driven.yaml_preset_source -> capex_engine.base.distribution",
@@ -605,7 +621,7 @@ ignored_imports = [
     "capex_engine.adapters.*.packet_mapping -> capex_engine.base.distribution",
     "capex_engine.adapters.compute.packet_mapping -> capex_engine.base.lookup",
 ]
-unmatched_ignored_imports_alerting = "none"
+unmatched_ignore_imports_alerting = "none"
 
 [[tool.importlinter.contracts]]
 id = "only-dispatcher-touches-packets"
@@ -614,11 +630,11 @@ type = "forbidden"
 source_modules = ["capex_engine.adapters.forecast.driven"]
 forbidden_modules = ["capex_engine.packets", "capex_engine.adapters.forecast.packet_mapping"]
 allow_indirect_imports = true
-ignored_imports = [
+ignore_imports = [
     "capex_engine.adapters.forecast.driven.worker_process_dispatcher -> capex_engine.packets.*",
     "capex_engine.adapters.forecast.driven.worker_process_dispatcher -> capex_engine.adapters.forecast.packet_mapping",
 ]
-unmatched_ignored_imports_alerting = "none"
+unmatched_ignore_imports_alerting = "none"
 
 [[tool.importlinter.contracts]]
 id = "base-allow-list"
@@ -626,13 +642,13 @@ name = "The shared base imports only these standard-library modules"
 type = "forbidden"
 source_modules = ["capex_engine.base"]
 forbidden_modules = ["*"]
-ignored_imports = [
+ignore_imports = [
     "capex_engine.base.** -> dataclasses", "capex_engine.base.** -> decimal",
     "capex_engine.base.** -> enum", "capex_engine.base.** -> math", "capex_engine.base.** -> typing",
     "capex_engine.base.** -> __future__", "capex_engine.base.** -> collections",
     "capex_engine.base.** -> types", "capex_engine.base.** -> statistics",
 ]
-unmatched_ignored_imports_alerting = "none"
+unmatched_ignore_imports_alerting = "none"
 
 [[tool.importlinter.contracts]]
 id = "hexagon-allow-list"
@@ -641,7 +657,7 @@ type = "forbidden"
 source_modules = ["capex_engine.forecast", "capex_engine.compute", "capex_engine.distributions"]
 forbidden_modules = ["*"]
 allow_indirect_imports = true
-ignored_imports = [
+ignore_imports = [
     "capex_engine.** -> capex_engine.**",
     "capex_engine.forecast.** -> dataclasses", "capex_engine.forecast.** -> enum", "capex_engine.forecast.** -> typing",
     "capex_engine.compute.** -> dataclasses", "capex_engine.compute.** -> typing",
@@ -666,7 +682,7 @@ ignored_imports = [
     "capex_engine.forecast.domain.** -> calendar",
     "capex_engine.distributions.*.forecast -> statistics",
 ]
-unmatched_ignored_imports_alerting = "none"
+unmatched_ignore_imports_alerting = "none"
 
 [[tool.importlinter.contracts]]
 id = "base-families-independent"
@@ -691,10 +707,10 @@ type = "forbidden"
 source_modules = ["capex_engine.adapters.forecast.driven"]
 forbidden_modules = ["capex_engine.forecast.application.ports.driven.work_computing"]
 allow_indirect_imports = true
-ignored_imports = [
+ignore_imports = [
     "capex_engine.adapters.forecast.driven.worker_process_dispatcher -> capex_engine.forecast.application.ports.driven.work_computing",
 ]
-unmatched_ignored_imports_alerting = "none"
+unmatched_ignore_imports_alerting = "none"
 
 [[tool.importlinter.contracts]]
 id = "preset-port-only-for-yaml-adapter"
@@ -703,10 +719,10 @@ type = "forbidden"
 source_modules = ["capex_engine.adapters.forecast.driven"]
 forbidden_modules = ["capex_engine.forecast.application.ports.driven.preset_source"]
 allow_indirect_imports = true
-ignored_imports = [
+ignore_imports = [
     "capex_engine.adapters.forecast.driven.yaml_preset_source -> capex_engine.forecast.application.ports.driven.preset_source",
 ]
-unmatched_ignored_imports_alerting = "none"
+unmatched_ignore_imports_alerting = "none"
 
 [[tool.importlinter.contracts]]
 id = "forecast-driven-ports-shape"
@@ -801,14 +817,15 @@ source_modules = [
 ]
 forbidden_modules = ["capex_engine.forecast.domain"]
 allow_indirect_imports = true
-ignored_imports = [
+ignore_imports = [
     "capex_engine.forecast.application.ports.driver.forecasting -> capex_engine.forecast.domain.forecast",
+    "capex_engine.forecast.application.ports.driver.forecasting -> capex_engine.forecast.domain.settings",
     "capex_engine.forecast.application.ports.driver.distributions -> capex_engine.forecast.domain.figures",
     "capex_engine.forecast.application.ports.driver.presets -> capex_engine.forecast.domain.presets",
 
     "capex_engine.forecast.application.ports.driven.preset_source -> capex_engine.forecast.domain.presets",
 ]
-unmatched_ignored_imports_alerting = "none"
+unmatched_ignore_imports_alerting = "none"
 
 [[tool.importlinter.contracts]]
 id = "forecast-request-names-listed-values-only"
@@ -817,12 +834,12 @@ type = "forbidden"
 source_modules = ["capex_engine.forecast.application.inputs"]
 forbidden_modules = ["capex_engine.forecast.domain"]
 allow_indirect_imports = true
-ignored_imports = [
+ignore_imports = [
     "capex_engine.forecast.application.inputs -> capex_engine.forecast.domain.enums",
     "capex_engine.forecast.application.inputs -> capex_engine.forecast.domain.events",
     "capex_engine.forecast.application.inputs -> capex_engine.forecast.domain.settings",
 ]
-unmatched_ignored_imports_alerting = "none"
+unmatched_ignore_imports_alerting = "none"
 
 [[tool.importlinter.contracts]]
 id = "adapters-and-roots-allow-list"
@@ -834,17 +851,20 @@ source_modules = [
 ]
 forbidden_modules = ["*"]
 allow_indirect_imports = true
-ignored_imports = [
+ignore_imports = [
     "capex_engine.** -> capex_engine.**",
     "capex_engine.adapters.** -> typing", "capex_engine.adapters.** -> dataclasses",
     "capex_engine.adapters.** -> __future__", "capex_engine.adapters.** -> collections",
     "capex_engine.adapters.forecast.driven.yaml_preset_source -> yaml",
     "capex_engine.adapters.forecast.driven.yaml_preset_source -> importlib",
+    # added with ticket #107: reading dates, numbers and unit text from the pack files
+    "capex_engine.adapters.forecast.driven.yaml_preset_source -> datetime",
+    "capex_engine.adapters.forecast.driven.yaml_preset_source -> decimal",
+    "capex_engine.adapters.forecast.driven.yaml_preset_source -> re",
     "capex_engine.adapters.forecast.driven.worker_process_dispatcher -> subprocess",
     "capex_engine.adapters.forecast.driven.worker_process_dispatcher -> threading",
     "capex_engine.adapters.forecast.driven.worker_process_dispatcher -> uuid",
     "capex_engine.adapters.forecast.driven.worker_process_dispatcher -> sys",
-    "capex_engine.adapters.compute.driver.packet_worker -> sys",
     "capex_engine.adapters.forecast.driver.* -> datetime",
     "capex_engine.adapters.forecast.driver.* -> decimal",
     "capex_engine.adapters.compute.driven.folder_stage_store -> pathlib",
@@ -856,8 +876,10 @@ ignored_imports = [
     "capex_engine.composition.* -> __future__", "capex_engine.composition.* -> collections",
     "capex_engine.composition.* -> importlib", "capex_engine.composition.* -> os",
     "capex_engine.composition.* -> sys",
+    # added with ticket #107: the pack list holds the packs' modules
+    "capex_engine.composition.preset_packs -> types",
 ]
-unmatched_ignored_imports_alerting = "none"
+unmatched_ignore_imports_alerting = "none"
 
 # ---- third reviewer's additions ----
 [[tool.importlinter.contracts]]
@@ -870,12 +892,12 @@ source_modules = [
 ]
 forbidden_modules = ["capex_engine.base.lookup"]
 allow_indirect_imports = true
-ignored_imports = [
+ignore_imports = [
     "capex_engine.adapters.forecast.driven.yaml_preset_source -> capex_engine.base.lookup",
     "capex_engine.adapters.compute.packet_mapping -> capex_engine.base.lookup",
     "capex_engine.adapters.forecast.driver.request_adapter -> capex_engine.base.lookup",
 ]
-unmatched_ignored_imports_alerting = "none"
+unmatched_ignore_imports_alerting = "none"
 
 [[tool.importlinter.contracts]]
 id = "ports-never-import-lookup"
@@ -895,10 +917,10 @@ type = "forbidden"
 source_modules = ["capex_engine.forecast.application.ports.driven.preset_source"]
 forbidden_modules = ["capex_engine.forecast.domain", "capex_engine.forecast.application.inputs", "capex_engine.base"]
 allow_indirect_imports = true
-ignored_imports = [
+ignore_imports = [
     "capex_engine.forecast.application.ports.driven.preset_source -> capex_engine.forecast.domain.presets",
 ]
-unmatched_ignored_imports_alerting = "none"
+unmatched_ignore_imports_alerting = "none"
 
 # ---- fourth reviewer's additions ----
 
@@ -942,14 +964,16 @@ source_modules = [
 forbidden_modules = ["capex_engine.forecast.**"]
 as_packages = false
 allow_indirect_imports = true
-ignored_imports = [
+ignore_imports = [
     "capex_engine.forecast.domain.events -> capex_engine.forecast.domain.enums",
     "capex_engine.forecast.domain.settings -> capex_engine.forecast.domain.enums",
     "capex_engine.forecast.domain.presets -> capex_engine.forecast.domain.events",
     "capex_engine.forecast.domain.presets -> capex_engine.forecast.domain.enums",
     "capex_engine.forecast.domain.presets -> capex_engine.forecast.domain.figures",
+    # added with ticket #107: an event's preset origin names the figures it was fitted from
+    "capex_engine.forecast.domain.events -> capex_engine.forecast.domain.figures",
 ]
-unmatched_ignored_imports_alerting = "none"
+unmatched_ignore_imports_alerting = "none"
 
 # ---- sixth reviewer's additions ----
 [[tool.importlinter.contracts]]
@@ -959,10 +983,10 @@ type = "forbidden"
 source_modules = ["capex_engine.forecast"]
 forbidden_modules = ["capex_engine.base.lookup"]
 allow_indirect_imports = true
-ignored_imports = [
+ignore_imports = [
     "capex_engine.forecast.application.services.distribution_catalog -> capex_engine.base.lookup",
 ]
-unmatched_ignored_imports_alerting = "none"
+unmatched_ignore_imports_alerting = "none"
 
 [[tool.importlinter.contracts]]
 id = "halves-import-own-family-only"
@@ -971,12 +995,12 @@ type = "forbidden"
 source_modules = ["capex_engine.distributions", "capex_engine.composition"]
 forbidden_modules = ["capex_engine.base.families"]
 allow_indirect_imports = true
-ignored_imports = [
+ignore_imports = [
     "capex_engine.distributions.dirac.* -> capex_engine.base.families.dirac",
     "capex_engine.distributions.weibull.* -> capex_engine.base.families.weibull",
     "capex_engine.distributions.lognormal.* -> capex_engine.base.families.lognormal",
 ]
-unmatched_ignored_imports_alerting = "none"
+unmatched_ignore_imports_alerting = "none"
 
 # ---- the engine's own forecast inbound adapter (owner's decision, 2026-12-27) ----
 [[tool.importlinter.contracts]]
@@ -986,12 +1010,12 @@ type = "forbidden"
 source_modules = ["capex_engine.api.**"]
 forbidden_modules = ["*", "capex_engine.**"]
 as_packages = false
-ignored_imports = [
+ignore_imports = [
     "capex_engine.api.dto -> dataclasses", "capex_engine.api.dto -> datetime",
     "capex_engine.api.dto -> typing", "capex_engine.api.dto -> __future__",
     "capex_engine.api.dto -> collections",
 ]
-unmatched_ignored_imports_alerting = "none"
+unmatched_ignore_imports_alerting = "none"
 
 [[tool.importlinter.contracts]]
 id = "api-shape"
@@ -1035,12 +1059,12 @@ type = "forbidden"
 source_modules = ["capex_engine.adapters.forecast.driver"]
 forbidden_modules = ["capex_engine.api"]
 allow_indirect_imports = true
-ignored_imports = [
+ignore_imports = [
     "capex_engine.adapters.forecast.driver.request_adapter -> capex_engine.api.dto",
     "capex_engine.adapters.forecast.driver.preset_adapter -> capex_engine.api.dto",
     "capex_engine.adapters.forecast.driver.distribution_adapter -> capex_engine.api.dto",
 ]
-unmatched_ignored_imports_alerting = "none"
+unmatched_ignore_imports_alerting = "none"
 
 [[tool.importlinter.contracts]]
 id = "registrations-import-no-adapter"

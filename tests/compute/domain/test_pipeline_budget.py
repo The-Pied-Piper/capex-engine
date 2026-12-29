@@ -3,7 +3,7 @@
 import time
 from decimal import Decimal
 
-from capex_engine.domain.model import Currency, Money
+from capex_engine.base.values import Currency, Money
 from tests.compute.domain.pipeline_benchmark import run_portfolio
 
 BUDGET_SECONDS = 240.0

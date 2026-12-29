@@ -1,5 +1,5 @@
 """Composition root of the forecast hexagon: builds the forecast service and the worker-process
-dispatcher behind it.
+dispatcher behind it, the preset catalog and the distribution catalog.
 
 It never imports the compute side: the dispatcher names the worker entry point as text, so a
 forecast host does not load NumPy.
@@ -10,11 +10,18 @@ from __future__ import annotations
 import os
 import sys
 
-from capex_engine import registrations
 from capex_engine.adapters.forecast.driven.worker_process_dispatcher import (
     WorkerProcessDispatcher,
 )
-from capex_engine.application.services import ForecastService
+from capex_engine.adapters.forecast.driven.yaml_preset_source import YamlPresetSource
+from capex_engine.composition import forecast_registrations
+from capex_engine.forecast.application.ports.driver.distributions import Distributions
+from capex_engine.forecast.application.ports.driver.forecasting import Forecasting
+from capex_engine.forecast.application.ports.driver.presets import Presets
+from capex_engine.forecast.application.services.distribution_catalog import DistributionCatalog
+from capex_engine.forecast.application.services.forecast_service import ForecastService
+from capex_engine.forecast.application.services.preset_catalog import PresetCatalog
+from capex_engine.forecast.domain.fitting import FamilyRegistry
 
 WORKER_ENTRY_POINT = "capex_engine.composition.worker_main"
 """The module that starts a worker process, as text (`worker_main` is on the compute side)."""
@@ -46,7 +53,7 @@ def default_folder() -> str:
 
 def build_forecaster(
     *, workers: int | None = None, bundle_size: int | None = None, folder: str | None = None
-) -> ForecastService:
+) -> Forecasting:
     """A `ForecastService` that has worker processes compute its work units.
 
     `workers` is how many run at once (`default_workers()` if `None`), `bundle_size` how many
@@ -64,6 +71,24 @@ def build_forecaster(
     )
     return ForecastService(
         dispatcher,
-        registrations.defaults(),
+        forecast_registrations.defaults(),
         DEFAULT_BUNDLE_SIZE if bundle_size is None else bundle_size,
     )
+
+
+def build_families() -> FamilyRegistry:
+    """A new registry of the families that can fit distributions (the forecast halves)."""
+    return forecast_registrations.families()
+
+
+def build_preset_catalog() -> Presets:
+    """A `PresetCatalog` over every pack in `forecast_registrations.PACKS`.
+
+    Raises `PresetFileError` if a pack file is invalid.
+    """
+    return PresetCatalog(YamlPresetSource(forecast_registrations.PACKS.roots()))
+
+
+def build_distribution_catalog() -> Distributions:
+    """A `DistributionCatalog`: lists the families, builds, writes out and fits distributions."""
+    return DistributionCatalog(forecast_registrations.families())

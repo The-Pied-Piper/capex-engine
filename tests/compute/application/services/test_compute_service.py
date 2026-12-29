@@ -30,14 +30,12 @@ from capex_engine.compute.domain.requests import (
 )
 from capex_engine.compute.domain.results import AssetFactors, PeriodTable
 from capex_engine.distributions.dirac.numerics import DiracKernel
-from capex_engine.domain.model import (
-    CapexEvent,
-    ForecastSettings,
-    InflationModel,
-    Portfolio,
-    Renewal,
-    ReserveForecast,
-)
+from capex_engine.forecast.domain.enums import Renewal
+from capex_engine.forecast.domain.events import CapexEvent
+from capex_engine.forecast.domain.forecast import ReserveForecast
+from capex_engine.forecast.domain.inflation import InflationModel
+from capex_engine.forecast.domain.portfolio import Portfolio
+from capex_engine.forecast.domain.settings import ForecastSettings
 from tests.compute.domain import monte_carlo
 from tests.compute.support import RUN, START, USD, asset, inflation, run_stages, settings, years
 from tests.forecast_support import forecast

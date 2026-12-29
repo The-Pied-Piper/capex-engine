@@ -5,11 +5,13 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+from typing import cast
 
 import pytest
 
 from capex_engine.composition import forecast_factory
 from capex_engine.composition.forecast_factory import build_forecaster, default_workers
+from capex_engine.forecast.application.services.forecast_service import ForecastService
 
 
 def test_the_default_is_one_fewer_than_the_cores(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -24,7 +26,9 @@ def test_the_default_is_at_least_one(monkeypatch: pytest.MonkeyPatch, cores: int
 
 
 def test_the_caller_may_pass_another_number_of_workers_and_bundle_size() -> None:
-    forecaster = build_forecaster(workers=5, bundle_size=7, folder="somewhere")
+    forecaster = cast(
+        ForecastService, build_forecaster(workers=5, bundle_size=7, folder="somewhere")
+    )
     dispatcher = forecaster._work
     assert dispatcher._workers == 5  # type: ignore[attr-defined]
     assert dispatcher._command[-1] == "somewhere"  # type: ignore[attr-defined]
@@ -34,7 +38,7 @@ def test_the_caller_may_pass_another_number_of_workers_and_bundle_size() -> None
 
 def test_the_defaults_are_the_documented_ones(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("os.cpu_count", lambda: 4)
-    forecaster = build_forecaster()
+    forecaster = cast(ForecastService, build_forecaster())
     assert forecaster._work._workers == 3  # type: ignore[attr-defined]
     assert forecaster._bundle_size == forecast_factory.DEFAULT_BUNDLE_SIZE == 25
     assert forecaster._work._command[0] == sys.executable  # type: ignore[attr-defined]

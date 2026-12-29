@@ -7,10 +7,18 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import Decimal
 
-from capex_engine.base.distribution import Param
+from capex_engine.base.distribution import Param, ValueSpec
+from capex_engine.base.kinds import Kind
 from capex_engine.base.values import Duration
 
 FAMILY = "weibull"
+
+VALUES = (
+    ValueSpec("shape", (Kind.NUMBER,)),
+    ValueSpec("scale", (Kind.DURATION,)),
+    ValueSpec("delay", (Kind.DURATION,), required=False),
+)
+"""The named values the family takes."""
 
 
 @dataclass(frozen=True, slots=True)

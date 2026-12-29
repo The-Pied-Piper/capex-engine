@@ -10,11 +10,11 @@ from decimal import Decimal
 import pytest
 
 from capex_engine.adapters.forecast import packet_mapping
-from capex_engine.application.ports import WorkComputingError
 from capex_engine.base.families.dirac import Dirac
 from capex_engine.base.families.weibull import Weibull
 from capex_engine.base.values import Currency, Duration, Money, Rate
-from capex_engine.domain.model import work_units as wu
+from capex_engine.forecast.application.ports.driven.work_computing import WorkComputingError
+from capex_engine.forecast.domain import work_units as wu
 from capex_engine.packets import dto, wire
 
 USD = Currency("USD")

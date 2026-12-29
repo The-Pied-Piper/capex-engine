@@ -19,19 +19,19 @@ from pathlib import Path
 
 import pytest
 
-from capex_engine import registrations
 from capex_engine.adapters.forecast.driven.worker_process_dispatcher import (
     WorkerProcessDispatcher,
 )
-from capex_engine.application.inputs import EventDraft, InflationDraft, PortfolioDraft
-from capex_engine.application.ports import WorkComputingError
-from capex_engine.application.services import ForecastService
 from capex_engine.base.families.dirac import Dirac
 from capex_engine.base.families.weibull import Weibull
 from capex_engine.base.values import Currency, Duration, Money, Rate
+from capex_engine.composition import forecast_registrations as registrations
 from capex_engine.composition.forecast_factory import build_forecaster
-from capex_engine.domain.model import ForecastSettings
-from capex_engine.domain.model import work_units as wu
+from capex_engine.forecast.application.inputs import EventDraft, InflationDraft, PortfolioDraft
+from capex_engine.forecast.application.ports.driven.work_computing import WorkComputingError
+from capex_engine.forecast.application.services.forecast_service import ForecastService
+from capex_engine.forecast.domain import work_units as wu
+from capex_engine.forecast.domain.settings import ForecastSettings
 from tests.forecast_support import in_process
 from tests.packs.test_rental_examples import SETTINGS as RENTAL_SETTINGS
 from tests.packs.test_rental_examples import check_golden, owner_occupied
