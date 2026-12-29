@@ -24,6 +24,7 @@ from capex_engine.api.dto import (
     ForecastResponse,
     InflationEntry,
     InvalidRequestError,
+    NamedValueDto,
     PeriodDto,
     SettingsEntry,
     TablePointDto,
@@ -100,8 +101,14 @@ def _building[R](field: str, build: Callable[[], R]) -> R:
 
 
 def _draft(request: ForecastRequest) -> PortfolioDraft:
-    events = tuple(_event(f"events[{i}]", entry) for i, entry in enumerate(request.events))
+    _is("request", request, ForecastRequest)
+    events = tuple(
+        _event(f"events[{i}]", _is(f"events[{i}]", entry, EventEntry))
+        for i, entry in enumerate(_items("events", request.events))
+    )
     inflation = request.inflation
+    if inflation is not None:
+        _is("inflation", inflation, InflationEntry)
     return PortfolioDraft(
         events=events,
         **({} if inflation is None else {"inflation": _inflation("inflation", inflation)}),
@@ -153,8 +160,9 @@ def _inflation(path: str, entry: InflationEntry) -> InflationDraft:
         else _distribution(f"{path}.economy", entry.economy, Kind.RATE)
     )
     categories: dict[str, Distribution[Rate] | None] = {}
-    for i, item in enumerate(entry.categories):
+    for i, item in enumerate(_items(f"{path}.categories", entry.categories)):
         at = f"{path}.categories[{i}]"
+        _is(at, item, CategoryInflationDto)
         _text(f"{at}.category", item.category)
         if item.category in categories:
             raise InvalidRequestError(f"{at}.category", f"{item.category!r} is given twice")
@@ -170,6 +178,7 @@ def _offset(path: str, item: CategoryInflationDto) -> Distribution[Rate] | None:
 
 def _settings(entry: SettingsEntry) -> ForecastSettings:
     path = "settings"
+    _is(path, entry, SettingsEntry)
     currency = _building(f"{path}.currency", lambda: Currency(entry.currency))
     given: dict[str, Any] = {}
     if entry.report_period is not None:
@@ -177,7 +186,8 @@ def _settings(entry: SettingsEntry) -> ForecastSettings:
         given["report_period"] = _building(f"{path}.report_period", lambda: Period(period))
     if entry.views is not None:
         given["views"] = frozenset(
-            _view(f"{path}.views[{i}]", view) for i, view in enumerate(entry.views)
+            _view(f"{path}.views[{i}]", view)
+            for i, view in enumerate(_items(f"{path}.views", entry.views))
         )
     if entry.time_step is not None:
         time_step = entry.time_step
@@ -237,14 +247,18 @@ _SAMPLE: dict[Kind, Duration | Money | Rate] = {
 
 def _distribution[T](path: str, entry: DistributionDto, kind: Kind) -> Distribution[T]:
     """The distribution that `entry` writes, whose values are numbers or of `kind`."""
+    _is(path, entry, DistributionDto)
+    _text(f"{path}.family", entry.family)
     if entry.family not in family_names():
         known = ", ".join(family_names())
         raise InvalidRequestError(
             f"{path}.family", f"unknown family {entry.family!r}; known: {known}"
         )
     values: dict[str, Param] = {}
-    for i, item in enumerate(entry.values):
+    for i, item in enumerate(_items(f"{path}.values", entry.values)):
         at = f"{path}.values[{i}]"
+        _is(at, item, NamedValueDto)
+        _text(f"{at}.name", item.name)
         if item.name in values:
             raise InvalidRequestError(f"{at}.name", f"{item.name!r} is given twice")
         values[item.name] = _value(f"{at}.value", item.value)
@@ -272,6 +286,8 @@ _USED_BY_KIND: dict[str, tuple[str, ...]] = {
 
 def _value(path: str, value: ValueDto) -> Param:
     """The value that `value` writes; it checks that exactly the fields of its kind are given."""
+    _is(path, value, ValueDto)
+    _text(f"{path}.kind", value.kind)
     used = _USED_BY_KIND.get(value.kind)
     if used is None:
         known = ", ".join(_USED_BY_KIND)
@@ -296,6 +312,20 @@ def _value(path: str, value: ValueDto) -> Param:
     if value.kind == Kind.RATE.value:
         return _building(f"{path}.number", lambda: Rate.from_plain(number))
     return number
+
+
+def _is[T](path: str, value: object, kind: type[T]) -> T:
+    """`value`, if it is a `kind`; otherwise `InvalidRequestError` naming the field."""
+    if not isinstance(value, kind):
+        raise InvalidRequestError(path, f"must be a {kind.__name__}, got {type(value).__name__}")
+    return value
+
+
+def _items(path: str, value: object) -> tuple[Any, ...] | list[Any]:
+    """`value`, if it is a tuple (or list); otherwise `InvalidRequestError` naming the field."""
+    if not isinstance(value, tuple | list):
+        raise InvalidRequestError(path, f"must be a tuple, got {type(value).__name__}")
+    return value
 
 
 def _text(path: str, value: object) -> str:

@@ -40,6 +40,7 @@ class DistributionAdapter:
 
         Raises `InvalidRequestError` naming `family` if there is no such family.
         """
+        _text("family", family)
         try:
             specs = self._distributions.values_of(family)
         except ValueError as error:
@@ -68,14 +69,13 @@ class DistributionAdapter:
         Raises `InvalidRequestError` naming `family` for no such family, or `figures` for figures
         that cannot be fitted.
         """
+        _text("family", family)
         if family not in self._distributions.families():
             self.values_of(family)  # raises for the unknown family, with its message
-        try:
-            p10, p50, p90 = (
-                _param(f"figures.{name}", getattr(figures, name)) for name in ("p10", "p50", "p90")
-            )
-        except (AttributeError, TypeError) as error:
-            raise _malformed(error) from error
+        _is("figures", figures, QuantilesDto)
+        p10, p50, p90 = (
+            _param(f"figures.{name}", getattr(figures, name)) for name in ("p10", "p50", "p90")
+        )
         try:
             if (
                 isinstance(p10, Duration)
@@ -112,8 +112,14 @@ class DistributionAdapter:
             raise _malformed(error) from error
 
     def _build_checked(self, distribution: DistributionDto) -> Distribution[Never]:
+        _is("distribution", distribution, DistributionDto)
+        _text("family", distribution.family)
         values: dict[str, Param] = {}
+        if not isinstance(distribution.values, tuple | list):
+            raise InvalidRequestError("values", "must be a tuple")
         for i, item in enumerate(distribution.values):
+            _is(f"values[{i}]", item, NamedValueDto)
+            _text(f"values[{i}].name", item.name)
             if item.name in values:
                 raise InvalidRequestError(f"values[{i}].name", f"{item.name!r} is given twice")
             values[item.name] = _param(f"values[{i}].value", item.value)
@@ -134,6 +140,8 @@ def _malformed(error: Exception) -> InvalidRequestError:
 
 def _param(path: str, value: ValueDto) -> Param:
     """The value that `value` writes. Raises `InvalidRequestError` naming the field at fault."""
+    _is(path, value, ValueDto)
+    _text(f"{path}.kind", value.kind)
     kinds = {kind.value for kind in Kind}
     if value.kind not in kinds:
         raise InvalidRequestError(f"{path}.kind", f"unknown kind {value.kind!r}")
@@ -169,6 +177,17 @@ _USED = {
 
 def _field_of(kind: str) -> str:
     return "text" if kind in (Kind.DURATION.value, Kind.MONEY.value) else "number"
+
+
+def _is[T](path: str, value: object, kind: type[T]) -> T:
+    if not isinstance(value, kind):
+        raise InvalidRequestError(path, f"must be a {kind.__name__}, got {type(value).__name__}")
+    return value
+
+
+def _text(path: str, value: object) -> None:
+    if not isinstance(value, str):
+        raise InvalidRequestError(path, f"must be text, got {type(value).__name__}")
 
 
 def _need[T](path: str, name: str, given: T | None) -> T:

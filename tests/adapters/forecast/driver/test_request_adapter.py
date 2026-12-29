@@ -465,24 +465,33 @@ def with_cost_of(request: dto.ForecastRequest, minor: str) -> dto.ForecastReques
     )
 
 
-MALFORMED: list[tuple[str, Callable[[dto.ForecastRequest], Any]]] = [
-    ("lifetime-none", event(lifetime=None)),
-    ("cost-none", event(cost=None)),
-    ("values-none", event(lifetime=named(GOOD_WEIBULL, values=None))),
-    ("value-none", event(lifetime=with_value(GOOD_WEIBULL, 0, kind=["x"]))),
-    ("settings-none", lambda r: replace(r, settings=None)),  # type: ignore[arg-type]
-    ("events-none", lambda r: replace(r, events=None)),  # type: ignore[arg-type]
-    ("views-int", setting(views=5)),
-    ("categories-none", lambda r: replace(r, inflation=dto.InflationEntry(categories=None))),  # type: ignore[arg-type]
+MALFORMED: list[tuple[str, Callable[[dto.ForecastRequest], Any], str]] = [
+    ("lifetime-none", event(lifetime=None), "events[0].lifetime"),
+    ("cost-none", event(cost=None), "events[0].cost"),
+    ("values-none", event(lifetime=named(GOOD_WEIBULL, values=None)), "events[0].lifetime.values"),
+    (
+        "value-none",
+        event(lifetime=with_value(GOOD_WEIBULL, 0, kind=["x"])),
+        "events[0].lifetime.values[0].value.kind",
+    ),
+    ("settings-none", lambda r: replace(r, settings=None), "settings"),  # type: ignore[arg-type]
+    ("events-none", lambda r: replace(r, events=None), "events"),  # type: ignore[arg-type]
+    ("views-int", setting(views=5), "settings.views"),
+    (
+        "categories-none",
+        lambda r: replace(r, inflation=dto.InflationEntry(categories=None)),  # type: ignore[arg-type]
+        "inflation.categories",
+    ),
 ]
 
 
-@pytest.mark.parametrize(("name", "change"), MALFORMED, ids=[n for n, _ in MALFORMED])
-def test_a_field_of_the_wrong_type_is_invalid_request_not_a_python_error(
-    name: str, change: Callable[[dto.ForecastRequest], Any]
+@pytest.mark.parametrize(("name", "change", "field"), MALFORMED, ids=[n for n, _, _ in MALFORMED])
+def test_a_field_of_the_wrong_type_is_named_not_a_python_error(
+    name: str, change: Callable[[dto.ForecastRequest], Any], field: str
 ) -> None:
-    with pytest.raises(dto.InvalidRequestError):
+    with pytest.raises(dto.InvalidRequestError) as raised:
         RequestAdapter(in_process_forecaster()).forecast(change(REQUEST))
+    assert raised.value.field == field
 
 
 def test_an_error_from_the_work_keeps_its_own_cause() -> None:

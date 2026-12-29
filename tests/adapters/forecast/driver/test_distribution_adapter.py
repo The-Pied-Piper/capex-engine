@@ -209,13 +209,28 @@ def test_figures_that_cannot_be_fitted_are_invalid_request_naming_figures() -> N
     assert part.value.field == "figures.p50.text"
 
 
-def test_a_field_of_the_wrong_type_is_invalid_request_not_a_python_error() -> None:
-    bad: list[Any] = [
-        replace(weibull(), values=None),  # type: ignore[arg-type]
-        replace(weibull(), values=(dto.NamedValueDto("shape", None),)),  # type: ignore[arg-type]
+def test_a_field_of_the_wrong_type_is_named_not_a_python_error() -> None:
+    bad: list[tuple[Any, str]] = [
+        (replace(weibull(), values=None), "values"),  # type: ignore[arg-type]
+        (replace(weibull(), values=(dto.NamedValueDto("shape", None),)), "values[0].value"),  # type: ignore[arg-type]
+        (replace(weibull(), family=None), "family"),  # type: ignore[arg-type]
+        (None, "distribution"),
     ]
-    for given in bad:
-        with pytest.raises(dto.InvalidRequestError):
+    for given, field in bad:
+        with pytest.raises(dto.InvalidRequestError) as raised:
             adapter().check(given)
-    with pytest.raises(dto.InvalidRequestError):
+        assert raised.value.field == field
+    with pytest.raises(dto.InvalidRequestError) as raised:
         adapter().fit("weibull", dto.QuantilesDto(None, None, None))  # type: ignore[arg-type]
+    assert raised.value.field == "figures.p10"
+    with pytest.raises(dto.InvalidRequestError) as raised:
+        adapter().fit("weibull", None)  # type: ignore[arg-type]
+    assert raised.value.field == "figures"
+    for call in (adapter().values_of, lambda f: adapter().fit(f, support_figures())):
+        with pytest.raises(dto.InvalidRequestError) as raised:
+            call([])  # type: ignore[arg-type]
+        assert raised.value.field == "family"
+
+
+def support_figures() -> dto.QuantilesDto:
+    return figures(YEARS(4), YEARS(6), YEARS(9))
