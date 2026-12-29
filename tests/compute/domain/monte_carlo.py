@@ -28,7 +28,8 @@ paths: its tolerances hold under other seeds, so a changed stream gives differen
 agreeing paths.
 
 The test-only families at the end (a Weibull cost, uniform lifetimes and uniform rates) stand in
-for what the plugins lack: they give Dirac and Weibull lifetimes, certain costs and rates, and a
+for what the plugins lack: they give Dirac and Weibull lifetimes, certain costs and rates, a
+uniform rate (the registered `uniform-rate`, which the oracle does not sample) and a
 lognormal lifetime, which the oracle does not sample (it raises `ValueError`).
 """
 

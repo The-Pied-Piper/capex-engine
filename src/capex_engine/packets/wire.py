@@ -1,6 +1,6 @@
 """The byte form of the packets: JSON text, and the version number.
 
-A message is one JSON object, `{"version": 1, "type": "stage1", "body": {...}}`. The version is
+A message is one JSON object, `{"version": 2, "type": "stage1", "body": {...}}`. The version is
 a top-level field in every version, so a receiver reads it (`read_version`) before it decodes
 the body (`decode_packet`). Whatever can be checked from the text alone is refused here, as a
 `PacketRefused`: text that is not JSON, a missing or extra field, a value of the wrong JSON
@@ -19,12 +19,12 @@ from typing import Any, cast
 
 from capex_engine.packets import dto
 
-PACKET_VERSION = 1
+PACKET_VERSION = 2
 """The version of the packets and of the shared base behind them. Raise it when a packet or a
 result changes shape, or when the shared base changes a family name, a parameter name, a
 parameter kind or a validity rule."""
 
-BASE_FINGERPRINT = "3e26c4dcb0ecd3a9b27a330574965348e49c1006e6fea037c493e4efdf67e3ef"
+BASE_FINGERPRINT = "fe70b0c4e2bea4f1b0fb6a5b7a59f2e4c4fff123999b3683a60cdf8c19d52c00"
 """A fingerprint of the shared base's family names, parameter names and parameter kinds, kept
 beside the version number. A test compares it with the shared base, since this package may not
 import it. A change to a validity rule is not in it, and is caught in review."""

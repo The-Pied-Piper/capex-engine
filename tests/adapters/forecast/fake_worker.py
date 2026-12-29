@@ -9,8 +9,8 @@ workers leave for the test (`pids/<pid>`, `live/<pid>`, `widest.txt`).
 - `crash`: exits with code 3 after writing a complaint.
 - `empty`: exits cleanly without an answer.
 - `garbage`: answers text that is not JSON.
-- `refuse`: answers a refusal that speaks version 2.
-- `newer`: answers a stage 1 result in version 2.
+- `refuse`: answers a refusal that speaks version 3.
+- `newer`: answers a stage 1 result in version 3.
 - `count`: records how many workers are alive at once and answers every stage 1 packet.
 - `slowcrash`: the worker given the asset `crash` crashes, the others wait a long time (and must
   be killed).
@@ -25,7 +25,7 @@ from pathlib import Path
 
 from capex_engine.composition import worker_main
 
-STAGE1_ANSWER = '{"version":1,"type":"stage1_result","body":{"key":"k","error":null}}'
+STAGE1_ANSWER = '{"version":2,"type":"stage1_result","body":{"key":"k","error":null}}'
 
 
 def main(folder: str) -> int:
@@ -50,9 +50,9 @@ def main(folder: str) -> int:
     if mode == "garbage":
         sys.stdout.write("this is not json")
     elif mode == "refuse":
-        sys.stdout.write('{"version":2,"type":"refusal","body":{"reason":"too new for me"}}')
+        sys.stdout.write('{"version":3,"type":"refusal","body":{"reason":"too new for me"}}')
     elif mode == "newer":
-        sys.stdout.write(STAGE1_ANSWER.replace('"version":1', '"version":2'))
+        sys.stdout.write(STAGE1_ANSWER.replace('"version":2', '"version":3'))
     elif mode == "count":
         live = parent / "live"
         live.mkdir(exist_ok=True)

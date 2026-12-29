@@ -34,7 +34,7 @@ START = date(2030, 1, 1)
 class _UniformRate:
     """Stand-in uncertain rate, spread evenly over [low, high] a year."""
 
-    family = "uniform-rate"
+    family = "test-uniform-rate"
 
     def __init__(self, low: float, high: float) -> None:
         self.low, self.high = low, high
@@ -56,7 +56,7 @@ class _UniformRateKernel:
 def kernels() -> KernelRegistry:
     registry = KernelRegistry()
     registry.register("dirac", DiracKernel())
-    registry.register("uniform-rate", _UniformRateKernel())
+    registry.register("test-uniform-rate", _UniformRateKernel())
     return registry
 
 

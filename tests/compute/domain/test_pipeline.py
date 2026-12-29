@@ -483,7 +483,7 @@ def test_money_is_in_the_currencys_own_units() -> None:
 def test_scenarios_are_blended_by_weight() -> None:
     # an uncertain rate: the expected spend is the average over the scenarios, exact in the mean
     class Uniform:
-        family = "uniform-rate"
+        family = "test-uniform-rate"
 
         def cdf(self, x: Rate) -> float:
             return float(min(Decimal(1), max(Decimal(0), (x - Decimal("0.01")) / Decimal("0.04"))))
@@ -499,7 +499,7 @@ def test_scenarios_are_blended_by_weight() -> None:
             return Pmf(grid, np.diff(cdf, prepend=0.0))
 
     registry = kernels()
-    registry.register("uniform-rate", UniformKernel())
+    registry.register("test-uniform-rate", UniformKernel())
     uncertain = Portfolio((event(),), InflationModel(economy=Uniform(), categories={}))
     result = forecast(uncertain, settings(inflation_points=4), registry)
     t = 1825 / 365.25

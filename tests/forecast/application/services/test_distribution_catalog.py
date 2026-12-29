@@ -21,7 +21,7 @@ def catalog() -> Distributions:
 
 
 def test_the_catalog_lists_every_family_sorted() -> None:
-    assert catalog().families() == ("dirac", "lognormal", "weibull")
+    assert catalog().families() == ("dirac", "lognormal", "uniform-rate", "weibull")
     assert catalog().families() == family_names()
 
 
@@ -34,6 +34,10 @@ def test_the_values_each_family_needs() -> None:
     assert catalog().values_of("lognormal") == (
         ValueSpec("median", (Kind.DURATION,)),
         ValueSpec("sigma", (Kind.NUMBER,)),
+    )
+    assert catalog().values_of("uniform-rate") == (
+        ValueSpec("low", (Kind.RATE,)),
+        ValueSpec("high", (Kind.RATE,)),
     )
     assert catalog().values_of("dirac") == (
         ValueSpec("value", (Kind.DURATION, Kind.MONEY, Kind.RATE)),
@@ -58,6 +62,8 @@ def test_every_value_spec_matches_what_the_family_builds_from() -> None:
     for family in family_names():
         specs = family_values(family)
         required = {s.name: samples[s.kinds[0]] for s in specs if s.required}
+        if family == "uniform-rate":  # the ends must differ
+            required["high"] = Rate("0.05")
         built: Distribution[Duration] = catalog().build(family, required)
         assert built.family == family
         assert set(built.params()) >= set(required)

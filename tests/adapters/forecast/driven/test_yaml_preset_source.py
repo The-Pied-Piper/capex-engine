@@ -152,7 +152,7 @@ def test_unknown_family(tmp_path: Path) -> None:
         "'trucking.engine-overhaul'",
         "field 'lifetime.family'",
         "'gamma'",
-        "dirac, lognormal, weibull",
+        "dirac, lognormal, uniform-rate, weibull",
     )
 
 

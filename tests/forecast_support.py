@@ -6,7 +6,7 @@ driver port through the forecast-side mapping, the JSON text and the compute-sid
 worker process would, so what it computes is what a worker would. It uses no compute inbound
 adapter: it calls the driver port itself.
 
-A family that exists only in a test (a uniform inflation rate, say) is not in the shared base's
+A family that exists only in a test (the oracle's Weibull cost, say) is not in the shared base's
 lookup and cannot be written into a packet. For such a portfolio the dispatcher is built with
 `through_packets=False`: it then turns each unit into the compute request field for field, in
 this file, and calls the driver port directly. `forecast()` picks the way by the families the

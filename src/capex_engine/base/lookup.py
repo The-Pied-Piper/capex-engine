@@ -13,7 +13,7 @@ from types import MappingProxyType
 from typing import Never, cast
 
 from capex_engine.base.distribution import Distribution, Param, ValueSpec
-from capex_engine.base.families import dirac, lognormal, weibull
+from capex_engine.base.families import dirac, lognormal, uniform_rate, weibull
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,6 +28,7 @@ _FAMILIES: Mapping[str, _Entry] = MappingProxyType(
     {
         dirac.FAMILY: _Entry(dirac.Dirac.from_params, dirac.VALUES),
         lognormal.FAMILY: _Entry(lognormal.Lognormal.from_params, lognormal.VALUES),
+        uniform_rate.FAMILY: _Entry(uniform_rate.UniformRate.from_params, uniform_rate.VALUES),
         weibull.FAMILY: _Entry(weibull.Weibull.from_params, weibull.VALUES),
     }
 )
