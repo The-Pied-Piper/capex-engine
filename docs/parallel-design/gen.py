@@ -64,7 +64,7 @@ M = {
  # the forecast side's plain request and response dataclasses
  "api.dto": ["dataclasses", "datetime", "typing"],
  # adapters and their mappings
- "adapters.forecast.driver.request_adapter": [".api.dto", ".forecast.application.ports.driver.forecasting", ".forecast.application.inputs", ".forecast.domain.events", ".forecast.domain.settings", ".forecast.domain.enums", ".forecast.domain.forecast", ".base.values", ".base.distribution", ".base.lookup"],
+ "adapters.forecast.driver.request_adapter": [".api.dto", ".forecast.application.ports.driver.forecasting", ".forecast.application.inputs", ".forecast.domain.events", ".forecast.domain.settings", ".forecast.domain.enums", ".forecast.domain.forecast", ".base.values", ".base.distribution", ".base.kinds", ".base.lookup"],
  "adapters.forecast.driver.preset_adapter": [".api.dto", ".forecast.application.ports.driver.presets", ".forecast.application.inputs", ".forecast.domain.presets", ".forecast.domain.events", ".forecast.domain.enums", ".forecast.domain.figures", ".base.values", ".base.distribution", ".base.kinds"],
  "adapters.forecast.driver.distribution_adapter": [".api.dto", ".forecast.application.ports.driver.distributions", ".forecast.domain.figures", ".base.values", ".base.distribution", ".base.kinds"],
  "adapters.forecast.driven.yaml_preset_source": ["yaml", "importlib", "re", "datetime", "decimal", ".forecast.application.ports.driven.preset_source", ".forecast.domain.presets", ".forecast.domain.events", ".forecast.domain.enums", ".forecast.domain.figures", ".base.lookup", ".base.values"],

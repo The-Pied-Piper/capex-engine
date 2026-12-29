@@ -41,7 +41,11 @@ class InvalidRequestError(Exception):
 
 
 class ForecastFailedError(Exception):
-    """The request was valid but the forecast could not be computed."""
+    """The forecast could not be computed: a work unit failed, or work could not be delivered.
+
+    A work unit can fail on a mistake in the request that only it finds, such as a horizon past
+    the last date.
+    """
 
 
 # ---- values and distributions ----

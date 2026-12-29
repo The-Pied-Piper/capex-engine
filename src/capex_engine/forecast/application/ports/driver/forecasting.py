@@ -19,7 +19,7 @@ class InputsRejectedError(ValueError):
 
 class ForecastFailedError(Exception):
     """The inputs were accepted but the forecast could not be computed: a work unit failed (a
-    grid too big, a folder that can't be written), or work units could not be delivered or
+    grid too big, a stage result that could not be kept), or work units could not be delivered or
     answered."""
 
 

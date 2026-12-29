@@ -323,6 +323,14 @@ INVALID: list[tuple[str, Callable[[dto.ForecastRequest], dto.ForecastRequest], s
     ),
     ("id-not-text", event(id=5), "events[0].id"),
     ("category-not-text", event(category=5), "events[0].category"),
+    (
+        "inflation-category-not-text",
+        lambda r: replace(
+            r,
+            inflation=dto.InflationEntry(categories=(dto.CategoryInflationDto(5),)),  # type: ignore[arg-type]
+        ),
+        "inflation.categories[0].category",
+    ),
     ("cost-as-of-datetime", event(cost_as_of=datetime(2030, 1, 1)), "events[0].cost_as_of"),
     ("start-datetime", setting(start=datetime(2030, 1, 1)), "settings.start"),
     (
