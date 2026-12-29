@@ -2,7 +2,7 @@
 
 The `Distribution` protocol and `Param` live in the shared base (`capex_engine.base`), and the
 figures a fit starts from and returns (`Quantiles`, `Fit`) in `figures`. The domain names no
-family: Dirac, Weibull and lognormal are plugins whose forecast halves satisfy
+family: Dirac, Weibull, lognormal and uniform rate are plugins whose forecast halves satisfy
 `DistributionFamily`, are listed by `composition.forecast_registrations` and are reached by name
 through `DistributionCatalog.fit`. Building a distribution from a family name is
 `capex_engine.base.lookup`.
