@@ -8,7 +8,8 @@ import pytest
 from capex_engine.base.distribution import Distribution, Param
 from capex_engine.base.values import Currency, Duration, Money
 from capex_engine.forecast.domain.enums import Renewal
-from capex_engine.forecast.domain.figures import PresetOrigin, Quantiles, Source
+from capex_engine.forecast.domain.events import PresetOrigin, Source
+from capex_engine.forecast.domain.figures import Quantiles
 from capex_engine.forecast.domain.presets import PackInfo, Preset
 
 SOURCE = Source("ATRI 2025", "https://example.com/atri", date(2026, 11, 20))

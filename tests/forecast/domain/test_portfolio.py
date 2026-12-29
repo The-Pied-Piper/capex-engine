@@ -9,8 +9,7 @@ import pytest
 from capex_engine.base.distribution import Distribution, Param
 from capex_engine.base.values import Currency, Duration, Money, Rate
 from capex_engine.forecast.domain.enums import Renewal
-from capex_engine.forecast.domain.events import CapexEvent
-from capex_engine.forecast.domain.figures import PresetOrigin, Source
+from capex_engine.forecast.domain.events import CapexEvent, PresetOrigin, Source
 from capex_engine.forecast.domain.inflation import CategoryInflation, InflationModel
 from capex_engine.forecast.domain.portfolio import Portfolio
 

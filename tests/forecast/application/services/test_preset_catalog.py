@@ -10,7 +10,7 @@ from capex_engine.base.values import Currency, Duration, Money
 from capex_engine.forecast.application.ports.driver.presets import UnknownPresetError
 from capex_engine.forecast.application.services.preset_catalog import PresetCatalog
 from capex_engine.forecast.domain.enums import Renewal
-from capex_engine.forecast.domain.figures import PresetOrigin, Source
+from capex_engine.forecast.domain.events import PresetOrigin, Source
 from capex_engine.forecast.domain.presets import PackInfo, Preset
 
 

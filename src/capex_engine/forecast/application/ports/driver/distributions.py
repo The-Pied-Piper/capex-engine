@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from types import MappingProxyType
 from typing import Never, Protocol
 
 from capex_engine.base.distribution import Distribution, Param, ValueSpec
@@ -20,6 +21,10 @@ class WrittenDistribution:
 
     family: str
     values: Mapping[str, Param]
+
+    def __post_init__(self) -> None:
+        # A read-only copy, so changing the caller's dict afterwards can't change this value.
+        object.__setattr__(self, "values", MappingProxyType(dict(self.values)))
 
 
 class Distributions(Protocol):

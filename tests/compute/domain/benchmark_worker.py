@@ -22,7 +22,7 @@ from tests.compute.domain.pipeline_benchmark import UniformRate, kernels
 
 def main(folder: str) -> int:
     families = dict(lookup._FAMILIES)
-    families["uniform-rate"] = lambda params: UniformRate(0.0, 0.06)
+    families["uniform-rate"] = lookup._Entry(lambda params: UniformRate(0.0, 0.06), ())
     lookup._FAMILIES = MappingProxyType(families)
     PacketWorker(ComputeService(kernels(), FolderStageStore(folder))).run(
         sys.stdin.buffer, sys.stdout

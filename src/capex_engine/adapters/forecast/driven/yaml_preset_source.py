@@ -16,13 +16,8 @@ from capex_engine.base.lookup import build_distribution, family_names
 from capex_engine.base.values import CategoryId, Currency, Duration, Money
 from capex_engine.forecast.application.ports.driven.preset_source import PresetSource
 from capex_engine.forecast.domain.enums import Renewal
-from capex_engine.forecast.domain.figures import (
-    ASSUMPTIONS,
-    FittedFrom,
-    PresetOrigin,
-    Quantiles,
-    Source,
-)
+from capex_engine.forecast.domain.events import ASSUMPTIONS, PresetOrigin, Source
+from capex_engine.forecast.domain.figures import FittedFrom, Quantiles
 from capex_engine.forecast.domain.presets import PackInfo, Preset
 
 PRESETS_FILE = "presets.yaml"

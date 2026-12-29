@@ -838,8 +838,6 @@ ignore_imports = [
     "capex_engine.forecast.application.inputs -> capex_engine.forecast.domain.enums",
     "capex_engine.forecast.application.inputs -> capex_engine.forecast.domain.events",
     "capex_engine.forecast.application.inputs -> capex_engine.forecast.domain.settings",
-    # added with ticket #107: an event draft carries the preset origin, which lives in figures
-    "capex_engine.forecast.application.inputs -> capex_engine.forecast.domain.figures",
 ]
 unmatched_ignore_imports_alerting = "none"
 
@@ -972,7 +970,7 @@ ignore_imports = [
     "capex_engine.forecast.domain.presets -> capex_engine.forecast.domain.events",
     "capex_engine.forecast.domain.presets -> capex_engine.forecast.domain.enums",
     "capex_engine.forecast.domain.presets -> capex_engine.forecast.domain.figures",
-    # added with ticket #107: the preset origin moved into figures, and events carry it
+    # added with ticket #107: an event's preset origin names the figures it was fitted from
     "capex_engine.forecast.domain.events -> capex_engine.forecast.domain.figures",
 ]
 unmatched_ignore_imports_alerting = "none"

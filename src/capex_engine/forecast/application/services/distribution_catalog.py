@@ -39,4 +39,7 @@ class DistributionCatalog(Distributions):
 
     def fit[T](self, family: str, figures: Quantiles[T]) -> Fit[Distribution[T]] | None:
         fitter: DistributionFamily[T] = self._families.get(family)
-        return fitter.fit_quantiles(figures)
+        try:
+            return fitter.fit_quantiles(figures)
+        except (AttributeError, TypeError) as error:
+            raise ValueError(f"cannot fit {family!r} to these figures: {error}") from error

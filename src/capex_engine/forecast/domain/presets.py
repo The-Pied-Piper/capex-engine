@@ -8,7 +8,7 @@ from datetime import date
 from capex_engine.base.distribution import Distribution
 from capex_engine.base.values import CategoryId, Duration, Money, Rate
 from capex_engine.forecast.domain.enums import Renewal
-from capex_engine.forecast.domain.figures import PresetOrigin
+from capex_engine.forecast.domain.events import PresetOrigin
 
 
 @dataclass(frozen=True, slots=True)

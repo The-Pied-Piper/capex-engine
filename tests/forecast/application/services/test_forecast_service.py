@@ -18,7 +18,7 @@ from capex_engine.forecast.application.inputs import (
 from capex_engine.forecast.application.ports.driven.work_computing import WorkComputingError
 from capex_engine.forecast.application.services.forecast_service import ForecastService
 from capex_engine.forecast.domain.enums import Renewal
-from capex_engine.forecast.domain.figures import PresetOrigin, Source
+from capex_engine.forecast.domain.events import PresetOrigin, Source
 from capex_engine.forecast.domain.inflation import CategoryInflation
 from capex_engine.forecast.domain.portfolio import Portfolio
 from capex_engine.forecast.domain.settings import ForecastSettings
