@@ -15,6 +15,7 @@ portfolio is the one of `tests.compute.domain.pipeline_benchmark`):
 - `certain`: 100 assets, certain inflation rate;
 - `uncertain16`: 100 assets, an uncertain rate, 16 inflation points.
 
+`--money-step 3000` sets the money step in dollars (the default is the automatic step).
 `--workers` is a number (real worker processes, that many at a time, bundles of 25 assets) or
 `in-process` (the units run one after the other in this process: the reference for the answers).
 It prints the wall time, the CPU time of this process and of its workers, the peak memory of this
@@ -35,6 +36,7 @@ import tempfile
 import threading
 import time
 from collections.abc import Sequence
+from decimal import Decimal
 
 from capex_engine.adapters.forecast.driven.worker_process_dispatcher import (
     WorkerProcessDispatcher,
@@ -42,7 +44,7 @@ from capex_engine.adapters.forecast.driven.worker_process_dispatcher import (
 from capex_engine.application.ports.work_computing import WorkComputing
 from capex_engine.application.services import ForecastService
 from capex_engine.composition.forecast_factory import DEFAULT_BUNDLE_SIZE
-from capex_engine.domain.model import Duration, ForecastSettings, ReserveForecast, View
+from capex_engine.domain.model import Duration, ForecastSettings, Money, ReserveForecast, View
 from capex_engine.domain.model import work_units as wu
 from tests.compute.domain import pipeline_benchmark as pb
 from tests.forecast_support import defaults, in_process, to_draft
@@ -134,7 +136,7 @@ def _tree_rss_mb(root: int) -> float:
     return total * os.sysconf("SC_PAGE_SIZE") / 2**20
 
 
-def run(case: str, workers: str) -> dict[str, object]:
+def run(case: str, workers: str, money_step: str | None = None) -> dict[str, object]:
     assets, uncertain, points = CASES[case]
     registry = pb.kernels()
     portfolio = pb.build_portfolio(assets, uncertain)
@@ -142,7 +144,7 @@ def run(case: str, workers: str) -> dict[str, object]:
         start=pb.START,
         horizon=Duration.from_years(pb.YEARS),
         currency=pb.USD,
-        money_step=None,
+        money_step=None if money_step is None else Money(Decimal(money_step), pb.USD),
         tail_tolerance=pb.TOLERANCE,
         inflation_points=points,
         views=frozenset(View),
@@ -178,12 +180,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--case", choices=sorted(CASES), required=True)
     parser.add_argument("--workers", required=True, help="a number, or in-process")
+    parser.add_argument("--money-step", default=None, help="in dollars (default: automatic)")
     args = parser.parse_args()
     print(
         f"machine: {os.cpu_count()} CPUs, {platform.machine()}, {platform.system()}, "
-        f"Python {platform.python_version()}; case {args.case}, workers {args.workers}"
+        f"Python {platform.python_version()}; case {args.case}, workers {args.workers}, money step {args.money_step or 'automatic'}"
     )
-    for name, value in run(args.case, args.workers).items():
+    for name, value in run(args.case, args.workers, args.money_step).items():
         print(f"{name}: {value}")
 
 
