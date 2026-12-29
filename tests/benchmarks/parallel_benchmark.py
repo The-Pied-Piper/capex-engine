@@ -17,13 +17,18 @@ portfolio is the one of `tests.compute.domain.pipeline_benchmark`):
 
 `--money-step 3000` sets the money step in dollars (the default is the automatic step).
 `--workers` is a number (real worker processes, that many at a time, bundles of 25 assets) or
-`in-process` (the units run one after the other in this process: the reference for the answers).
+`in-process` (the units run one after the other in this process, straight into the compute
+service without packets: the reference for the answers). The workers are the test worker
+`tests.compute.domain.benchmark_worker`, the real packet worker plus the uniform inflation
+rate that only a test knows.
+
 It prints the wall time, the CPU time of this process and of its workers, the peak memory of this
 process, the peak memory of the largest single worker, the peak of the whole process tree's
-resident memory (this process and its workers, summed, sampled every 50 ms from /proc; Linux only),
-the number of work units of each stage, and a digest of the forecast's numbers. The digest is
-a SHA-256 of every table entry of every period and view: it is the same at every worker count if
-the answers match.
+resident memory (this process and its workers, summed, sampled every 50 ms from /proc; Linux
+only), the same two peaks for each stage, the number of work units of each stage, and a digest of
+the forecast's numbers. The digest is a SHA-256 of every period's dates, expected spend and
+quantile table in both views (not of the per-event `drivers`); it is the same at every worker
+count if the answers match.
 """
 
 import argparse
@@ -63,8 +68,9 @@ WORKER_MODULE = "tests.compute.domain.benchmark_worker"
 class CountingDispatcher:
     """Passes everything to `inner` and counts the work units of each stage."""
 
-    def __init__(self, inner: WorkComputing) -> None:
+    def __init__(self, inner: WorkComputing, memory: "TreeMemory") -> None:
         self._inner = inner
+        self._memory = memory
         self.units = {"stage 0": 0, "stage 1": 0, "stage 2": 0}
 
     def begin(self) -> str:
@@ -74,6 +80,7 @@ class CountingDispatcher:
         for unit in units:
             stage = {wu.Stage0Unit: "stage 0", wu.Stage1Unit: "stage 1"}.get(type(unit), "stage 2")
             self.units[stage] += 1
+            self._memory.stage = stage
         return self._inner.compute(run, units)
 
     def end(self, run: str) -> None:
@@ -96,6 +103,9 @@ class TreeMemory:
 
     def __init__(self) -> None:
         self.peak_mb = 0.0
+        self.stage = "stage 0"
+        self.by_stage: dict[str, tuple[float, float]] = {}
+        """For each stage: the peak of the summed memory, and of the largest worker's."""
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._run, daemon=True)
 
@@ -109,7 +119,10 @@ class TreeMemory:
 
     def _run(self) -> None:
         while not self._stop.is_set():
-            self.peak_mb = max(self.peak_mb, _tree_rss_mb(os.getpid()))
+            total, largest = _tree_rss_mb(os.getpid())
+            self.peak_mb = max(self.peak_mb, total)
+            seen_total, seen_largest = self.by_stage.get(self.stage, (0.0, 0.0))
+            self.by_stage[self.stage] = (max(seen_total, total), max(seen_largest, largest))
             self._stop.wait(0.05)
 
 
@@ -126,17 +139,22 @@ def _children() -> dict[int, list[int]]:
     return tree
 
 
-def _tree_rss_mb(root: int) -> float:
-    tree, total, todo = _children(), 0, [root]
+def _tree_rss_mb(root: int) -> tuple[float, float]:
+    """The summed resident memory of `root` and its descendants, and the largest descendant's."""
+    tree, total, largest, todo = _children(), 0, 0, [root]
     while todo:
         pid = todo.pop()
         todo.extend(tree.get(pid, []))
         try:
             with open(f"/proc/{pid}/statm") as f:
-                total += int(f.read().split()[1])
+                pages = int(f.read().split()[1])
         except (OSError, ValueError, IndexError):
-            pass
-    return total * os.sysconf("SC_PAGE_SIZE") / 2**20
+            continue
+        total += pages
+        if pid != root:
+            largest = max(largest, pages)
+    scale = os.sysconf("SC_PAGE_SIZE") / 2**20
+    return total * scale, largest * scale
 
 
 def run(case: str, workers: str, money_step: str | None = None) -> dict[str, object]:
@@ -158,10 +176,11 @@ def run(case: str, workers: str, money_step: str | None = None) -> dict[str, obj
             inner = in_process(registry, through_packets=False)
         else:
             inner = WorkerProcessDispatcher(sys.executable, WORKER_MODULE, folder, int(workers))
-        counting = CountingDispatcher(inner)
+        tree = TreeMemory()
+        counting = CountingDispatcher(inner, tree)
         service = ForecastService(counting, defaults(), DEFAULT_BUNDLE_SIZE)
         wall, cpu = time.perf_counter(), time.process_time()
-        with TreeMemory() as tree:
+        with tree:
             result = service.forecast(to_draft(portfolio), settings)
         wall = time.perf_counter() - wall
         cpu = time.process_time() - cpu
@@ -174,6 +193,10 @@ def run(case: str, workers: str, money_step: str | None = None) -> dict[str, obj
         "peak MB (this process)": round(own.ru_maxrss / 1024),
         "peak MB (largest worker)": round(kids.ru_maxrss / 1024),
         "peak MB (process tree, summed)": round(tree.peak_mb),
+        "peak MB by stage (summed, largest worker)": {
+            stage: (round(total), round(largest))
+            for stage, (total, largest) in sorted(tree.by_stage.items())
+        },
         "units": counting.units,
         "digest": digest(result),
     }
