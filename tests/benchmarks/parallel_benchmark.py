@@ -41,11 +41,14 @@ from decimal import Decimal
 from capex_engine.adapters.forecast.driven.worker_process_dispatcher import (
     WorkerProcessDispatcher,
 )
-from capex_engine.application.ports.work_computing import WorkComputing
-from capex_engine.application.services import ForecastService
+from capex_engine.base.values import Duration, Money
 from capex_engine.composition.forecast_factory import DEFAULT_BUNDLE_SIZE
-from capex_engine.domain.model import Duration, ForecastSettings, Money, ReserveForecast, View
-from capex_engine.domain.model import work_units as wu
+from capex_engine.forecast.application.ports.driven.work_computing import WorkComputing
+from capex_engine.forecast.application.services.forecast_service import ForecastService
+from capex_engine.forecast.domain import work_units as wu
+from capex_engine.forecast.domain.enums import View
+from capex_engine.forecast.domain.forecast import ReserveForecast
+from capex_engine.forecast.domain.settings import ForecastSettings
 from tests.compute.domain import pipeline_benchmark as pb
 from tests.forecast_support import defaults, in_process, to_draft
 
