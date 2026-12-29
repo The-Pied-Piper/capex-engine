@@ -30,8 +30,9 @@ class InvalidRequestError(Exception):
 
     `field` names the field of the dataclass that is at fault, as a path from the dataclass the
     caller passed, such as `events[2].lifetime.values[0].number`. It is `request` when the
-    forecast service rejects the inputs as a whole (a repeated event id, no events); the
-    `reason` then names the event and the field.
+    forecast service rejects the inputs as a whole (a repeated event id, no events, a cost in
+    another currency than the forecast's; the `reason` then names the event and the field), or
+    when a field is not of the type its dataclass declares.
     """
 
     def __init__(self, field: str, reason: str) -> None:

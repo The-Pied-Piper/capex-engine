@@ -72,7 +72,10 @@ class ForecastService(Forecasting):
                 self._work.end(run)
             except WorkComputingError:
                 pass  # the first error is the one to report
-            raise _declared(error) from error
+            declared = _declared(error)
+            if declared is error:
+                raise
+            raise declared from error
         try:
             self._work.end(run)
         except WorkComputingError as error:

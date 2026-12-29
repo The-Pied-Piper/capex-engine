@@ -70,9 +70,12 @@ class DistributionAdapter:
         """
         if family not in self._distributions.families():
             self.values_of(family)  # raises for the unknown family, with its message
-        p10, p50, p90 = (
-            _param(f"figures.{name}", getattr(figures, name)) for name in ("p10", "p50", "p90")
-        )
+        try:
+            p10, p50, p90 = (
+                _param(f"figures.{name}", getattr(figures, name)) for name in ("p10", "p50", "p90")
+            )
+        except (AttributeError, TypeError) as error:
+            raise _malformed(error) from error
         try:
             if (
                 isinstance(p10, Duration)
@@ -103,6 +106,12 @@ class DistributionAdapter:
         )
 
     def _build(self, distribution: DistributionDto) -> Distribution[Never]:
+        try:
+            return self._build_checked(distribution)
+        except (AttributeError, TypeError) as error:
+            raise _malformed(error) from error
+
+    def _build_checked(self, distribution: DistributionDto) -> Distribution[Never]:
         values: dict[str, Param] = {}
         for i, item in enumerate(distribution.values):
             if item.name in values:
@@ -114,6 +123,13 @@ class DistributionAdapter:
             return self._distributions.build(distribution.family, values)
         except (ValueError, TypeError, OverflowError) as error:
             raise InvalidRequestError("values", str(error)) from error
+
+
+def _malformed(error: Exception) -> InvalidRequestError:
+    """A field that is not of the type its dataclass declares, such as `None` for the values."""
+    return InvalidRequestError(
+        "request", f"the argument is not made of the request dataclasses: {error}"
+    )
 
 
 def _param(path: str, value: ValueDto) -> Param:

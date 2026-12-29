@@ -463,3 +463,42 @@ def with_cost_of(request: dto.ForecastRequest, minor: str) -> dto.ForecastReques
     return support.with_event(
         request, cost=replace(cost, values=(replace(cost.values[0], value=value),))
     )
+
+
+MALFORMED: list[tuple[str, Callable[[dto.ForecastRequest], Any]]] = [
+    ("lifetime-none", event(lifetime=None)),
+    ("cost-none", event(cost=None)),
+    ("values-none", event(lifetime=named(GOOD_WEIBULL, values=None))),
+    ("value-none", event(lifetime=with_value(GOOD_WEIBULL, 0, kind=["x"]))),
+    ("settings-none", lambda r: replace(r, settings=None)),  # type: ignore[arg-type]
+    ("events-none", lambda r: replace(r, events=None)),  # type: ignore[arg-type]
+    ("views-int", setting(views=5)),
+    ("categories-none", lambda r: replace(r, inflation=dto.InflationEntry(categories=None))),  # type: ignore[arg-type]
+]
+
+
+@pytest.mark.parametrize(("name", "change"), MALFORMED, ids=[n for n, _ in MALFORMED])
+def test_a_field_of_the_wrong_type_is_invalid_request_not_a_python_error(
+    name: str, change: Callable[[dto.ForecastRequest], Any]
+) -> None:
+    with pytest.raises(dto.InvalidRequestError):
+        RequestAdapter(in_process_forecaster()).forecast(change(REQUEST))
+
+
+def test_an_error_from_the_work_keeps_its_own_cause() -> None:
+    """The service re-raises a `ForecastFailedError` as it is, not from itself."""
+    from capex_engine.forecast.application.ports.driver.forecasting import ForecastFailedError
+    from capex_engine.forecast.application.services.forecast_service import ForecastService
+    from tests.forecast.application.services.test_forecast_service import (
+        DEFAULTS,
+        Scripted,
+        two_events_draft,
+    )
+
+    class Failing(Scripted):
+        def compute(self, run: str, units: Any) -> Any:
+            raise ForecastFailedError("a unit failed")
+
+    with pytest.raises(ForecastFailedError, match="a unit failed") as raised:
+        ForecastService(Failing(), DEFAULTS, 2).forecast(two_events_draft(), settings())
+    assert raised.value.__cause__ is not raised.value

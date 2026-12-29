@@ -66,11 +66,19 @@ class RequestAdapter:
         """The forecast of `request`.
 
         Raises `InvalidRequestError` naming the field that its type rejects, or `request` when
-        the forecast service rejects the inputs as a whole, and `ForecastFailedError` if the
+        the forecast service rejects the inputs as a whole or a field is not of the type its
+        dataclass declares, and `ForecastFailedError` if the
         forecast could not be computed.
         """
-        draft = _draft(request)
-        settings = _settings(request.settings)
+        try:
+            draft = _draft(request)
+            settings = _settings(request.settings)
+        except (AttributeError, TypeError) as error:
+            # a field that is not of the type its dataclass declares, such as `None` for a
+            # distribution or a number where a tuple belongs
+            raise InvalidRequestError(
+                "request", f"the request is not made of the request dataclasses: {error}"
+            ) from error
         try:
             forecast = self._forecasting.forecast(draft, settings)
         except InputsRejectedError as error:

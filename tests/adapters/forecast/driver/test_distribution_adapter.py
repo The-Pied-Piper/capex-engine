@@ -207,3 +207,15 @@ def test_figures_that_cannot_be_fitted_are_invalid_request_naming_figures() -> N
             ),
         )
     assert part.value.field == "figures.p50.text"
+
+
+def test_a_field_of_the_wrong_type_is_invalid_request_not_a_python_error() -> None:
+    bad: list[Any] = [
+        replace(weibull(), values=None),  # type: ignore[arg-type]
+        replace(weibull(), values=(dto.NamedValueDto("shape", None),)),  # type: ignore[arg-type]
+    ]
+    for given in bad:
+        with pytest.raises(dto.InvalidRequestError):
+            adapter().check(given)
+    with pytest.raises(dto.InvalidRequestError):
+        adapter().fit("weibull", dto.QuantilesDto(None, None, None))  # type: ignore[arg-type]
