@@ -173,7 +173,7 @@ def run(case: str, workers: str, money_step: str | None = None) -> dict[str, obj
     with tempfile.TemporaryDirectory() as folder:
         inner: WorkComputing
         if workers == "in-process":
-            inner = in_process(registry, through_packets=False)
+            inner = in_process(registry, through_packets=uncertain)
         else:
             inner = WorkerProcessDispatcher(sys.executable, WORKER_MODULE, folder, int(workers))
         tree = TreeMemory()
