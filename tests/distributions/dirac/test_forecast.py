@@ -7,7 +7,7 @@ from capex_engine.base.families.dirac import Dirac
 from capex_engine.base.values import Currency, Duration, Money, Rate
 from capex_engine.distributions.dirac.forecast import DiracFamily
 from capex_engine.forecast.domain.figures import Quantiles
-from capex_engine.forecast.domain.fitting import DistributionFamily, FamilyRegistry
+from capex_engine.forecast.domain.fitting import DistributionFamily
 
 USD = Currency("USD")
 VALUES = [Duration.from_years(7), Money(Decimal("25000"), USD), Rate("0.02")]
@@ -16,7 +16,7 @@ VALUES = [Duration.from_years(7), Money(Decimal("25000"), USD), Rate("0.02")]
 @pytest.mark.parametrize("value", VALUES)
 def test_params_round_trip(value: Duration | Money | Rate) -> None:
     dirac = Dirac(value)
-    assert DiracFamily().from_params(dirac.params()) == dirac
+    assert Dirac.from_params(dirac.params()) == dirac
 
 
 def test_family_name_and_protocols() -> None:
@@ -52,16 +52,9 @@ def test_bad_values_are_rejected() -> None:
     with pytest.raises(TypeError):
         Dirac(3.0)  # type: ignore[type-var]
     with pytest.raises(ValueError, match="exactly one"):
-        DiracFamily().from_params({})
+        Dirac.from_params({})
     with pytest.raises(ValueError, match="Duration, Money or Rate"):
-        DiracFamily().from_params({"value": 3.0})
-
-
-def test_family_registers_under_its_name() -> None:
-    families = FamilyRegistry()
-    families.register(DiracFamily())
-    family: DistributionFamily[Rate] = families.get("dirac")
-    assert family.from_params({"value": Rate("0.02")}).cdf(Rate("0.02")) == 1.0
+        Dirac.from_params({"value": 3.0})
 
 
 def test_cdf_rejects_another_kind_of_value() -> None:

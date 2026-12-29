@@ -15,5 +15,5 @@ class PresetSource(Protocol):
         ...
 
     def presets(self, pack: str) -> tuple[Preset, ...]:
-        """The presets of the pack with this name."""
+        """The presets of the pack with this name. Raises `LookupError` if there is no such pack."""
         ...

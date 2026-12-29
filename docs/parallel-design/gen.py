@@ -64,7 +64,7 @@ M = {
  # the forecast side's plain request and response dataclasses
  "api.dto": ["dataclasses", "datetime", "typing"],
  # adapters and their mappings
- "adapters.forecast.driver.request_adapter": [".api.dto", ".forecast.application.ports.driver.forecasting", ".forecast.application.inputs", ".forecast.domain.events", ".forecast.domain.settings", ".forecast.domain.enums", ".forecast.domain.forecast", ".base.values", ".base.distribution", ".base.lookup"],
+ "adapters.forecast.driver.request_adapter": [".api.dto", ".forecast.application.ports.driver.forecasting", ".forecast.application.inputs", ".forecast.domain.events", ".forecast.domain.settings", ".forecast.domain.enums", ".forecast.domain.forecast", ".base.values", ".base.distribution", ".base.kinds", ".base.lookup"],
  "adapters.forecast.driver.preset_adapter": [".api.dto", ".forecast.application.ports.driver.presets", ".forecast.application.inputs", ".forecast.domain.presets", ".forecast.domain.events", ".forecast.domain.enums", ".forecast.domain.figures", ".base.values", ".base.distribution", ".base.kinds"],
  "adapters.forecast.driver.distribution_adapter": [".api.dto", ".forecast.application.ports.driver.distributions", ".forecast.domain.figures", ".base.values", ".base.distribution", ".base.kinds"],
  "adapters.forecast.driven.yaml_preset_source": ["yaml", "importlib", "re", "datetime", "decimal", ".forecast.application.ports.driven.preset_source", ".forecast.domain.presets", ".forecast.domain.events", ".forecast.domain.enums", ".forecast.domain.figures", ".base.lookup", ".base.values"],
@@ -75,7 +75,7 @@ M = {
  "adapters.compute.driven.folder_stage_store": ["pathlib", ".compute.application.ports.driven.stage_results"],
  # composition roots
  "composition.preset_packs": ["importlib", "dataclasses", "types"],
- "composition.forecast_registrations": [".composition.preset_packs", ".forecast.application.inputs", ".forecast.domain.fitting", ".packs.general", ".packs.rental", ".base.values"] + [f".distributions.{f}.forecast" for f in F3],
+ "composition.forecast_registrations": [".composition.preset_packs", ".forecast.application.inputs", ".forecast.application.services.distribution_catalog", ".forecast.domain.fitting", ".packs.general", ".packs.rental", ".base.values"] + [f".distributions.{f}.forecast" for f in F3],
  "composition.compute_registrations": [".compute.domain.kernel"] + [f".distributions.{f}.numerics" for f in F3],
  "composition.forecast_factory": ["os", ".composition.forecast_registrations", ".adapters.forecast.driver.request_adapter", ".adapters.forecast.driver.preset_adapter", ".adapters.forecast.driver.distribution_adapter", ".adapters.forecast.driven.yaml_preset_source", ".adapters.forecast.driven.worker_process_dispatcher", ".forecast.application.services.forecast_service", ".forecast.application.services.preset_catalog", ".forecast.application.services.distribution_catalog"],
  "composition.compute_factory": [".composition.compute_registrations", ".compute.application.services.compute_service", ".compute.application.ports.driven.stage_results"],

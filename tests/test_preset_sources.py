@@ -21,10 +21,10 @@ from capex_engine.adapters.forecast.driven.yaml_preset_source import (
 from capex_engine.base.distribution import Distribution
 from capex_engine.base.values import Duration, Money, Rate
 from capex_engine.composition import forecast_registrations as registrations
-from capex_engine.composition.forecast_factory import build_families
+from capex_engine.composition.forecast_factory import build_distribution_catalog
 from capex_engine.composition.preset_packs import PresetPacks
+from capex_engine.forecast.application.ports.driver.distributions import Distributions
 from capex_engine.forecast.domain.figures import Quantiles
-from capex_engine.forecast.domain.fitting import DistributionFamily, FamilyRegistry
 from capex_engine.forecast.domain.presets import Preset
 from tests.composition.test_preset_packs import PACK, make_pack
 
@@ -58,14 +58,13 @@ def _percentile(
     return high
 
 
-def _fit_problems(preset: Preset, families: FamilyRegistry) -> list[str]:
+def _fit_problems(preset: Preset, families: Distributions) -> list[str]:
     problems: list[str] = []
     for name, quantiles in preset.origin.fitted_from.items():
         stored = preset.lifetime if name == "lifetime" else preset.cost
         where = f"{preset.id}: {name}"
-        family: DistributionFamily[Duration | Money] = families.get(stored.family)
         try:
-            fit = family.fit_quantiles(quantiles)  # type: ignore[arg-type]
+            fit = families.fit(stored.family, quantiles)
         except (TypeError, ValueError) as exc:
             problems.append(f"{where}: fitting {stored.family!r} to fitted_from failed: {exc}")
             continue
@@ -85,7 +84,7 @@ def _fit_problems(preset: Preset, families: FamilyRegistry) -> list[str]:
     return problems
 
 
-def check_packs(packs: PresetPacks, families: FamilyRegistry) -> list[str]:
+def check_packs(packs: PresetPacks, families: Distributions) -> list[str]:
     """Every problem in `packs`, each naming the preset. Empty when all is well.
 
     A pack file that fails to load gives one message, since nothing can be read from it.
@@ -113,14 +112,14 @@ def check_packs(packs: PresetPacks, families: FamilyRegistry) -> list[str]:
 
 
 def test_every_shipped_preset_has_a_source_and_reproducible_fits() -> None:
-    assert check_packs(registrations.PACKS, build_families()) == []
+    assert check_packs(registrations.PACKS, build_distribution_catalog()) == []
 
 
 def _check(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, yaml_text: str) -> list[str]:
     tmp_path.mkdir(parents=True, exist_ok=True)
     pack = make_pack(tmp_path, monkeypatch, "broken_pack")
     (Path(pack.__path__[0]) / "presets.yaml").write_text(yaml_text, encoding="utf-8")
-    return check_packs(PresetPacks((pack,)), build_families())
+    return check_packs(PresetPacks((pack,)), build_distribution_catalog())
 
 
 def test_a_good_fixture_passes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -179,9 +178,8 @@ def _fitted(params: str, p10: str = "4y", p50: str = "6y", p90: str = "9y") -> s
 
 
 def _right_params() -> str:
-    weibull: DistributionFamily[Duration] = build_families().get("weibull")
-    fit = weibull.fit_quantiles(
-        Quantiles(Duration.from_years(4), Duration.from_years(6), Duration.from_years(9))
+    fit = build_distribution_catalog().fit(
+        "weibull", Quantiles(Duration.from_years(4), Duration.from_years(6), Duration.from_years(9))
     )
     assert fit is not None
     params = fit.distribution.params()

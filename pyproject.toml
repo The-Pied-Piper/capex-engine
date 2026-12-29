@@ -89,8 +89,7 @@ python_version = "3.12"
 strict = true
 
 # Import contracts: the enforced copy of docs/parallel-design/import-contracts.toml.
-# Left out are only the contracts and entries that name the packages of the next ticket (#108):
-# `capex_engine.api` and `capex_engine.adapters.forecast.driver`.
+# tests/test_import_contracts.py checks that the two are equal.
 
 [tool.importlinter]
 root_package = "capex_engine"
@@ -311,6 +310,17 @@ ignore_imports = [
     "capex_engine.adapters.** -> capex_engine.forecast.application.ports.**",
     "capex_engine.adapters.forecast.packet_mapping -> capex_engine.forecast.domain.work_units",
     "capex_engine.adapters.forecast.driven.worker_process_dispatcher -> capex_engine.forecast.domain.work_units",
+    "capex_engine.adapters.forecast.driver.request_adapter -> capex_engine.forecast.application.inputs",
+    "capex_engine.adapters.forecast.driver.request_adapter -> capex_engine.forecast.domain.events",
+    "capex_engine.adapters.forecast.driver.request_adapter -> capex_engine.forecast.domain.settings",
+    "capex_engine.adapters.forecast.driver.request_adapter -> capex_engine.forecast.domain.enums",
+    "capex_engine.adapters.forecast.driver.request_adapter -> capex_engine.forecast.domain.forecast",
+    "capex_engine.adapters.forecast.driver.preset_adapter -> capex_engine.forecast.application.inputs",
+    "capex_engine.adapters.forecast.driver.preset_adapter -> capex_engine.forecast.domain.presets",
+    "capex_engine.adapters.forecast.driver.preset_adapter -> capex_engine.forecast.domain.events",
+    "capex_engine.adapters.forecast.driver.preset_adapter -> capex_engine.forecast.domain.enums",
+    "capex_engine.adapters.forecast.driver.preset_adapter -> capex_engine.forecast.domain.figures",
+    "capex_engine.adapters.forecast.driver.distribution_adapter -> capex_engine.forecast.domain.figures",
     "capex_engine.adapters.forecast.driven.yaml_preset_source -> capex_engine.forecast.domain.presets",
     "capex_engine.adapters.forecast.driven.yaml_preset_source -> capex_engine.forecast.domain.events",
     "capex_engine.adapters.forecast.driven.yaml_preset_source -> capex_engine.forecast.domain.enums",
@@ -399,6 +409,7 @@ id = "adapters-independent"
 name = "No adapter imports another adapter"
 type = "independence"
 modules = [
+    "capex_engine.adapters.forecast.driver.*",
     "capex_engine.adapters.forecast.driven.*",
     "capex_engine.adapters.compute.driver.*",
     "capex_engine.adapters.compute.driven.*",
@@ -565,7 +576,7 @@ id = "top-level-closed"
 name = "Every top-level package is named and ordered"
 type = "layers"
 containers = ["capex_engine"]
-layers = ["composition", "adapters | distributions", "packets", "forecast | compute", "base | packs"]
+layers = ["composition", "adapters | distributions", "packets | api", "forecast | compute", "base | packs"]
 exhaustive = true
 
 [[tool.importlinter.contracts]]
@@ -589,7 +600,7 @@ id = "forecast-adapters-shape"
 name = "Forecast-side adapters: driver and driven adapters above the packet mapping, nothing else"
 type = "layers"
 containers = ["capex_engine.adapters.forecast"]
-layers = ["driven", "packet_mapping"]
+layers = ["driver | driven", "packet_mapping"]
 exhaustive = true
 
 [[tool.importlinter.contracts]]
@@ -614,7 +625,7 @@ name = "Package files import nothing at all"
 type = "forbidden"
 source_modules = [
     "capex_engine", "capex_engine.distributions", "capex_engine.distributions.*", "capex_engine.composition",
-    "capex_engine.packets",
+    "capex_engine.packets", "capex_engine.api", "capex_engine.adapters.forecast.driver",
     "capex_engine.adapters", "capex_engine.adapters.forecast", "capex_engine.adapters.forecast.driven",
     "capex_engine.adapters.compute", "capex_engine.adapters.compute.driver", "capex_engine.adapters.compute.driven",
     "capex_engine.forecast", "capex_engine.compute",
@@ -634,6 +645,7 @@ type = "forbidden"
 source_modules = ["capex_engine.**"]
 forbidden_modules = [
     "capex_engine", "capex_engine.adapters", "capex_engine.adapters.forecast", "capex_engine.adapters.forecast.driven",
+    "capex_engine.api", "capex_engine.adapters.forecast.driver",
     "capex_engine.adapters.compute", "capex_engine.adapters.compute.driver", "capex_engine.adapters.compute.driven",
     "capex_engine.distributions", "capex_engine.distributions.*", "capex_engine.packets",
     "capex_engine.composition", "capex_engine.forecast", "capex_engine.compute",
@@ -688,6 +700,16 @@ ignore_imports = [
     "capex_engine.adapters.forecast.driven.yaml_preset_source -> capex_engine.base.distribution",
     "capex_engine.adapters.forecast.driven.yaml_preset_source -> capex_engine.base.lookup",
     "capex_engine.adapters.*.packet_mapping -> capex_engine.base.values",
+    "capex_engine.adapters.forecast.driver.request_adapter -> capex_engine.base.values",
+    "capex_engine.adapters.forecast.driver.request_adapter -> capex_engine.base.kinds",
+    "capex_engine.adapters.forecast.driver.request_adapter -> capex_engine.base.distribution",
+    "capex_engine.adapters.forecast.driver.request_adapter -> capex_engine.base.lookup",
+    "capex_engine.adapters.forecast.driver.preset_adapter -> capex_engine.base.values",
+    "capex_engine.adapters.forecast.driver.preset_adapter -> capex_engine.base.kinds",
+    "capex_engine.adapters.forecast.driver.preset_adapter -> capex_engine.base.distribution",
+    "capex_engine.adapters.forecast.driver.distribution_adapter -> capex_engine.base.values",
+    "capex_engine.adapters.forecast.driver.distribution_adapter -> capex_engine.base.kinds",
+    "capex_engine.adapters.forecast.driver.distribution_adapter -> capex_engine.base.distribution",
     "capex_engine.adapters.*.packet_mapping -> capex_engine.base.kinds",
     "capex_engine.adapters.*.packet_mapping -> capex_engine.base.distribution",
     "capex_engine.adapters.compute.packet_mapping -> capex_engine.base.lookup",
@@ -917,7 +939,7 @@ id = "adapters-and-roots-allow-list"
 name = "Adapters and composition roots import only these outside modules"
 type = "forbidden"
 source_modules = [
-    "capex_engine.adapters.forecast.driven", "capex_engine.adapters.compute.driver",
+    "capex_engine.adapters.forecast.driven", "capex_engine.adapters.forecast.driver", "capex_engine.adapters.compute.driver",
     "capex_engine.adapters.compute.driven", "capex_engine.composition", "capex_engine.packs",
 ]
 forbidden_modules = ["*"]
@@ -936,6 +958,8 @@ ignore_imports = [
     "capex_engine.adapters.forecast.driven.worker_process_dispatcher -> threading",
     "capex_engine.adapters.forecast.driven.worker_process_dispatcher -> uuid",
     "capex_engine.adapters.forecast.driven.worker_process_dispatcher -> sys",
+    "capex_engine.adapters.forecast.driver.* -> datetime",
+    "capex_engine.adapters.forecast.driver.* -> decimal",
     "capex_engine.adapters.compute.driven.folder_stage_store -> pathlib",
     "capex_engine.adapters.compute.driven.folder_stage_store -> os",
     # added with ticket #104: removing a run folder, a name for each writer
@@ -964,6 +988,7 @@ allow_indirect_imports = true
 ignore_imports = [
     "capex_engine.adapters.forecast.driven.yaml_preset_source -> capex_engine.base.lookup",
     "capex_engine.adapters.compute.packet_mapping -> capex_engine.base.lookup",
+    "capex_engine.adapters.forecast.driver.request_adapter -> capex_engine.base.lookup",
 ]
 unmatched_ignore_imports_alerting = "none"
 
@@ -1072,6 +1097,69 @@ unmatched_ignore_imports_alerting = "none"
 
 # ---- the engine's own forecast inbound adapter (owner's decision, 2026-12-27) ----
 [[tool.importlinter.contracts]]
+id = "api-plain"
+name = "The request and response dataclasses import only plain standard-library modules"
+type = "forbidden"
+source_modules = ["capex_engine.api.**"]
+forbidden_modules = ["*", "capex_engine.**"]
+as_packages = false
+ignore_imports = [
+    "capex_engine.api.dto -> dataclasses", "capex_engine.api.dto -> datetime",
+    "capex_engine.api.dto -> typing", "capex_engine.api.dto -> __future__",
+    "capex_engine.api.dto -> collections",
+]
+unmatched_ignore_imports_alerting = "none"
+
+[[tool.importlinter.contracts]]
+id = "api-shape"
+name = "The api package holds the request and response dataclasses, nothing else"
+type = "layers"
+containers = ["capex_engine.api"]
+layers = ["dto"]
+exhaustive = true
+
+[[tool.importlinter.contracts]]
+id = "api-only-at-request-adapter"
+name = "Inside the engine only the forecast driver adapters import the dataclasses"
+type = "forbidden"
+source_modules = [
+    "capex_engine.base", "capex_engine.forecast", "capex_engine.compute", "capex_engine.packets",
+    "capex_engine.distributions", "capex_engine.packs", "capex_engine.composition",
+    "capex_engine.adapters.compute", "capex_engine.adapters.forecast.driven",
+    "capex_engine.adapters.forecast.packet_mapping",
+]
+forbidden_modules = ["capex_engine.api"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+id = "request-adapter-narrow"
+name = "A forecast driver adapter imports only the dataclasses, a driver port, the values that port names and the shared base"
+type = "forbidden"
+source_modules = ["capex_engine.adapters.forecast.driver"]
+forbidden_modules = [
+    "capex_engine.packets", "capex_engine.compute", "capex_engine.adapters.forecast.driven",
+    "capex_engine.adapters.forecast.packet_mapping", "capex_engine.adapters.compute",
+    "capex_engine.forecast.application.ports.driven", "capex_engine.forecast.application.services",
+    "capex_engine.distributions", "capex_engine.packs", "capex_engine.composition",
+]
+allow_indirect_imports = true
+
+# ---- seventh reviewer's additions ----
+[[tool.importlinter.contracts]]
+id = "api-only-at-request-adapter-driver-side"
+name = "Among forecast-side driver adapters only the three named adapters import the dataclasses"
+type = "forbidden"
+source_modules = ["capex_engine.adapters.forecast.driver"]
+forbidden_modules = ["capex_engine.api"]
+allow_indirect_imports = true
+ignore_imports = [
+    "capex_engine.adapters.forecast.driver.request_adapter -> capex_engine.api.dto",
+    "capex_engine.adapters.forecast.driver.preset_adapter -> capex_engine.api.dto",
+    "capex_engine.adapters.forecast.driver.distribution_adapter -> capex_engine.api.dto",
+]
+unmatched_ignore_imports_alerting = "none"
+
+[[tool.importlinter.contracts]]
 id = "registrations-import-no-adapter"
 name = "Registrations and the pack list import no adapter"
 type = "forbidden"
@@ -1081,6 +1169,38 @@ source_modules = [
 ]
 forbidden_modules = ["capex_engine.adapters"]
 allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+id = "request-adapter-own-port-only"
+name = "The request adapter uses only the driver port for forecasting"
+type = "forbidden"
+source_modules = ["capex_engine.adapters.forecast.driver.request_adapter"]
+forbidden_modules = ["capex_engine.forecast.application.ports.driver.presets", "capex_engine.forecast.application.ports.driver.distributions"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+id = "preset-adapter-own-port-only"
+name = "The preset adapter uses only the driver port for presets"
+type = "forbidden"
+source_modules = ["capex_engine.adapters.forecast.driver.preset_adapter"]
+forbidden_modules = ["capex_engine.forecast.application.ports.driver.forecasting", "capex_engine.forecast.application.ports.driver.distributions"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+id = "distribution-adapter-own-port-only"
+name = "The distribution adapter uses only the driver port for distributions"
+type = "forbidden"
+source_modules = ["capex_engine.adapters.forecast.driver.distribution_adapter"]
+forbidden_modules = ["capex_engine.forecast.application.ports.driver.forecasting", "capex_engine.forecast.application.ports.driver.presets"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+id = "driver-adapters-named"
+name = "The forecast driver package holds the three named adapters, nothing else"
+type = "layers"
+containers = ["capex_engine.adapters.forecast.driver"]
+layers = ["request_adapter | preset_adapter | distribution_adapter"]
+exhaustive = true
 
 [[tool.importlinter.contracts]]
 id = "inputs-only-at-forecasting-and-preset-ports"

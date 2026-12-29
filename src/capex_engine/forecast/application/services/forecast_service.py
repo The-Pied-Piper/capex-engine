@@ -12,14 +12,23 @@ from capex_engine.forecast.application.ports.driven.work_computing import (
     WorkComputing,
     WorkComputingError,
 )
-from capex_engine.forecast.application.ports.driver.forecasting import Forecasting
+from capex_engine.forecast.application.ports.driver.forecasting import (
+    ForecastFailedError,
+    Forecasting,
+    InputsRejectedError,
+)
 from capex_engine.forecast.domain.assembly import assemble
 from capex_engine.forecast.domain.events import CapexEvent
 from capex_engine.forecast.domain.forecast import ReserveForecast
 from capex_engine.forecast.domain.inflation import CategoryInflation, InflationModel
 from capex_engine.forecast.domain.portfolio import Portfolio
 from capex_engine.forecast.domain.settings import ForecastSettings
-from capex_engine.forecast.domain.work_breakdown import stage0_unit, stage1_units, stage2_units
+from capex_engine.forecast.domain.work_breakdown import (
+    check_currencies,
+    stage0_unit,
+    stage1_units,
+    stage2_units,
+)
 
 
 class ForecastService(Forecasting):
@@ -41,22 +50,36 @@ class ForecastService(Forecasting):
     def forecast(self, draft: PortfolioDraft, settings: ForecastSettings) -> ReserveForecast:
         """The spend distribution of `draft` per period and cumulatively.
 
-        Raises `ValueError` naming the event id and field for a repeated id, for whatever the
-        domain rejects (a portfolio without events), and for the reason of a work unit that
-        failed (a grid too big). Raises `WorkComputingError` if work units could not be
-        delivered or answered. The run is ended in every case.
+        Raises `InputsRejectedError` (a `ValueError`) naming the event id and field for a
+        repeated id and for whatever the domain rejects (a portfolio without events, a cost in
+        another currency). Raises `ForecastFailedError` for a work unit that failed (a grid too
+        big, a stage result that could not be kept) and if work units could not be delivered or
+        answered. The run is ended in every case.
         """
-        portfolio = self._resolve(draft)
-        run = self._work.begin()
+        try:
+            portfolio = self._resolve(draft)
+            check_currencies(portfolio, settings)
+        except ValueError as error:
+            raise InputsRejectedError(str(error)) from error
+        try:
+            run = self._work.begin()
+        except WorkComputingError as error:
+            raise ForecastFailedError(str(error)) from error
         try:
             forecast = self._compute(run, portfolio, settings)
-        except BaseException:
+        except BaseException as error:
             try:
                 self._work.end(run)
             except WorkComputingError:
                 pass  # the first error is the one to report
-            raise
-        self._work.end(run)
+            declared = _declared(error)
+            if declared is error:
+                raise
+            raise declared from error
+        try:
+            self._work.end(run)
+        except WorkComputingError as error:
+            raise ForecastFailedError(str(error)) from error
         return forecast
 
     def _compute(
@@ -65,18 +88,23 @@ class ForecastService(Forecasting):
         work = self._work
         (sized,) = work.compute(run, (stage0_unit(portfolio, settings),))
         if sized.grids is None:
-            raise ValueError(sized.error or "stage 0 gave no grids")
+            raise ForecastFailedError(sized.error or "stage 0 gave no grids")
         grids = sized.grids
         priced_units = stage1_units(portfolio, settings, grids, self._bundle_size)
         priced = work.compute(run, priced_units)
         for result in priced:
             if result.key is None:
-                raise ValueError(result.error or "a stage 1 result has no key")
+                raise ForecastFailedError(result.error or "a stage 1 result has no key")
         totals_units = stage2_units(settings, grids, priced_units, priced)
         totals = work.compute(run, totals_units)
-        return assemble(totals_units, totals)
+        try:
+            return assemble(totals_units, totals)
+        except ValueError as error:  # a stage 2 unit that failed, or gave no table
+            raise ForecastFailedError(str(error)) from error
 
     def _resolve(self, draft: PortfolioDraft) -> Portfolio:
+        if not draft.events:
+            raise ValueError("the portfolio has no events")
         seen: set[str] = set()
         for event in draft.events:
             if event.id in seen:
@@ -113,3 +141,13 @@ class ForecastService(Forecasting):
             economy=self._defaults.economy_inflation if economy is None else economy,
             categories={c: CategoryInflation(o) for c, o in offsets.items()},
         )
+
+
+def _declared(error: BaseException) -> BaseException:
+    """The port's own error for `error`. Once the inputs are checked, a `ValueError` from the
+    work (a faulty answer from the compute side) is a failed forecast."""
+    if isinstance(error, ForecastFailedError):
+        return error
+    if isinstance(error, WorkComputingError | ValueError):
+        return ForecastFailedError(str(error))
+    return error

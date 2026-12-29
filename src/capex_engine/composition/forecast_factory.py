@@ -1,5 +1,6 @@
 """Composition root of the forecast hexagon: builds the forecast service and the worker-process
-dispatcher behind it, the preset catalog and the distribution catalog.
+dispatcher behind it, the preset catalog, the distribution catalog and the three driver adapters
+in front of them.
 
 It never imports the compute side: the dispatcher names the worker entry point as text, so a
 forecast host does not load NumPy.
@@ -9,19 +10,23 @@ from __future__ import annotations
 
 import os
 import sys
+from dataclasses import dataclass
 
 from capex_engine.adapters.forecast.driven.worker_process_dispatcher import (
     WorkerProcessDispatcher,
 )
 from capex_engine.adapters.forecast.driven.yaml_preset_source import YamlPresetSource
+from capex_engine.adapters.forecast.driver.distribution_adapter import DistributionAdapter
+from capex_engine.adapters.forecast.driver.preset_adapter import PresetAdapter
+from capex_engine.adapters.forecast.driver.request_adapter import RequestAdapter
 from capex_engine.composition import forecast_registrations
+from capex_engine.forecast.application.ports.driven.work_computing import WorkComputing
 from capex_engine.forecast.application.ports.driver.distributions import Distributions
 from capex_engine.forecast.application.ports.driver.forecasting import Forecasting
 from capex_engine.forecast.application.ports.driver.presets import Presets
 from capex_engine.forecast.application.services.distribution_catalog import DistributionCatalog
 from capex_engine.forecast.application.services.forecast_service import ForecastService
 from capex_engine.forecast.application.services.preset_catalog import PresetCatalog
-from capex_engine.forecast.domain.fitting import FamilyRegistry
 
 WORKER_ENTRY_POINT = "capex_engine.composition.worker_main"
 """The module that starts a worker process, as text (`worker_main` is on the compute side)."""
@@ -52,33 +57,37 @@ def default_folder() -> str:
 
 
 def build_forecaster(
-    *, workers: int | None = None, bundle_size: int | None = None, folder: str | None = None
+    *,
+    workers: int | None = None,
+    bundle_size: int | None = None,
+    folder: str | None = None,
+    work: WorkComputing | None = None,
 ) -> Forecasting:
-    """A `ForecastService` that has worker processes compute its work units.
+    """A `ForecastService` that has `work` compute its work units, by default the local
+    worker-process dispatcher.
 
-    `workers` is how many run at once (`default_workers()` if `None`), `bundle_size` how many
-    assets go in one stage 1 work unit (`DEFAULT_BUNDLE_SIZE`), and `folder` where the workers
-    keep stage results for the length of a forecast (`default_folder()`). `workers` never changes
-    the answer; `bundle_size` can move a few table entries slightly (within the allowance for
-    bundles in docs/architecture.md). Raises `ValueError` for a
+    `workers` is how many worker processes run at once (`default_workers()` if `None`), and
+    `folder` where they keep stage results for the length of a forecast (`default_folder()`); both
+    belong to the local dispatcher, so giving either with a `work` raises `ValueError`.
+    `bundle_size` is how many assets go in one stage 1 work unit (`DEFAULT_BUNDLE_SIZE`).
+    `workers` never changes the answer; `bundle_size` can move a few table entries slightly
+    (within the allowance for bundles in docs/architecture.md). Raises `ValueError` for a
     value below 1.
     """
-    dispatcher = WorkerProcessDispatcher(
-        python=sys.executable,
-        worker=WORKER_ENTRY_POINT,
-        folder=default_folder() if folder is None else folder,
-        workers=default_workers() if workers is None else workers,
-    )
+    if work is None:
+        work = WorkerProcessDispatcher(
+            python=sys.executable,
+            worker=WORKER_ENTRY_POINT,
+            folder=default_folder() if folder is None else folder,
+            workers=default_workers() if workers is None else workers,
+        )
+    elif workers is not None or folder is not None:
+        raise ValueError("workers and folder belong to the local dispatcher, not to a given work")
     return ForecastService(
-        dispatcher,
+        work,
         forecast_registrations.defaults(),
         DEFAULT_BUNDLE_SIZE if bundle_size is None else bundle_size,
     )
-
-
-def build_families() -> FamilyRegistry:
-    """A new registry of the families that can fit distributions (the forecast halves)."""
-    return forecast_registrations.families()
 
 
 def build_preset_catalog() -> Presets:
@@ -91,4 +100,48 @@ def build_preset_catalog() -> Presets:
 
 def build_distribution_catalog() -> Distributions:
     """A `DistributionCatalog`: lists the families, builds, writes out and fits distributions."""
-    return DistributionCatalog(forecast_registrations.families())
+    return DistributionCatalog(forecast_registrations.fitters())
+
+
+@dataclass(frozen=True, slots=True)
+class ForecastHexagon:
+    """The forecast hexagon with its three driver adapters.
+
+    A host's API handler uses only the three adapters, which take and give the dataclasses of
+    `capex_engine.api.dto`. A notebook or a test may call the three driver ports directly, with
+    domain values.
+    """
+
+    request_adapter: RequestAdapter
+    preset_adapter: PresetAdapter
+    distribution_adapter: DistributionAdapter
+    forecasting: Forecasting
+    presets: Presets
+    distributions: Distributions
+
+
+def build_forecast_hexagon(
+    *,
+    workers: int | None = None,
+    bundle_size: int | None = None,
+    folder: str | None = None,
+    work: WorkComputing | None = None,
+) -> ForecastHexagon:
+    """The forecast hexagon and the three adapters in front of it.
+
+    The arguments are those of `build_forecaster`. Raises `PresetFileError` if a pack file is
+    invalid.
+    """
+    forecasting = build_forecaster(
+        workers=workers, bundle_size=bundle_size, folder=folder, work=work
+    )
+    presets = build_preset_catalog()
+    distributions = build_distribution_catalog()
+    return ForecastHexagon(
+        request_adapter=RequestAdapter(forecasting),
+        preset_adapter=PresetAdapter(presets),
+        distribution_adapter=DistributionAdapter(distributions),
+        forecasting=forecasting,
+        presets=presets,
+        distributions=distributions,
+    )

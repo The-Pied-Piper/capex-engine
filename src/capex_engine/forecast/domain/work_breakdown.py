@@ -83,8 +83,7 @@ def stage1_units(
     events = portfolio.events
     if len(grids.factors) != len(events):
         raise ValueError("stage 0 gave the factors of a different number of assets")
-    for event in events:
-        _check_currency(event, settings)
+    check_currencies(portfolio, settings)
     unit_settings = work_settings(settings)
     units: list[Stage1Unit] = []
     for point in grids.points:
@@ -166,10 +165,12 @@ def _asset(event: CapexEvent) -> WorkAsset:
     )
 
 
-def _check_currency(event: CapexEvent, settings: ForecastSettings) -> None:
-    for name, value in event.cost.params().items():
-        if isinstance(value, Money) and value.currency != settings.currency:
-            raise ValueError(
-                f"event {event.id!r}: cost {name} is in {value.currency} "
-                f"but the forecast is in {settings.currency}"
-            )
+def check_currencies(portfolio: Portfolio, settings: ForecastSettings) -> None:
+    """Raises `ValueError` naming the event for a cost in a currency other than the forecast's."""
+    for event in portfolio.events:
+        for name, value in event.cost.params().items():
+            if isinstance(value, Money) and value.currency != settings.currency:
+                raise ValueError(
+                    f"event {event.id!r}: cost {name} is in {value.currency} "
+                    f"but the forecast is in {settings.currency}"
+                )
