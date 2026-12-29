@@ -341,6 +341,15 @@ def test_a_portfolio_without_events_is_rejected_before_a_run_begins() -> None:
     assert work.begun == []
 
 
+@pytest.mark.parametrize("days", [0, -5])
+def test_a_lifetime_of_zero_or_less_is_rejected_before_a_run_begins(days: int) -> None:
+    bad = PortfolioDraft((replace(draft_event("a"), lifetime=Dirac(Duration(Decimal(days)))),))
+    work = Scripted()
+    with pytest.raises(InputsRejectedError, match="event 'a': lifetime must be longer"):
+        ForecastService(work, DEFAULTS, 2).forecast(bad, SETTINGS)
+    assert work.begun == []
+
+
 def test_a_cost_in_another_currency_is_rejected_before_a_run_begins() -> None:
     yen = Money(Decimal(1000), Currency("JPY"))
     bad = PortfolioDraft((replace(draft_event("a"), cost=Dirac(yen)),))

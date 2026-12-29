@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from capex_engine.base.values import Currency, Duration, Money
@@ -33,6 +33,12 @@ class ForecastSettings:
     def __post_init__(self) -> None:
         if self.horizon.days <= Decimal(0):
             raise ValueError("horizon must be longer than zero")
+        try:  # the horizon is read as whole days, rounded up; its last day must be a date
+            self.start + timedelta(
+                days=int(self.horizon.days.to_integral_value("ROUND_CEILING")) - 1
+            )
+        except OverflowError:
+            raise ValueError("horizon runs past the last date that can be represented") from None
         if not self.views:
             raise ValueError("views must name at least one view")
         if self.money_step is not None:

@@ -14,6 +14,10 @@ from capex_engine.forecast.domain.inflation import CategoryInflation, InflationM
 from capex_engine.forecast.domain.portfolio import Portfolio
 
 
+def _amount(value: Any) -> Any:
+    return value.days if isinstance(value, Duration) else value
+
+
 @dataclass(frozen=True)
 class _Fixed[T]:
     """A stand-in distribution: one certain value."""
@@ -22,7 +26,7 @@ class _Fixed[T]:
     family: str = "fixed"
 
     def cdf(self, x: T) -> float:
-        return 1.0
+        return 1.0 if _amount(x) >= _amount(self.value) else 0.0
 
     def params(self) -> Mapping[str, Param]:
         return {}
@@ -121,3 +125,9 @@ def test_an_event_may_carry_the_origin_of_its_preset() -> None:
     )
     assert make_event(origin=origin).origin == origin
     assert make_event().origin is None
+
+
+@pytest.mark.parametrize("days", ["0", "-5"])
+def test_a_certain_lifetime_of_zero_or_less_is_refused_by_event_id(days: str) -> None:
+    with pytest.raises(ValueError, match="event 'truck-1': lifetime must be longer than zero"):
+        make_event(lifetime=_Fixed(Duration(Decimal(days))))

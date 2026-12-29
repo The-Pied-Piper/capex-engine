@@ -14,7 +14,8 @@ from capex_engine.forecast.domain.settings import ForecastSettings
 
 class InputsRejectedError(ValueError):
     """The hexagon rejects the inputs: a repeated event id, a portfolio without events, a cost in
-    another currency than the forecast's. The message names the event id and field."""
+    another currency than the forecast's, a lifetime of zero or less. The message names the event
+    id and field."""
 
 
 class ForecastFailedError(Exception):

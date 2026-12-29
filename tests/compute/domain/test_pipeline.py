@@ -357,11 +357,9 @@ def test_repeated_event_ids_are_refused() -> None:
         forecast(portfolio(event("a"), event("a")), settings(), kernels())
 
 
-def test_a_horizon_past_the_last_date_is_refused() -> None:
-    with pytest.raises(ForecastFailedError, match="last date"):
-        forecast(
-            portfolio(event()), settings(start=date(9999, 6, 1), horizon=days(4380)), kernels()
-        )
+def test_a_horizon_past_the_last_date_is_refused_when_the_settings_are_made() -> None:
+    with pytest.raises(ValueError, match="last date"):
+        settings(start=date(9999, 6, 1), horizon=days(4380))
 
 
 @pytest.mark.parametrize("step", list(Step))

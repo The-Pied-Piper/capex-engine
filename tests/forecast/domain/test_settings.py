@@ -36,6 +36,8 @@ def test_inflation_points_must_be_a_whole_number(points: float) -> None:
     "change",
     [
         {"horizon": Duration(Decimal(0))},
+        {"start": date(9999, 6, 1), "horizon": Duration(Decimal(4380))},
+        {"horizon": Duration(Decimal("1e12"))},
         {"views": frozenset()},
         {"money_step": Money(Decimal(0), USD)},
         {"money_step": Money(Decimal(1), Currency("EUR"))},
@@ -59,3 +61,10 @@ def test_valid_tail_trims_are_accepted(trim: float) -> None:
 def test_an_invalid_tail_trim_is_rejected_by_name() -> None:
     with pytest.raises(ValueError, match="tail_trim"):
         replace(make(), tail_trim=-1.0)
+
+
+def test_a_horizon_ending_on_the_last_date_is_accepted() -> None:
+    last = ForecastSettings(date(9999, 12, 30), Duration(Decimal("1.5")), USD)  # 2 whole days
+    assert last.horizon.days == Decimal("1.5")
+    with pytest.raises(ValueError, match="horizon runs past the last date"):
+        ForecastSettings(date(9999, 12, 31), Duration(Decimal("1.5")), USD)

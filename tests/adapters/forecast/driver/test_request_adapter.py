@@ -346,6 +346,11 @@ INVALID: list[tuple[str, Callable[[dto.ForecastRequest], dto.ForecastRequest], s
     ("start", setting(start="2030-01-01"), "settings.start"),
     ("horizon-text", setting(horizon_days="soon"), "settings.horizon_days"),
     ("horizon-zero", setting(horizon_days="0"), "settings.horizon_days"),
+    (
+        "horizon-past-last-date",
+        setting(start=date(9999, 6, 1), horizon_days="4380"),
+        "settings.horizon_days",
+    ),
     ("currency", setting(currency="XXX"), "settings.currency"),
     ("report-period", setting(report_period="decade"), "settings.report_period"),
     ("views-unknown", setting(views=("total",)), "settings.views[0]"),
@@ -445,6 +450,17 @@ def test_a_preset_as_an_event_entry_forecasts_the_same_as_event_from() -> None:
         assert RequestAdapter(port).forecast(request) == support.response(
             port.forecast(draft, wanted)
         ), preset_id
+
+
+@pytest.mark.parametrize("days", ["0", "-5"])
+def test_a_lifetime_of_zero_or_less_is_invalid_request_before_any_work_is_sent(days: str) -> None:
+    zero = support.distribution(Dirac(Duration(Decimal(days))))
+    with pytest.raises(
+        dto.InvalidRequestError, match="lifetime must be longer than zero"
+    ) as raised:
+        RequestAdapter(in_process_forecaster()).forecast(support.with_event(REQUEST, lifetime=zero))
+    assert raised.value.field == "request"
+    assert "event 'roof'" in raised.value.reason
 
 
 def test_a_work_unit_that_fails_is_a_failed_forecast_not_an_invalid_request() -> None:
