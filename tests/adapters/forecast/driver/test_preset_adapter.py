@@ -7,7 +7,9 @@ from capex_engine.api import dto
 from capex_engine.base.values import Duration, Money, Rate
 from capex_engine.composition.forecast_factory import build_preset_catalog
 from capex_engine.forecast.application.ports.driver.presets import Presets
+from capex_engine.forecast.application.services.preset_catalog import PresetCatalog
 from capex_engine.forecast.domain.figures import Quantiles
+from capex_engine.forecast.domain.presets import PackInfo, Preset
 from tests.adapters.forecast.driver import support
 
 
@@ -86,6 +88,23 @@ def test_an_unknown_pack_or_preset_is_invalid_request_naming_the_field() -> None
     with pytest.raises(dto.InvalidRequestError, match="unknown preset id") as preset:
         preset_adapter.event_entry("rental.nope")
     assert preset.value.field == "preset_id"
+
+
+def test_the_catalog_refuses_an_unknown_pack_whatever_its_source_does() -> None:
+    class Lenient:
+        def packs(self) -> tuple[PackInfo, ...]:
+            return (PackInfo("one", "1"),)
+
+        def presets(self, pack: str) -> tuple[Preset, ...]:
+            return ()
+
+    catalog = PresetCatalog(Lenient())
+    assert catalog.presets("one") == ()
+    with pytest.raises(LookupError, match="unknown pack 'nope'; known: one"):
+        catalog.presets("nope")
+    with pytest.raises(dto.InvalidRequestError) as error:
+        PresetAdapter(catalog).presets("nope")
+    assert error.value.field == "pack"
 
 
 def test_an_id_that_two_packs_offer_is_invalid_request() -> None:

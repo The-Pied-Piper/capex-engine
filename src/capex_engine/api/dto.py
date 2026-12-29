@@ -46,15 +46,10 @@ class ForecastFailedError(Exception):
 
 # ---- values and distributions ----
 
-KIND_NUMBER = "number"
-KIND_DURATION = "duration"
-KIND_MONEY = "money"
-KIND_RATE = "rate"
-
 
 @dataclass(frozen=True, slots=True)
 class ValueDto:
-    """One plain value of a kind (`KIND_*`).
+    """One plain value of a kind: `number`, `duration`, `money` or `rate`.
 
     A number or a rate is `number`. A duration is `text`, its days. Money is `text`, its amount
     in the smallest unit of the currency, and `currency`, the code. The fields a kind does not

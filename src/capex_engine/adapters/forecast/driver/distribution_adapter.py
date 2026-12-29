@@ -20,7 +20,7 @@ from capex_engine.api.dto import (
 )
 from capex_engine.base.distribution import Distribution, Param, kind_of
 from capex_engine.base.kinds import Kind
-from capex_engine.base.values import Duration, Money, Rate
+from capex_engine.base.values import Currency, Duration, Money, Rate
 from capex_engine.forecast.application.ports.driver.distributions import Distributions
 from capex_engine.forecast.domain.figures import Fit, Quantiles
 
@@ -121,19 +121,34 @@ def _param(path: str, value: ValueDto) -> Param:
     kinds = {kind.value for kind in Kind}
     if value.kind not in kinds:
         raise InvalidRequestError(f"{path}.kind", f"unknown kind {value.kind!r}")
+    used = _USED[value.kind]
+    for name in ("number", "text", "currency"):
+        if name not in used and getattr(value, name) is not None:
+            raise InvalidRequestError(f"{path}.{name}", f"is not used by a {value.kind}")
     try:
         if value.kind == Kind.DURATION.value:
             return Duration.from_plain(_need(path, "text", value.text))
         if value.kind == Kind.MONEY.value:
-            return Money.from_plain(
-                _need(path, "text", value.text), _need(path, "currency", value.currency)
-            )
+            code = _need(path, "currency", value.currency)
+            try:
+                Currency(code)
+            except (ValueError, TypeError) as error:
+                raise InvalidRequestError(f"{path}.currency", str(error)) from error
+            return Money.from_plain(_need(path, "text", value.text), code)
         number = _need(path, "number", value.number)
         if isinstance(number, bool) or not isinstance(number, int | float):
             raise InvalidRequestError(f"{path}.number", "must be a number")
         return Rate.from_plain(number) if value.kind == Kind.RATE.value else float(number)
     except (ValueError, TypeError, OverflowError) as error:
         raise InvalidRequestError(f"{path}.{_field_of(value.kind)}", str(error)) from error
+
+
+_USED = {
+    Kind.NUMBER.value: ("number",),
+    Kind.RATE.value: ("number",),
+    Kind.DURATION.value: ("text",),
+    Kind.MONEY.value: ("text", "currency"),
+}
 
 
 def _field_of(kind: str) -> str:

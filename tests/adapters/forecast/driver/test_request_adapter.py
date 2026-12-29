@@ -309,8 +309,22 @@ INVALID: list[tuple[str, Callable[[dto.ForecastRequest], dto.ForecastRequest], s
         event(
             cost=with_value(support.distribution(Dirac(Money(Decimal(5), USD))), 0, currency="XXX")
         ),
-        "events[0].cost.values[0].value.text",
+        "events[0].cost.values[0].value.currency",
     ),
+    (
+        "lifetime-in-money",
+        event(lifetime=support.distribution(Dirac(Money(Decimal(5), USD)))),
+        "events[0].lifetime.values",
+    ),
+    (
+        "cost-in-time",
+        event(cost=GOOD_WEIBULL),
+        "events[0].cost.values",
+    ),
+    ("id-not-text", event(id=5), "events[0].id"),
+    ("category-not-text", event(category=5), "events[0].category"),
+    ("cost-as-of-datetime", event(cost_as_of=datetime(2030, 1, 1)), "events[0].cost_as_of"),
+    ("start-datetime", setting(start=datetime(2030, 1, 1)), "settings.start"),
     (
         "second-event",
         event_at(1, lifetime=named(GOOD_WEIBULL, family="gamma")),
@@ -380,9 +394,9 @@ def test_the_whole_request_of_a_hexagon_rejection_is_named_request() -> None:
         RequestAdapter(in_process_forecaster()).forecast(replace(REQUEST, events=()))
 
 
-def test_a_work_unit_that_fails_on_the_inputs_is_invalid_request() -> None:
-    port = RecordingPort(raises=InputsRejectedError("a grid is too big"))
-    with pytest.raises(dto.InvalidRequestError, match="a grid is too big") as raised:
+def test_inputs_the_hexagon_rejects_are_invalid_request() -> None:
+    port = RecordingPort(raises=InputsRejectedError("event 'roof': a cost in another currency"))
+    with pytest.raises(dto.InvalidRequestError, match="another currency") as raised:
         RequestAdapter(port).forecast(REQUEST)
     assert raised.value.field == "request"
 
@@ -423,3 +437,21 @@ def test_a_preset_as_an_event_entry_forecasts_the_same_as_event_from() -> None:
         assert RequestAdapter(port).forecast(request) == support.response(
             port.forecast(draft, wanted)
         ), preset_id
+
+
+def test_a_work_unit_that_fails_is_a_failed_forecast_not_an_invalid_request() -> None:
+    """A grid that is too big fails in a work unit: the request was valid, the forecast failed."""
+    huge = replace(
+        REQUEST, settings=replace(REQUEST.settings, money_step="1", tail_tolerance=1e-12)
+    )
+    huge = with_cost_of(huge, "100000000000000")
+    with pytest.raises(dto.ForecastFailedError):
+        RequestAdapter(in_process_forecaster()).forecast(huge)
+
+
+def with_cost_of(request: dto.ForecastRequest, minor: str) -> dto.ForecastRequest:
+    cost = support.distribution(Dirac(Money(Decimal(1), USD)))
+    value = replace(cost.values[0].value, text=minor)
+    return support.with_event(
+        request, cost=replace(cost, values=(replace(cost.values[0], value=value),))
+    )

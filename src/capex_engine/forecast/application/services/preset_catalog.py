@@ -18,6 +18,9 @@ class PresetCatalog(Presets):
         return self._source.packs()
 
     def presets(self, pack: str) -> tuple[Preset, ...]:
+        if all(info.name != pack for info in self._source.packs()):
+            known = ", ".join(info.name for info in self._source.packs()) or "none"
+            raise LookupError(f"unknown pack {pack!r}; known: {known}")
         return self._source.presets(pack)
 
     def event_from(self, preset_id: str) -> EventDraft:

@@ -10,7 +10,7 @@ is built, and what a type rejects is raised as `InvalidRequestError` naming the 
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
 from capex_engine.api.dto import (
@@ -28,7 +28,7 @@ from capex_engine.api.dto import (
     TablePointDto,
     ValueDto,
 )
-from capex_engine.base.distribution import Distribution, Param
+from capex_engine.base.distribution import Distribution, Param, kind_of
 from capex_engine.base.kinds import Kind
 from capex_engine.base.lookup import build_distribution, family_names
 from capex_engine.base.values import Currency, Duration, Money, Rate
@@ -102,18 +102,26 @@ def _draft(request: ForecastRequest) -> PortfolioDraft:
 def _event(path: str, entry: EventEntry) -> EventDraft:
     given: dict[str, Any] = {}
     if entry.current_age is not None:
-        given["current_age"] = _distribution(f"{path}.current_age", entry.current_age)
+        given["current_age"] = _distribution(
+            f"{path}.current_age", entry.current_age, Kind.DURATION
+        )
     if entry.quantity is not None:
         given["quantity"] = entry.quantity
     if entry.renewal is not None:
         renewal = entry.renewal
         given["renewal"] = _building(f"{path}.renewal", lambda: Renewal(renewal))
-    lifetime: Distribution[Duration] = _distribution(f"{path}.lifetime", entry.lifetime)
-    cost: Distribution[Money] = _distribution(f"{path}.cost", entry.cost)
+    lifetime: Distribution[Duration] = _distribution(
+        f"{path}.lifetime", entry.lifetime, Kind.DURATION
+    )
+    cost: Distribution[Money] = _distribution(f"{path}.cost", entry.cost, Kind.MONEY)
     if entry.quantity is not None and (
         isinstance(entry.quantity, bool) or not isinstance(entry.quantity, int)
     ):
         raise InvalidRequestError(f"{path}.quantity", "must be a whole number")
+    for name in ("id", "name"):
+        _text(f"{path}.{name}", getattr(entry, name))
+    if entry.category is not None:
+        _text(f"{path}.category", entry.category)
     # `EventDraft` rejects one thing, a quantity below 1.
     return _building(
         f"{path}.quantity",
@@ -131,11 +139,14 @@ def _event(path: str, entry: EventEntry) -> EventDraft:
 
 def _inflation(path: str, entry: InflationEntry) -> InflationDraft:
     economy: Distribution[Rate] | None = (
-        None if entry.economy is None else _distribution(f"{path}.economy", entry.economy)
+        None
+        if entry.economy is None
+        else _distribution(f"{path}.economy", entry.economy, Kind.RATE)
     )
     categories: dict[str, Distribution[Rate] | None] = {}
     for i, item in enumerate(entry.categories):
         at = f"{path}.categories[{i}]"
+        _text(f"{at}.category", item.category)
         if item.category in categories:
             raise InvalidRequestError(f"{at}.category", f"{item.category!r} is given twice")
         categories[item.category] = _offset(at, item)
@@ -145,7 +156,7 @@ def _inflation(path: str, entry: InflationEntry) -> InflationDraft:
 def _offset(path: str, item: CategoryInflationDto) -> Distribution[Rate] | None:
     if item.offset is None:
         return None
-    return _distribution(f"{path}.offset", item.offset)
+    return _distribution(f"{path}.offset", item.offset, Kind.RATE)
 
 
 def _settings(entry: SettingsEntry) -> ForecastSettings:
@@ -196,7 +207,7 @@ def _view(field: str, value: str) -> View:
 
 
 def _date(field: str, value: object) -> date:
-    if not isinstance(value, date):
+    if not isinstance(value, date) or isinstance(value, datetime):
         raise InvalidRequestError(field, f"must be a date, got {type(value).__name__}")
     return value
 
@@ -207,7 +218,8 @@ def _number(field: str, value: object) -> float:
     return _building(field, lambda: float(value))
 
 
-def _distribution[T](path: str, entry: DistributionDto) -> Distribution[T]:
+def _distribution[T](path: str, entry: DistributionDto, kind: Kind) -> Distribution[T]:
+    """The distribution that `entry` writes, whose values are numbers or of `kind`."""
     if entry.family not in family_names():
         known = ", ".join(family_names())
         raise InvalidRequestError(
@@ -219,7 +231,16 @@ def _distribution[T](path: str, entry: DistributionDto) -> Distribution[T]:
         if item.name in values:
             raise InvalidRequestError(f"{at}.name", f"{item.name!r} is given twice")
         values[item.name] = _value(f"{at}.value", item.value)
-    return _building(f"{path}.values", lambda: build_distribution(entry.family, values))
+    built: Distribution[T] = _building(
+        f"{path}.values", lambda: build_distribution(entry.family, values)
+    )
+    for name, value in built.params().items():
+        found = kind_of(value)
+        if found not in (Kind.NUMBER, kind):
+            raise InvalidRequestError(
+                f"{path}.values", f"{name!r} is a {found.value}, but this field takes {kind.value}"
+            )
+    return built
 
 
 _USED_BY_KIND: dict[str, tuple[str, ...]] = {
@@ -243,11 +264,14 @@ def _value(path: str, value: ValueDto) -> Param:
         if name not in used and given:
             raise InvalidRequestError(f"{path}.{name}", f"is not used by a {value.kind}")
     if value.kind == Kind.DURATION.value:
-        return _building(f"{path}.text", lambda: Duration.from_plain(_text(path, value.text)))
-    if value.kind == Kind.MONEY.value:
         return _building(
-            f"{path}.text",
-            lambda: Money.from_plain(_text(path, value.text), _text(path, value.currency)),
+            f"{path}.text", lambda: Duration.from_plain(_text(f"{path}.text", value.text))
+        )
+    if value.kind == Kind.MONEY.value:
+        code = _text(f"{path}.currency", value.currency)
+        _building(f"{path}.currency", lambda: Currency(code))
+        return _building(
+            f"{path}.text", lambda: Money.from_plain(_text(f"{path}.text", value.text), code)
         )
     number = _number(f"{path}.number", value.number)
     if value.kind == Kind.RATE.value:

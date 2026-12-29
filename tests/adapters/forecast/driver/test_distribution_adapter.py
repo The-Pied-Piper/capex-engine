@@ -116,6 +116,24 @@ def test_write_out_fills_in_the_optional_values_the_family_has() -> None:
     assert written.values[2].value == dto.ValueDto("duration", text="0")
 
 
+def test_a_currency_that_is_not_supported_names_the_currency_field() -> None:
+    bad = dto.DistributionDto(
+        "dirac",
+        (dto.NamedValueDto("value", dto.ValueDto("money", text="500", currency="XXX")),),
+    )
+    with pytest.raises(dto.InvalidRequestError) as error:
+        adapter().check(bad)
+    assert error.value.field == "values[0].value.currency"
+
+
+def test_a_field_that_a_kind_does_not_use_is_refused() -> None:
+    bad = weibull()
+    values = (replace(bad.values[0], value=dto.ValueDto("number", 3.0, text="3")), *bad.values[1:])
+    with pytest.raises(dto.InvalidRequestError) as error:
+        adapter().check(replace(bad, values=values))
+    assert error.value.field == "values[0].value.text"
+
+
 def test_an_invalid_value_names_its_field() -> None:
     cases: list[tuple[Callable[[dto.DistributionDto], dto.DistributionDto], str]] = [
         (
