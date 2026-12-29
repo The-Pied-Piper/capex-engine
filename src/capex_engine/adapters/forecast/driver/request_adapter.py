@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Any
 
 from capex_engine.api.dto import (
@@ -28,7 +29,7 @@ from capex_engine.api.dto import (
     TablePointDto,
     ValueDto,
 )
-from capex_engine.base.distribution import Distribution, Param, kind_of
+from capex_engine.base.distribution import Distribution, Param
 from capex_engine.base.kinds import Kind
 from capex_engine.base.lookup import build_distribution, family_names
 from capex_engine.base.values import Currency, Duration, Money, Rate
@@ -218,6 +219,14 @@ def _number(field: str, value: object) -> float:
     return _building(field, lambda: float(value))
 
 
+_SAMPLE: dict[Kind, Duration | Money | Rate] = {
+    Kind.DURATION: Duration(Decimal(1)),
+    Kind.MONEY: Money(Decimal(1), Currency("USD")),
+    Kind.RATE: Rate("0.01"),
+}
+"""A value of each kind, to ask a definition whether it is a distribution of that kind."""
+
+
 def _distribution[T](path: str, entry: DistributionDto, kind: Kind) -> Distribution[T]:
     """The distribution that `entry` writes, whose values are numbers or of `kind`."""
     if entry.family not in family_names():
@@ -234,12 +243,14 @@ def _distribution[T](path: str, entry: DistributionDto, kind: Kind) -> Distribut
     built: Distribution[T] = _building(
         f"{path}.values", lambda: build_distribution(entry.family, values)
     )
-    for name, value in built.params().items():
-        found = kind_of(value)
-        if found not in (Kind.NUMBER, kind):
-            raise InvalidRequestError(
-                f"{path}.values", f"{name!r} is a {found.value}, but this field takes {kind.value}"
-            )
+    try:
+        built.cdf(_SAMPLE[kind])  # type: ignore[arg-type]
+    except TypeError as error:  # the definition says it is not a distribution of this kind
+        raise InvalidRequestError(
+            f"{path}.values", f"this field takes a {kind.value} distribution: {error}"
+        ) from error
+    except ValueError:
+        pass  # of this kind, but not defined at the sample (money in another currency)
     return built
 
 

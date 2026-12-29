@@ -23,7 +23,12 @@ from capex_engine.forecast.domain.forecast import ReserveForecast
 from capex_engine.forecast.domain.inflation import CategoryInflation, InflationModel
 from capex_engine.forecast.domain.portfolio import Portfolio
 from capex_engine.forecast.domain.settings import ForecastSettings
-from capex_engine.forecast.domain.work_breakdown import stage0_unit, stage1_units, stage2_units
+from capex_engine.forecast.domain.work_breakdown import (
+    check_currencies,
+    stage0_unit,
+    stage1_units,
+    stage2_units,
+)
 
 
 class ForecastService(Forecasting):
@@ -53,6 +58,7 @@ class ForecastService(Forecasting):
         """
         try:
             portfolio = self._resolve(draft)
+            check_currencies(portfolio, settings)
         except ValueError as error:
             raise InputsRejectedError(str(error)) from error
         try:
@@ -135,11 +141,10 @@ class ForecastService(Forecasting):
 
 
 def _declared(error: BaseException) -> BaseException:
-    """The port's own error for `error`, or `error` itself if the port declares none for it."""
-    if isinstance(error, ForecastFailedError | InputsRejectedError):
+    """The port's own error for `error`. Once the inputs are checked, a `ValueError` from the
+    work (a faulty answer from the compute side) is a failed forecast."""
+    if isinstance(error, ForecastFailedError):
         return error
-    if isinstance(error, WorkComputingError):
+    if isinstance(error, WorkComputingError | ValueError):
         return ForecastFailedError(str(error))
-    if isinstance(error, ValueError):
-        return InputsRejectedError(str(error))
     return error

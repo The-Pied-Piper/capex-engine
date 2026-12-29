@@ -442,7 +442,7 @@ def test_a_certain_spend_has_a_table_that_starts_and_ends_on_it(units: int) -> N
 def test_a_cost_in_another_currency_is_refused() -> None:
     yen = Money(Decimal(1000), Currency("JPY"))
     bad = dataclasses.replace(event(), cost=Dirac(yen))
-    with pytest.raises(ForecastFailedError, match="JPY"):
+    with pytest.raises(ValueError, match="JPY"):
         forecast(portfolio(bad), settings(), kernels())
 
 

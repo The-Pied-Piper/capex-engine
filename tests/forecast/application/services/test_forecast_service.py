@@ -1,4 +1,5 @@
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from typing import Any
@@ -338,3 +339,23 @@ def test_a_portfolio_without_events_is_rejected_before_a_run_begins() -> None:
     with pytest.raises(InputsRejectedError, match="no events"):
         ForecastService(work, DEFAULTS, 2).forecast(PortfolioDraft(()), SETTINGS)
     assert work.begun == []
+
+
+def test_a_cost_in_another_currency_is_rejected_before_a_run_begins() -> None:
+    yen = Money(Decimal(1000), Currency("JPY"))
+    bad = PortfolioDraft((replace(draft_event("a"), cost=Dirac(yen)),))
+    work = Scripted()
+    with pytest.raises(InputsRejectedError, match="JPY"):
+        ForecastService(work, DEFAULTS, 2).forecast(bad, SETTINGS)
+    assert work.begun == []
+
+
+def test_a_faulty_answer_from_the_work_is_a_failed_forecast() -> None:
+    class Faulty(Scripted):
+        def compute(self, run: str, units: Sequence[Any]) -> tuple[Any, ...]:
+            raise ValueError("stage 0 gave the factors of a different number of assets")
+
+    work = Faulty()
+    with pytest.raises(ForecastFailedError, match="different number"):
+        ForecastService(work, DEFAULTS, 2).forecast(two_events_draft(), SETTINGS)
+    assert work.ended == work.begun
