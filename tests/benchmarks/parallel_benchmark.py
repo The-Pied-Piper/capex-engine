@@ -17,8 +17,9 @@ portfolio is the one of `tests.compute.domain.pipeline_benchmark`):
 
 `--money-step 3000` sets the money step in dollars (the default is the automatic step).
 `--workers` is a number (real worker processes, that many at a time, bundles of 25 assets) or
-`in-process` (the units run one after the other in this process, straight into the compute
-service without packets: the reference for the answers). The workers are the test worker
+`in-process` (the units run one after the other in this process, through the packet
+mappings, as a worker would, except for `uncertain16`, whose uniform rate only a test knows and
+cannot be written into a packet: the reference for the answers). The workers are the test worker
 `tests.compute.domain.benchmark_worker`, the real packet worker plus the uniform inflation
 rate that only a test knows.
 
@@ -173,7 +174,7 @@ def run(case: str, workers: str, money_step: str | None = None) -> dict[str, obj
     with tempfile.TemporaryDirectory() as folder:
         inner: WorkComputing
         if workers == "in-process":
-            inner = in_process(registry, through_packets=uncertain)
+            inner = in_process(registry, through_packets=not uncertain)
         else:
             inner = WorkerProcessDispatcher(sys.executable, WORKER_MODULE, folder, int(workers))
         tree = TreeMemory()
