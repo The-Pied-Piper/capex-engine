@@ -12,6 +12,7 @@ from capex_engine.base.values import Duration, Rate
 from capex_engine.composition.preset_packs import PresetPacks
 from capex_engine.distributions.dirac.forecast import DiracFamily
 from capex_engine.distributions.lognormal.forecast import LognormalFamily
+from capex_engine.distributions.uniform_rate.forecast import UniformRateFamily
 from capex_engine.distributions.weibull.forecast import WeibullFamily
 from capex_engine.forecast.application.inputs import Defaults
 from capex_engine.forecast.application.services.distribution_catalog import DistributionCatalog
@@ -32,7 +33,7 @@ A pack is listed once it ships its first `presets.yaml`; `trucking` is not liste
 def fitters() -> tuple[DistributionFamily[Never], ...]:
     """The forecast half (fitting) of every distribution family, new each call. The
     `DistributionCatalog` fits by family name through these."""
-    return (DiracFamily(), LognormalFamily(), WeibullFamily())
+    return (DiracFamily(), LognormalFamily(), UniformRateFamily(), WeibullFamily())
 
 
 def defaults() -> Defaults:

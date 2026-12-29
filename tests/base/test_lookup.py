@@ -12,8 +12,8 @@ from capex_engine.composition import forecast_registrations as registrations
 Y = Duration.from_years
 
 
-def test_the_lookup_lists_the_three_families() -> None:
-    assert family_names() == ("dirac", "lognormal", "weibull")
+def test_the_lookup_lists_the_four_families() -> None:
+    assert family_names() == ("dirac", "lognormal", "uniform-rate", "weibull")
 
 
 def test_every_family_in_the_lookup_has_both_plugin_halves_registered() -> None:
@@ -27,7 +27,9 @@ def test_every_family_in_the_lookup_has_both_plugin_halves_registered() -> None:
 
 
 def test_an_unknown_family_is_rejected_by_name() -> None:
-    with pytest.raises(ValueError, match="unknown family 'gamma'.*dirac, lognormal, weibull"):
+    with pytest.raises(
+        ValueError, match="unknown family 'gamma'.*dirac, lognormal, uniform-rate, weibull"
+    ):
         build_distribution("gamma", {})
 
 
@@ -51,6 +53,9 @@ def test_the_lookup_builds_each_family_and_the_family_name_comes_back() -> None:
         ("lognormal", {"median": Y(8), "sigma": -1.0}, "sigma must be positive"),
         ("lognormal", {"median": Y(0), "sigma": 1.0}, "median must be positive"),
         ("lognormal", {"median": Y(8)}, "takes exactly 'median' and 'sigma'"),
+        ("uniform-rate", {"low": Rate("0.05"), "high": Rate("0.01")}, "needs low below high"),
+        ("uniform-rate", {"low": Rate("0.01")}, "takes exactly 'low' and 'high'"),
+        ("uniform-rate", {"low": 0.01, "high": Rate("0.05")}, "must be Rates"),
         ("dirac", {"value": Duration(Decimal("NaN"))}, "must be finite"),
         ("dirac", {"value": 3.0}, "must be a Duration, Money or Rate"),
         ("dirac", {}, "exactly one parameter"),

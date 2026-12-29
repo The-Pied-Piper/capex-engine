@@ -35,7 +35,6 @@ import resource
 import sys
 import tempfile
 import time
-from collections.abc import Mapping
 from datetime import date
 from decimal import Decimal
 
@@ -44,20 +43,19 @@ import numpy as np
 from capex_engine.adapters.forecast.driven.worker_process_dispatcher import (
     WorkerProcessDispatcher,
 )
-from capex_engine.base.distribution import Distribution, Param
+from capex_engine.base.distribution import Distribution
 from capex_engine.base.families.dirac import Dirac
+from capex_engine.base.families.uniform_rate import UniformRate
 from capex_engine.base.families.weibull import Weibull
 from capex_engine.base.values import Currency, Duration, Money, Rate
+from capex_engine.composition import compute_registrations
 from capex_engine.composition.forecast_factory import DEFAULT_BUNDLE_SIZE
 from capex_engine.compute.domain.discretiser import discretise_lifetimes
 from capex_engine.compute.domain.dollars import money_grid, spend_bound
 from capex_engine.compute.domain.grid import Grid, Unit
 from capex_engine.compute.domain.kernel import KernelRegistry
-from capex_engine.compute.domain.pmf import Pmf
 from capex_engine.compute.domain.quadrature import factor_bounds, inflation_scenarios
 from capex_engine.compute.domain.renewal import replacement_counts
-from capex_engine.distributions.dirac.numerics import DiracKernel
-from capex_engine.distributions.weibull.numerics import WeibullKernel
 from capex_engine.forecast.application.services.forecast_service import ForecastService
 from capex_engine.forecast.domain.enums import Renewal, View
 from capex_engine.forecast.domain.events import CapexEvent
@@ -73,34 +71,9 @@ START = date(2030, 1, 1)
 YEARS = 30
 
 
-class UniformRate:
-    """A rate spread evenly over [low, high] a year: the stand-in for an uncertain inflation."""
-
-    family = "uniform-rate"
-
-    def __init__(self, low: float, high: float) -> None:
-        self.low, self.high = low, high
-
-    def cdf(self, x: Rate) -> float:
-        return float(np.clip((float(x) - self.low) / (self.high - self.low), 0.0, 1.0))
-
-    def params(self) -> Mapping[str, Param]:
-        return {}
-
-
-class UniformRateKernel:
-    def discretise(self, dist: Distribution[Rate], grid: Grid) -> Pmf:
-        assert isinstance(dist, UniformRate)
-        cdf = np.clip((grid.points() - dist.low) / (dist.high - dist.low), 0.0, 1.0)
-        return Pmf(grid, np.diff(cdf, prepend=0.0))
-
-
 def kernels() -> KernelRegistry:
-    registry = KernelRegistry()
-    registry.register("dirac", DiracKernel())
-    registry.register("weibull", WeibullKernel())
-    registry.register("uniform-rate", UniformRateKernel())
-    return registry
+    """The kernels of every registered family: the same registry a real worker builds."""
+    return compute_registrations.kernels()
 
 
 SHAPES = ("mixed", "units", "few-large")
@@ -129,7 +102,9 @@ def build_portfolio(assets: int, uncertain_inflation: bool, shape: str = "mixed"
         for i in range(assets)
     )
     economy: Distribution[Rate] = (
-        UniformRate(0.0, 0.06) if uncertain_inflation else Dirac(Rate(Decimal("0.03")))
+        UniformRate(Rate("0"), Rate("0.06"))
+        if uncertain_inflation
+        else Dirac(Rate(Decimal("0.03")))
     )
     return Portfolio(events, InflationModel(economy=economy, categories={}))
 
@@ -199,10 +174,10 @@ def forecast_with_workers(
     portfolio: Portfolio, settings: ForecastSettings, workers: int, bundle_size: int | None
 ) -> ReserveForecast:
     """The forecast through the real worker-process dispatcher and real worker processes
-    (`tests.compute.domain.benchmark_worker`), `workers` at a time."""
+    (`capex_engine.composition.worker_main`), `workers` at a time."""
     with tempfile.TemporaryDirectory() as folder:
         dispatcher = WorkerProcessDispatcher(
-            sys.executable, "tests.compute.domain.benchmark_worker", folder, workers
+            sys.executable, "capex_engine.composition.worker_main", folder, workers
         )
         service = ForecastService(dispatcher, defaults(), bundle_size or DEFAULT_BUNDLE_SIZE)
         return service.forecast(to_draft(portfolio), settings)

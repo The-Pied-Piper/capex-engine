@@ -999,6 +999,7 @@ ignore_imports = [
     "capex_engine.distributions.dirac.* -> capex_engine.base.families.dirac",
     "capex_engine.distributions.weibull.* -> capex_engine.base.families.weibull",
     "capex_engine.distributions.lognormal.* -> capex_engine.base.families.lognormal",
+    "capex_engine.distributions.uniform_rate.* -> capex_engine.base.families.uniform_rate",
 ]
 unmatched_ignore_imports_alerting = "none"
 

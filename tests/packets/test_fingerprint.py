@@ -8,6 +8,7 @@ from decimal import Decimal
 from capex_engine.base.distribution import Distribution, kinds_of
 from capex_engine.base.families.dirac import Dirac
 from capex_engine.base.families.lognormal import Lognormal
+from capex_engine.base.families.uniform_rate import UniformRate
 from capex_engine.base.families.weibull import Weibull
 from capex_engine.base.lookup import family_names
 from capex_engine.base.values import Currency, Duration, Money, Rate
@@ -19,6 +20,7 @@ SAMPLES: tuple[Distribution[Duration] | Distribution[Money] | Distribution[Rate]
     Dirac(Money(Decimal(1), Currency("USD"))),
     Dirac(Rate("0.01")),
     Lognormal(DAYS, 0.5),
+    UniformRate(Rate("0.01"), Rate("0.05")),
     Weibull(2.0, DAYS),
 )
 """One sample of every family, and of every kind a Dirac can hold."""

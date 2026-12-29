@@ -94,7 +94,12 @@ def test_the_forecast_hexagon_hands_back_the_three_adapters_and_the_three_ports(
     assert isinstance(hexagon.forecasting, ForecastService)
     assert isinstance(hexagon.presets, PresetCatalog)
     assert isinstance(hexagon.distributions, DistributionCatalog)
-    assert hexagon.distribution_adapter.families() == ("dirac", "lognormal", "weibull")
+    assert hexagon.distribution_adapter.families() == (
+        "dirac",
+        "lognormal",
+        "uniform-rate",
+        "weibull",
+    )
     assert len(hexagon.preset_adapter.packs()) == len(registrations.PACKS.packages)
     assert build_forecast_hexagon() is not build_forecast_hexagon()
 

@@ -8,6 +8,7 @@ from capex_engine.compute.application.ports.driver.stage_computing import StageC
 from capex_engine.compute.domain.requests import Stage0Request
 from capex_engine.distributions.dirac.numerics import DiracKernel
 from capex_engine.distributions.lognormal.numerics import LognormalKernel
+from capex_engine.distributions.uniform_rate.numerics import UniformRateKernel
 from capex_engine.distributions.weibull.numerics import WeibullKernel
 from tests.compute.support import RUN, asset, inflation, settings
 
@@ -30,6 +31,7 @@ def test_every_family_of_the_lookup_has_its_kernel() -> None:
         assert name in registry
     assert isinstance(registry.get("dirac"), DiracKernel)
     assert isinstance(registry.get("lognormal"), LognormalKernel)
+    assert isinstance(registry.get("uniform-rate"), UniformRateKernel)
     assert isinstance(registry.get("weibull"), WeibullKernel)
 
 
