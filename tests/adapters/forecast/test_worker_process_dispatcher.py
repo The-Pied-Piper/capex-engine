@@ -29,6 +29,7 @@ from capex_engine.composition import forecast_registrations as registrations
 from capex_engine.composition.forecast_factory import build_forecaster
 from capex_engine.forecast.application.inputs import EventDraft, InflationDraft, PortfolioDraft
 from capex_engine.forecast.application.ports.driven.work_computing import WorkComputingError
+from capex_engine.forecast.application.ports.driver.forecasting import ForecastFailedError
 from capex_engine.forecast.application.services.forecast_service import ForecastService
 from capex_engine.forecast.domain import work_units as wu
 from capex_engine.forecast.domain.settings import ForecastSettings
@@ -223,7 +224,7 @@ def test_a_discard_that_a_worker_cannot_do_is_the_ports_error(tmp_path: Path) ->
         dispatcher(tmp_path / "crash").end("r1")
 
 
-def test_a_dead_worker_ends_the_run_and_raises_the_ports_error(tmp_path: Path) -> None:
+def test_a_dead_worker_ends_the_run_and_the_service_raises_its_own_error(tmp_path: Path) -> None:
     class Recording(WorkerProcessDispatcher):
         ended: list[str] = []
 
@@ -233,7 +234,7 @@ def test_a_dead_worker_ends_the_run_and_raises_the_ports_error(tmp_path: Path) -
 
     recording = Recording(sys.executable, FAKE, str(tmp_path / "crash"), 2)
     service = ForecastService(recording, registrations.defaults(), 2)
-    with pytest.raises(WorkComputingError, match="exited with code 3"):
+    with pytest.raises(ForecastFailedError, match="exited with code 3"):
         service.forecast(draft(), SETTINGS)
     assert len(recording.ended) == 1  # ended although the discard worker died too
 
