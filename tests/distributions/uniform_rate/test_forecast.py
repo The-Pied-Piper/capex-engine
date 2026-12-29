@@ -47,7 +47,14 @@ def test_cdf_rejects_another_kind_and_nan() -> None:
 
 @pytest.mark.parametrize(
     ("low", "high"),
-    [("0.05", "0.05"), ("0.05", "0.01"), ("NaN", "0.05"), ("0.01", "Infinity")],
+    [
+        ("0.05", "0.05"),
+        ("0.05", "0.01"),
+        ("NaN", "0.05"),
+        ("0.01", "Infinity"),
+        ("0.05", "0.05000000000000000001"),  # differ, but not as floats (the packet holds floats)
+        ("0", "1e400"),  # too large to hold as a number
+    ],
 )
 def test_low_must_be_below_high_and_both_finite(low: str, high: str) -> None:
     with pytest.raises(ValueError):

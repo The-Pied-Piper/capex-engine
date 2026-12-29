@@ -23,6 +23,7 @@ from capex_engine.adapters.forecast.driven.worker_process_dispatcher import (
     WorkerProcessDispatcher,
 )
 from capex_engine.base.families.dirac import Dirac
+from capex_engine.base.families.uniform_rate import UniformRate
 from capex_engine.base.families.weibull import Weibull
 from capex_engine.base.values import Currency, Duration, Money, Rate
 from capex_engine.composition import forecast_registrations as registrations
@@ -133,6 +134,19 @@ def test_a_forecast_through_worker_processes_equals_the_in_process_forecast(
     expected = in_one_process.forecast(draft(), SETTINGS)
     forecaster = build_forecaster(workers=workers, bundle_size=2, folder=str(tmp_path / "store"))
     assert forecaster.forecast(draft(), SETTINGS) == expected
+
+
+def test_an_uncertain_rate_goes_through_real_worker_processes(tmp_path: Path) -> None:
+    """The registered `uniform-rate` crosses the packets and gives the in-process answer."""
+    uncertain = replace(
+        draft(),
+        inflation=InflationDraft(economy=UniformRate(Rate("0"), Rate("0.06"))),
+    )
+    in_one_process = ForecastService(in_process(), registrations.defaults(), 2)
+    forecaster = build_forecaster(workers=2, bundle_size=2, folder=str(tmp_path / "store"))
+    expected = in_one_process.forecast(uncertain, SETTINGS)
+    assert forecaster.forecast(uncertain, SETTINGS) == expected
+    assert expected != in_one_process.forecast(draft(), SETTINGS)
 
 
 @pytest.mark.parametrize("workers", [1, 3])

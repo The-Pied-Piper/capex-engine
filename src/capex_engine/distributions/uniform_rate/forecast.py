@@ -12,7 +12,7 @@ from capex_engine.forecast.domain.figures import Fit, Quantiles
 
 @dataclass(frozen=True, slots=True)
 class UniformRateFamily:
-    """The uniform-rate family: builds a `UniformRate` from its parameters. It cannot be fitted."""
+    """The uniform-rate family, the fitting half: a `UniformRate` is never fitted."""
 
     @property
     def name(self) -> str:

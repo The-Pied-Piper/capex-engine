@@ -11,10 +11,11 @@ where a draft leaves age, quantity or renewal empty, the expected values here ar
 days, 1 and "like new" (the registered defaults), so a changed default shows up as a
 disagreement.
 
-The plugins give no uncertain rate (Dirac only), so the uncertain-inflation case cannot go
-through the packets, which the shared base's lookup limits to the registered families: it runs the
-same `ForecastService` over an in-process dispatcher that skips the packets, with the oracle's
-kernels (which add a uniform rate) in place of the registered ones.
+The oracle samples its own stand-in rate (`test-uniform-rate`), which the shared base's lookup does
+not know and so cannot go through the packets: the uncertain-inflation case runs the same
+`ForecastService` over an in-process dispatcher that skips the packets, with the oracle's kernels
+in place of the registered ones. The registered `uniform-rate` is tested through real worker
+processes in `tests/adapters/forecast/test_worker_process_dispatcher.py`.
 
 "Arrays don't escape" (architecture.md, "Dependency rules") is not an import rule: the second half
 of this file walks a `ReserveForecast` and fails, naming the field path, on any NumPy object.

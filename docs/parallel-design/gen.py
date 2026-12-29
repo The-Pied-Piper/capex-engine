@@ -1,7 +1,7 @@
 """Builds a skeleton of the planned layout: one stub module per planned module, real import lines only."""
 import pathlib, shutil, sys
 P = "capex_engine"
-F3 = ("dirac", "weibull", "lognormal")
+F3 = ("dirac", "weibull", "lognormal", "uniform_rate")
 M = {
  # shared base
  "base.values": ["decimal", "dataclasses"],
@@ -10,7 +10,8 @@ M = {
  "base.families.dirac": ["dataclasses", ".base.distribution", ".base.kinds", ".base.values"],
  "base.families.weibull": ["math", ".base.distribution", ".base.kinds", ".base.values"],
  "base.families.lognormal": ["math", ".base.distribution", ".base.kinds", ".base.values"],
- "base.lookup": [".base.distribution", ".base.families.dirac", ".base.families.weibull", ".base.families.lognormal"],
+ "base.families.uniform_rate": [".base.distribution", ".base.kinds", ".base.values"],
+ "base.lookup": [".base.distribution", ".base.families.dirac", ".base.families.weibull", ".base.families.lognormal", ".base.families.uniform_rate"],
  # forecast hexagon
  "forecast.domain.enums": ["enum"],
  "forecast.domain.events": ["dataclasses", "datetime", "decimal", "types", "collections", ".base.values", ".base.distribution", ".forecast.domain.enums", ".forecast.domain.figures"],

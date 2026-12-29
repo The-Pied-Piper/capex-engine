@@ -1,6 +1,6 @@
 """The byte form of the packets: JSON text, and the version number.
 
-A message is one JSON object, `{"version": 1, "type": "stage1", "body": {...}}`. The version is
+A message is one JSON object, `{"version": 2, "type": "stage1", "body": {...}}`. The version is
 a top-level field in every version, so a receiver reads it (`read_version`) before it decodes
 the body (`decode_packet`). Whatever can be checked from the text alone is refused here, as a
 `PacketRefused`: text that is not JSON, a missing or extra field, a value of the wrong JSON

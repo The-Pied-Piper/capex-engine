@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 
@@ -32,7 +33,11 @@ class UniformRate:
                 raise TypeError(f"a UniformRate {name} is a Rate, got {type(value)}")
             if not value.is_finite():
                 raise ValueError(f"a UniformRate {name} must be finite, got {value}")
-        if not self.low < self.high:
+        low, high = float(self.low), float(self.high)
+        if not (math.isfinite(low) and math.isfinite(high)):
+            raise ValueError(f"a UniformRate end is too large to hold as a number: {self}")
+        ends_differ = low < high
+        if not (self.low < self.high and ends_differ):
             raise ValueError(f"a UniformRate needs low below high, got {self.low} and {self.high}")
 
     @property
