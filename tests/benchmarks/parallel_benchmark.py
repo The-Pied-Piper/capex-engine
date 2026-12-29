@@ -184,7 +184,8 @@ def main() -> None:
     args = parser.parse_args()
     print(
         f"machine: {os.cpu_count()} CPUs, {platform.machine()}, {platform.system()}, "
-        f"Python {platform.python_version()}; case {args.case}, workers {args.workers}, money step {args.money_step or 'automatic'}"
+        f"Python {platform.python_version()}; case {args.case}, workers {args.workers}, "
+        f"money step {args.money_step or 'automatic'}"
     )
     for name, value in run(args.case, args.workers, args.money_step).items():
         print(f"{name}: {value}")
