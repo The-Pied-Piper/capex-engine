@@ -3,10 +3,11 @@ from dataclasses import dataclass
 
 import pytest
 
+from capex_engine.base.distribution import Distribution, Param
+from capex_engine.base.values import Duration
 from capex_engine.compute.domain.grid import Grid, Unit
 from capex_engine.compute.domain.kernel import Kernel, KernelRegistry
 from capex_engine.compute.domain.pmf import Pmf
-from capex_engine.domain.model import Distribution, Duration, Param
 
 GRID = Grid(Unit.TIME, step=1.0, size=3)
 

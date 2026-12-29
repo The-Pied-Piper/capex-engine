@@ -3,18 +3,12 @@ from decimal import Decimal
 
 import pytest
 
+from capex_engine.base.distribution import Distribution
 from capex_engine.base.families.weibull import Weibull
+from capex_engine.base.values import Currency, Duration, Money, Rate
 from capex_engine.distributions.weibull.forecast import WeibullFamily
-from capex_engine.domain.model import (
-    Currency,
-    Distribution,
-    DistributionFamily,
-    Duration,
-    FamilyRegistry,
-    Money,
-    Quantiles,
-    Rate,
-)
+from capex_engine.forecast.domain.figures import Quantiles
+from capex_engine.forecast.domain.fitting import DistributionFamily, FamilyRegistry
 
 YEARS = Duration.from_years
 

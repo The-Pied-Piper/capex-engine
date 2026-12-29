@@ -2,18 +2,12 @@ from decimal import Decimal
 
 import pytest
 
+from capex_engine.base.distribution import Distribution
 from capex_engine.base.families.dirac import Dirac
+from capex_engine.base.values import Currency, Duration, Money, Rate
 from capex_engine.distributions.dirac.forecast import DiracFamily
-from capex_engine.domain.model import (
-    Currency,
-    Distribution,
-    DistributionFamily,
-    Duration,
-    FamilyRegistry,
-    Money,
-    Quantiles,
-    Rate,
-)
+from capex_engine.forecast.domain.figures import Quantiles
+from capex_engine.forecast.domain.fitting import DistributionFamily, FamilyRegistry
 
 USD = Currency("USD")
 VALUES = [Duration.from_years(7), Money(Decimal("25000"), USD), Rate("0.02")]

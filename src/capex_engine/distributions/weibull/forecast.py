@@ -10,7 +10,7 @@ from decimal import Decimal
 from capex_engine.base.distribution import Distribution, Param
 from capex_engine.base.families.weibull import FAMILY, Weibull
 from capex_engine.base.values import Duration
-from capex_engine.domain.model import Fit, Quantiles
+from capex_engine.forecast.domain.figures import Fit, Quantiles
 
 # The percentiles `Quantiles` stands for: P10, P50 and P90.
 _PROBABILITIES = (0.1, 0.5, 0.9)

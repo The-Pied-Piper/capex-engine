@@ -42,24 +42,19 @@ from datetime import date
 import numpy as np
 from numpy.typing import NDArray
 
+from capex_engine.base.distribution import Distribution, Param
 from capex_engine.base.families.dirac import Dirac
 from capex_engine.base.families.weibull import Weibull
+from capex_engine.base.values import Duration, Money, Rate
 from capex_engine.compute.domain.grid import Grid
 from capex_engine.compute.domain.kernel import KernelRegistry
 from capex_engine.compute.domain.pmf import Pmf
 from capex_engine.distributions.dirac.numerics import DiracKernel
 from capex_engine.distributions.weibull.numerics import WeibullKernel
-from capex_engine.domain.model import (
-    CapexEvent,
-    Distribution,
-    Duration,
-    ForecastSettings,
-    Money,
-    Param,
-    Portfolio,
-    Rate,
-    ReserveForecast,
-)
+from capex_engine.forecast.domain.events import CapexEvent
+from capex_engine.forecast.domain.forecast import ReserveForecast
+from capex_engine.forecast.domain.portfolio import Portfolio
+from capex_engine.forecast.domain.settings import ForecastSettings
 
 Floats = NDArray[np.float64]
 

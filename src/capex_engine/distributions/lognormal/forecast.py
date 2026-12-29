@@ -11,7 +11,7 @@ from statistics import NormalDist
 from capex_engine.base.distribution import Distribution, Param
 from capex_engine.base.families.lognormal import FAMILY, Lognormal
 from capex_engine.base.values import Duration
-from capex_engine.domain.model import Fit, Quantiles
+from capex_engine.forecast.domain.figures import Fit, Quantiles
 
 _Z90 = NormalDist().inv_cdf(0.9)
 """How many standard deviations the 90th percentile of a normal sits above its mean."""

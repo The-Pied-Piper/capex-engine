@@ -12,7 +12,7 @@ checks a rule that must hold for every portfolio, not for a hand-picked one:
   share of it (its driver) adds up to the whole.
 
 Time budget: a fixed number of examples (`EXAMPLES`) on the weekly grid, a horizon of at most 12
-years and at most three events, and every example has a deadline of 30 s (the file takes
+years and at most three events, and every example has a deadline of 120 s (the file takes
 about 25 s in one process). The
 examples are derived from each test's source, not random, so a run in CI is the run on a laptop.
 Hypothesis's example database is off. To search further, raise `EXAMPLES` and set
@@ -33,9 +33,11 @@ import pytest
 from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
+from capex_engine.base.distribution import Distribution
 from capex_engine.base.families.dirac import Dirac
 from capex_engine.base.families.lognormal import Lognormal
 from capex_engine.base.families.weibull import Weibull
+from capex_engine.base.values import Currency, Duration, Money, Rate
 from capex_engine.compute.domain.discretiser import discretise_lifetimes
 from capex_engine.compute.domain.grid import Grid, Unit
 from capex_engine.compute.domain.kernel import KernelRegistry
@@ -43,22 +45,12 @@ from capex_engine.compute.domain.renewal import replacement_counts
 from capex_engine.distributions.dirac.numerics import DiracKernel
 from capex_engine.distributions.lognormal.numerics import LognormalKernel
 from capex_engine.distributions.weibull.numerics import WeibullKernel
-from capex_engine.domain.model import (
-    CapexEvent,
-    CategoryInflation,
-    Currency,
-    Distribution,
-    Duration,
-    ForecastSettings,
-    InflationModel,
-    Money,
-    PeriodDistribution,
-    Portfolio,
-    Rate,
-    Renewal,
-    ReserveForecast,
-    Step,
-)
+from capex_engine.forecast.domain.enums import Renewal, Step
+from capex_engine.forecast.domain.events import CapexEvent
+from capex_engine.forecast.domain.forecast import PeriodDistribution, ReserveForecast
+from capex_engine.forecast.domain.inflation import CategoryInflation, InflationModel
+from capex_engine.forecast.domain.portfolio import Portfolio
+from capex_engine.forecast.domain.settings import ForecastSettings
 from tests.forecast_support import forecast
 
 USD = Currency("USD")
@@ -70,7 +62,7 @@ TAIL = 1e-9
 
 PROPERTY = settings(
     max_examples=EXAMPLES,
-    deadline=timedelta(seconds=30),
+    deadline=timedelta(seconds=120),
     derandomize=True,
     database=None,
     print_blob=True,

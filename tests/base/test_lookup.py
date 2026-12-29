@@ -2,12 +2,12 @@ from decimal import Decimal
 
 import pytest
 
-from capex_engine import registrations
 from capex_engine.base.distribution import Distribution, kinds_of
 from capex_engine.base.kinds import Kind
 from capex_engine.base.lookup import build_distribution, family_names
 from capex_engine.base.values import Currency, Duration, Money, Rate
 from capex_engine.composition import compute_registrations
+from capex_engine.composition import forecast_registrations as registrations
 
 Y = Duration.from_years
 

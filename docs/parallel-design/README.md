@@ -6,7 +6,7 @@ not engine code and not engine tests. Ruff and pytest do not look at them, and m
 
 | File | What it is |
 | --- | --- |
-| `import-contracts.toml` | The 91 import-linter contracts of the design. They replace today's 13 contracts in `pyproject.toml` when the milestone's code lands. |
+| `import-contracts.toml` | The 92 import-linter contracts of the design. They replace today's 13 contracts in `pyproject.toml` when the milestone's code lands. |
 | `gen.py` | Builds a skeleton `capex_engine` package of the planned layout: one stub per planned module, holding only its import lines. |
 | `mutate.py` | Adds 134 forbidden imports one at a time. Each must break the contract meant to catch it. |
 | `probes.py` | Reads `cases.txt` and adds 222 further probes one at a time (imports in package files, new modules and packages no rule names, other libraries, chains through a new module). Each must break a contract. |
@@ -23,7 +23,7 @@ Work in a scratch folder, not in the repository, so the generated packages and t
 mkdir /tmp/design-check && cp docs/parallel-design/* /tmp/design-check/ && cd /tmp/design-check
 cp import-contracts.toml pyproject.toml   # the contracts file is the scratch project's pyproject.toml
 
-# 1. The skeleton passes all contracts together. Expected: 91 kept, 0 broken.
+# 1. The skeleton passes all contracts together. Expected: 92 kept, 0 broken.
 python gen.py src
 COLUMNS=300 PYTHONPATH=src uvx --from import-linter lint-imports
 

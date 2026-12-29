@@ -12,28 +12,18 @@ import pytest
 
 from capex_engine.base.families.dirac import Dirac
 from capex_engine.base.families.weibull import Weibull
+from capex_engine.base.values import Currency, Duration, Money, Rate
 from capex_engine.compute.domain.kernel import KernelRegistry
 from capex_engine.compute.domain.periods import Period as ComputePeriod
 from capex_engine.compute.domain.results import PeriodTable
 from capex_engine.distributions.dirac.numerics import DiracKernel
 from capex_engine.distributions.weibull.numerics import WeibullKernel
-from capex_engine.domain.model import (
-    CapexEvent,
-    CategoryInflation,
-    Currency,
-    Duration,
-    ForecastSettings,
-    InflationModel,
-    Money,
-    Period,
-    PeriodDistribution,
-    Portfolio,
-    Rate,
-    Renewal,
-    ReserveForecast,
-    Step,
-    View,
-)
+from capex_engine.forecast.domain.enums import Period, Renewal, Step, View
+from capex_engine.forecast.domain.events import CapexEvent
+from capex_engine.forecast.domain.forecast import PeriodDistribution, ReserveForecast
+from capex_engine.forecast.domain.inflation import CategoryInflation, InflationModel
+from capex_engine.forecast.domain.portfolio import Portfolio
+from capex_engine.forecast.domain.settings import ForecastSettings
 from tests.forecast_support import forecast
 
 pipeline = importlib.import_module("capex_engine.compute.domain.pipeline")

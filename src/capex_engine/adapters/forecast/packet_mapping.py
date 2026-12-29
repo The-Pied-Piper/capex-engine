@@ -14,10 +14,10 @@ from __future__ import annotations
 from collections.abc import Sequence
 from datetime import date
 
-from capex_engine.application.ports.work_computing import WorkComputingError
 from capex_engine.base.distribution import Distribution, kinds_of
 from capex_engine.base.values import Duration, Money, Rate
-from capex_engine.domain.model.work_units import (
+from capex_engine.forecast.application.ports.driven.work_computing import WorkComputingError
+from capex_engine.forecast.domain.work_units import (
     Stage0Result,
     Stage0Unit,
     Stage1Result,
