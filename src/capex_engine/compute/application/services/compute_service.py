@@ -1,5 +1,6 @@
 """The compute service: has the domain run a stage, keeps or loads stage results, and returns
-the result."""
+the result. A stage 1 result is kept as one item for each view and period end; stage 2 loads
+only the item it totals."""
 
 from __future__ import annotations
 
@@ -10,7 +11,7 @@ from capex_engine.compute.application.ports.driven.stage_results import (
 )
 from capex_engine.compute.domain import pipeline
 from capex_engine.compute.domain.kernel import KernelRegistry
-from capex_engine.compute.domain.keys import stage1_key
+from capex_engine.compute.domain.keys import item_key, stage1_key
 from capex_engine.compute.domain.requests import (
     DiscardRequest,
     Stage0Request,
@@ -47,8 +48,9 @@ class ComputeService:
         try:
             key = stage1_key(request)
             output = pipeline.price_assets(request, self._kernels)
-            shape, data = output.to_plain()
-            self._store.save(request.run_id, key, StoredStage(shape, data))
+            for view, end, item in output.items():
+                shape, data = item.to_plain()
+                self._store.save(request.run_id, item_key(key, view, end), StoredStage(shape, data))
             return Stage1Result(key=key)
         except _FAILURES as error:
             return Stage1Result(error=str(error))
@@ -56,10 +58,13 @@ class ComputeService:
     def total_report_date(self, request: Stage2Request) -> Stage2Result:
         try:
             loaded: dict[str, Stage1Output] = {}
-            for part in request.parts:
-                if part.key not in loaded:
-                    stored = self._store.load(request.run_id, part.key)
-                    loaded[part.key] = Stage1Output.from_plain(stored.shape, stored.data)
+            needed = pipeline.stage2_item(request)
+            if needed is not None:  # only the one view and period end that the unit totals
+                view, end = needed
+                for part in request.parts:
+                    if part.key not in loaded:
+                        stored = self._store.load(request.run_id, item_key(part.key, view, end))
+                        loaded[part.key] = Stage1Output.from_plain(stored.shape, stored.data)
             return Stage2Result(period=pipeline.total_report_date(request, loaded))
         except _FAILURES as error:
             return Stage2Result(error=str(error))

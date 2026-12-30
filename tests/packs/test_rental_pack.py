@@ -93,6 +93,23 @@ def test_windows_pass_through_the_published_quartiles() -> None:
     assert "lifetime" not in rental()["rental.windows-vinyl-whole-house"].origin.estimates
 
 
+def test_the_garage_door_passes_through_the_opinion_range_read_as_p10_p50_p90() -> None:
+    """InterNACHI's 20 to 25 years: P10 20, P50 22.5, P90 25 (our reading, labelled an estimate)."""
+    preset = rental()["rental.garage-door"]
+    for years, share in ((20, 0.1), (22.5, 0.5), (25, 0.9)):
+        cdf = preset.lifetime.cdf(Duration.from_years(Decimal(str(years))))
+        assert cdf == pytest.approx(share, abs=0.07)  # a Weibull cannot match all three exactly
+    assert preset.origin.fitted_from["lifetime"].p10 == Duration.from_years(Decimal(20))
+    assert preset.origin.fitted_from["lifetime"].p50 == Duration.from_years(Decimal("22.5"))
+    assert preset.origin.fitted_from["lifetime"].p90 == Duration.from_years(Decimal(25))
+    assert "cost" not in preset.origin.estimates
+
+
+def test_the_garage_door_name_says_the_opener_is_not_in_the_cost() -> None:
+    """The cost is a job that reuses the existing opener, so the name must say so."""
+    assert "opener not included" in rental()["rental.garage-door"].name
+
+
 def test_a_published_weibull_is_stored_as_printed() -> None:
     dishwasher = rental()["rental.dishwasher"].lifetime.params()
     assert dishwasher["shape"] == 1.8
@@ -136,6 +153,7 @@ COSTS = {
     "rental.clothes-washer-top-load": 715,
     "rental.clothes-dryer-electric": 710,
     "rental.clothes-dryer-gas": 870,
+    "rental.garage-door": 4672,
     "rental.roof-asphalt-shingle-hail-states": 17631,
     "rental.roof-asphalt-shingle-nv-az-ut": 17631,
     "rental.windows-vinyl-whole-house": 22073,
@@ -184,6 +202,7 @@ LIFETIME_ESTIMATES = {
     "rental.clothes-washer-top-load",
     "rental.clothes-dryer-electric",
     "rental.clothes-dryer-gas",
+    "rental.garage-door",
     "rental.roof-asphalt-shingle-hail-states",
     "rental.roof-asphalt-shingle-nv-az-ut",
     "rental.siding-vinyl",
@@ -210,6 +229,7 @@ COST_YEARS = {
     "rental.windows-vinyl-whole-house": 2025,
     "rental.siding-vinyl": 2025,
     "rental.carpet": 2025,
+    "rental.garage-door": 2025,
     "rental.paint-exterior": 2026,
     "rental.paint-interior": 2026,
 }  # every other preset's cost is in 2022 dollars (EIA)
@@ -251,6 +271,7 @@ SEPARATE_COST_SOURCE = {
     "rental.windows-vinyl-whole-house",
     "rental.siding-vinyl",
     "rental.carpet",
+    "rental.garage-door",
     "rental.paint-exterior",
     "rental.paint-interior",
 }

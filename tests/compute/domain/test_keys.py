@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from capex_engine.compute.domain.keys import stage1_key
+from capex_engine.compute.domain.keys import item_key, stage1_key
 from capex_engine.compute.domain.requests import Stage1Request
 from capex_engine.compute.domain.results import AssetFactors, InflationPoint, MoneyGrid
 from tests.compute.support import RUN, asset, settings
@@ -65,7 +65,7 @@ def test_two_processes_agree_on_the_key() -> None:
     script = textwrap.dedent(
         """
         from tests.compute.domain.test_keys import request
-        from capex_engine.compute.domain.keys import stage1_key
+        from capex_engine.compute.domain.keys import item_key, stage1_key
         print(stage1_key(request()))
         """
     )
@@ -88,3 +88,15 @@ def test_a_numpy_whole_number_gives_the_key_of_the_same_int() -> None:
     plain = request(assets=(asset("a", quantity=3),))
     numpy_made = request(assets=(asset("a", quantity=np.int64(3)),))  # type: ignore[arg-type]
     assert stage1_key(plain) == stage1_key(numpy_made)
+
+
+def test_an_item_key_is_a_plain_name_that_tells_items_apart() -> None:
+    from capex_engine.compute.domain.requests import View
+
+    key = stage1_key(request())
+    names = {item_key(key, view, end) for view in View for end in range(40)}
+    assert len(names) == 2 * 40
+    for name in names:
+        assert name.startswith(key + "-")
+        assert all(c.isascii() and (c.isalnum() or c in "-_") for c in name)
+    assert item_key(key, View.CUMULATIVE, 1) != item_key(key, View.CUMULATIVE, 11)
