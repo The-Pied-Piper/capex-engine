@@ -35,6 +35,24 @@ DEFAULT_BUNDLE_SIZE = 25
 """How many assets go in one stage 1 work unit unless the caller says otherwise."""
 
 
+DEFAULT_THREADS_PER_WORKER = 1
+"""How many threads each worker's maths libraries may use unless the caller says otherwise: the
+workers already share the machine's cores, so a pool of threads in each only competes."""
+
+
+THREAD_VARIABLES = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")
+"""The variables that size the thread pools of OpenMP, OpenBLAS and MKL."""
+
+
+def worker_environment(threads: int) -> dict[str, str]:
+    """This process's environment with the thread-pool variables set to `threads`, replacing any
+    value they had: the environment the local dispatcher starts its workers with. Raises
+    `ValueError` for `threads` below 1."""
+    if threads < 1:
+        raise ValueError(f"threads_per_worker must be at least 1, got {threads}")
+    return {**os.environ, **dict.fromkeys(THREAD_VARIABLES, str(threads))}
+
+
 def default_workers() -> int:
     """One fewer than the machine's cores, and at least 1: the number of work packets that run at
     once. It changes the run time only, never the answer."""
@@ -61,14 +79,17 @@ def build_forecaster(
     workers: int | None = None,
     bundle_size: int | None = None,
     folder: str | None = None,
+    threads_per_worker: int | None = None,
     work: WorkComputing | None = None,
 ) -> Forecasting:
     """A `ForecastService` that has `work` compute its work units, by default the local
     worker-process dispatcher.
 
     `workers` is how many worker processes run at once (`default_workers()` if `None`), and
-    `folder` where they keep stage results for the length of a forecast (`default_folder()`); both
-    belong to the local dispatcher, so giving either with a `work` raises `ValueError`.
+    `folder` where they keep stage results for the length of a forecast (`default_folder()`) and
+    `threads_per_worker` how many threads each worker's maths libraries may use
+    (`DEFAULT_THREADS_PER_WORKER`, 1); all three belong to the local dispatcher, so giving any of
+    them with a `work` raises `ValueError`. `threads_per_worker` changes the run time only.
     `bundle_size` is how many assets go in one stage 1 work unit (`DEFAULT_BUNDLE_SIZE`).
     `workers` never changes the answer; `bundle_size` can move a few table entries slightly
     (within the allowance for bundles in docs/architecture.md). Raises `ValueError` for a
@@ -80,9 +101,15 @@ def build_forecaster(
             worker=WORKER_ENTRY_POINT,
             folder=default_folder() if folder is None else folder,
             workers=default_workers() if workers is None else workers,
+            environment=worker_environment(
+                DEFAULT_THREADS_PER_WORKER if threads_per_worker is None else threads_per_worker
+            ),
         )
-    elif workers is not None or folder is not None:
-        raise ValueError("workers and folder belong to the local dispatcher, not to a given work")
+    elif workers is not None or folder is not None or threads_per_worker is not None:
+        raise ValueError(
+            "workers, folder and threads_per_worker belong to the local dispatcher, "
+            "not to a given work"
+        )
     return ForecastService(
         work,
         forecast_registrations.defaults(),
@@ -125,6 +152,7 @@ def build_forecast_hexagon(
     workers: int | None = None,
     bundle_size: int | None = None,
     folder: str | None = None,
+    threads_per_worker: int | None = None,
     work: WorkComputing | None = None,
 ) -> ForecastHexagon:
     """The forecast hexagon and the three adapters in front of it.
@@ -133,7 +161,11 @@ def build_forecast_hexagon(
     invalid.
     """
     forecasting = build_forecaster(
-        workers=workers, bundle_size=bundle_size, folder=folder, work=work
+        workers=workers,
+        bundle_size=bundle_size,
+        folder=folder,
+        threads_per_worker=threads_per_worker,
+        work=work,
     )
     presets = build_preset_catalog()
     distributions = build_distribution_catalog()

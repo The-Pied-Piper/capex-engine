@@ -207,6 +207,24 @@ def test_a_non_default_tail_trim_gives_the_same_table_as_in_process(tmp_path: Pa
     assert forecaster.forecast(draft(), settings) == expected
 
 
+# ---- The environment of the workers ----
+
+
+def test_workers_start_with_the_environment_given_or_else_the_callers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("OMP_NUM_THREADS", "8")
+    dispatcher(tmp_path / "threads").compute("r1", [a_stage_1_unit()])
+    assert (tmp_path / "threads.txt").read_text().split(",")[0] == "8"
+    given = tmp_path / "given"
+    given.mkdir()
+    env = {**os.environ, "OMP_NUM_THREADS": "1"}
+    WorkerProcessDispatcher(sys.executable, FAKE, str(given / "threads"), 1, env).compute(
+        "r1", [a_stage_1_unit()]
+    )
+    assert (given / "threads.txt").read_text().split(",")[0] == "1"
+
+
 # ---- Workers that misbehave ----
 
 

@@ -13,10 +13,13 @@ from capex_engine.base.families.weibull import Weibull
 from capex_engine.base.values import Currency, Duration, Money
 from capex_engine.composition import forecast_registrations as registrations
 from capex_engine.composition.forecast_factory import (
+    DEFAULT_THREADS_PER_WORKER,
+    THREAD_VARIABLES,
     build_distribution_catalog,
     build_forecast_hexagon,
     build_forecaster,
     build_preset_catalog,
+    worker_environment,
 )
 from capex_engine.composition.preset_packs import PresetPacks
 from capex_engine.forecast.application.inputs import EventDraft, PortfolioDraft
@@ -131,3 +134,20 @@ def test_workers_and_a_folder_belong_to_the_local_dispatcher_not_to_a_given_work
         build_forecaster(work=in_process(), workers=2)
     with pytest.raises(ValueError, match="belong to the local dispatcher"):
         build_forecaster(work=in_process(), folder="/tmp/x")
+    with pytest.raises(ValueError, match="belong to the local dispatcher"):
+        build_forecaster(work=in_process(), threads_per_worker=2)
+
+
+def test_workers_get_one_thread_in_each_maths_library_unless_told_more(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("OMP_NUM_THREADS", "8")  # the caller's own value is replaced
+    monkeypatch.setenv("KEEP_ME", "yes")
+    one = worker_environment(DEFAULT_THREADS_PER_WORKER)
+    assert [one[v] for v in THREAD_VARIABLES] == ["1", "1", "1"]
+    assert one["KEEP_ME"] == "yes"
+    assert {worker_environment(3)[v] for v in THREAD_VARIABLES} == {"3"}
+    with pytest.raises(ValueError, match="at least 1"):
+        worker_environment(0)
+    with pytest.raises(ValueError, match="at least 1"):
+        build_forecaster(threads_per_worker=0)

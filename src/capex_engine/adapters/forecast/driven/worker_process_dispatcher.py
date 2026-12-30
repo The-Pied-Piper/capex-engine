@@ -10,7 +10,10 @@ removed.
 
 The composition root gives it the interpreter, the name of the worker entry point (as text: this
 module never imports it), the folder the workers keep stage results in, and the number of
-workers. A worker is started as `<python> -m <worker> <folder>`.
+workers, and optionally the environment the workers start with (the caller's environment if
+none is given): the composition root uses it to limit the thread pools of the maths libraries,
+since this module does not read the environment itself. A worker is started as
+`<python> -m <worker> <folder>`.
 """
 
 from __future__ import annotations
@@ -19,7 +22,7 @@ import subprocess
 import threading
 import uuid
 from collections import deque
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import cast
 
 from capex_engine.adapters.forecast import packet_mapping
@@ -31,11 +34,19 @@ from capex_engine.packets import dto, wire
 class WorkerProcessDispatcher:
     """Implements `WorkComputing` with one worker process for each work unit."""
 
-    def __init__(self, python: str, worker: str, folder: str, workers: int) -> None:
+    def __init__(
+        self,
+        python: str,
+        worker: str,
+        folder: str,
+        workers: int,
+        environment: Mapping[str, str] | None = None,
+    ) -> None:
         if workers < 1:
             raise ValueError(f"workers must be at least 1, got {workers}")
         self._command = (python, "-m", worker, folder)
         self._workers = workers
+        self._environment = None if environment is None else dict(environment)
 
     def begin(self) -> str:
         """A fresh random run id."""
@@ -91,6 +102,7 @@ class WorkerProcessDispatcher:
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
+                env=self._environment,
             )
         except OSError as error:
             raise WorkComputingError(f"a worker process could not be started: {error}") from error

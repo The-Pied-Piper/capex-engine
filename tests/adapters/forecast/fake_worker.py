@@ -12,6 +12,8 @@ workers leave for the test (`pids/<pid>`, `live/<pid>`, `widest.txt`).
 - `refuse`: answers a refusal that speaks version 3.
 - `newer`: answers a stage 1 result in version 3.
 - `count`: records how many workers are alive at once and answers every stage 1 packet.
+- `threads`: records the thread-pool variables it was started with in `threads.txt`, and answers
+  every stage 1 packet.
 - `slowcrash`: the worker given the asset `crash` crashes, the others wait a long time (and must
   be killed).
 """
@@ -61,6 +63,10 @@ def main(folder: str) -> int:
         with (parent / "widest.txt").open("a") as record:
             record.write(f"{len(list(live.iterdir()))}\n")
         (live / str(os.getpid())).unlink()
+        sys.stdout.write(STAGE1_ANSWER)
+    elif mode == "threads":
+        names = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")
+        (parent / "threads.txt").write_text(",".join(os.environ.get(n, "") for n in names))
         sys.stdout.write(STAGE1_ANSWER)
     elif mode == "noisy":
         sys.stderr.write("x" * 300_000)  # far more than a pipe holds
