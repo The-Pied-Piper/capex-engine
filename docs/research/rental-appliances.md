@@ -26,7 +26,7 @@ One row per product. Costs are 2022 dollars for the unit shown, from [EIA, Mar 2
 | Clothes washer | front-load 3.4 to 4.5 ft3; top-load 3.3 to 3.5 ft3 (capacity in the columns reported) | front-load 880 (2022 current standard), 1,130 (2022 typical); top-load 715 and 715; retail 705 / 930 and 520 / 520 (EIA pp. 101 and 102) | 13.4 years (2024 rule) | no average printed; range 6 to 17 ("span of typical values") | none published |
 | Clothes dryer | electric and gas, 7.4 ft3 | electric 710 (2022, standard and typical), 1,110 for the 4.5 ft3 high-efficiency unit; gas 860 to 870; retail 580 and 660 to 670 (EIA pp. 97 and 98) | 14 years (2024 rule) | no average printed; range 8 to 18 ("span of typical values") | none published |
 | Refrigerator-freezer | top-mount 19 ft3 / side-mount 25 to 26 ft3 / bottom-mount 19 ft3 | 740 / 1,130 / 920 (2022 current standard); retail equals installed | not found | 15 | EIA: (10.26, 1.28, 5.13). LBNL: scale 11.75, shape 1.272, delay 8.874 |
-| Chest / upright freezer | not stated | chest 680 (2022), installed equals retail; upright retail 830 (installed not read) | not found | 21 | EIA chest: (21.96, 1.83, 1). LBNL: scale 17.92, shape 1.885, delay 6.459 |
+| Chest / upright freezer | not stated | chest 680 (2022), installed equals retail; upright 830 (installed equals retail, read 2026-12-30) | not found | 21 | EIA chest: (21.96, 1.83, 1). LBNL: scale 17.92, shape 1.885, delay 6.459 |
 | Gas range, oven, cooktop | cooktop 9 and 23 kBtu/h, oven 16 and 18 kBtu/h and 4.0 or 5.0 ft3 (EIA lists two capacities; see below) | range 920, oven 920, cooktop 460 (2020 base and 2022 typical) | not found | 15 | EIA: (14.56, 5.73), two parameters. Mean mismatch, see check |
 | Electric range, oven, cooktop | cooktop 1,200 and 3,700 W, oven 2,000 and 3,400 W and 4.0 or 5.0 ft3; range is a 30-inch unit (see below) | range 770, oven 770, cooktop 620 (2022) | not found | 17 | EIA: (16.88, 6.99), two parameters. Mean mismatch, see check |
 
@@ -84,7 +84,7 @@ A second, clearer cost source is EIA's AEO assumptions table: [AEO2022 Residenti
 ## Refrigerators and freezers
 
 - **EIA pp. 77 (top-mount, 19 ft3), 78 (side-mount, 25 to 26 ft3) and 79 (bottom-mount, 19 ft3)** (read from the PDF). Average life 15 years in every column, no range. Weibull footnote (scale, shape, delay) **(10.26, 1.28, 5.13)** on all three; no source named. Retail and total installed cost are identical (2022 dollars), in the columns 2015 installed base, 2020 installed base, 2022 current standard, 2022 typical: top-mount **670, 750, 740, 750**; side-mount **1,400, 1,130, 1,130, 1,130**; bottom-mount **1,190, 920, 920, 920**. This is where the ticket's "750 to 1,130" comes from: the 2020 installed-base top-mount and side-mount units.
-- **EIA freezers** (read from the PDF). Chest (p. 83): life 21 years, Weibull (21.96, 1.83, 1), retail and installed cost both 510 (2015 installed base), 590 (2020), 680 (2022). Upright (p. 84): life 21 years, retail 690, 880, 830 (installed cost not read); "assume same lifetime as chest freezers".
+- **EIA freezers** (read from the PDF). Chest (p. 83): life 21 years, Weibull (21.96, 1.83, 1), retail and installed cost both 510 (2015 installed base), 590 (2020), 680 (2022). Upright (p. 84): life 21 years, retail and installed 690, 880, 830; "assume same lifetime as chest freezers".
 - **AEO2022 Table 2** (2017 dollars): top-mount 19 ft3 refrigerator $700 minimum and $880 best.
 - **LBNL fit** (Lutz 2011): refrigerators, Table 11, 20 observations (RECS data only): median 17.68, shape 1.272, delay 8.874, scale 11.75, mean 19.77. Freezers, Table 12: median 21.21, shape 1.885, delay 6.459, scale 17.92, mean 22.36. These are *longer* than EIA's 15 years for refrigerators. The paper also treats second refrigerators separately (Table 13: scale 53.449, shape 1.827; no usable range).
 - No DOE refrigerator average was gathered (not in the ticket's sources).
@@ -106,7 +106,12 @@ EIA states these footnotes as **two** parameters, "scale (α) and shape (β)", w
 
 ## Left out of the rental pack (#38)
 
-The pack takes one preset per item with a sourced life and cost. Not made: the electric tankless water heater (life assumed equal to the gas tankless, cost 520 in every column), the gas clothes dryer (installed 860 to 870, column not mapped), separate ovens and cooktops (the pack ships ranges), and the upright freezer (installed cost not read). Each can be added by a later ticket from this note.
+The pack takes one preset per item with a sourced life and cost. #126 added the items that #38 left out, after reading EIA pp. 74, 84 and 98 again from the PDF on 2026-12-30 (Chrome and pdf.js): `rental.cooktop-gas`, `rental.oven-gas`, `rental.cooktop-electric`, `rental.oven-electric` (pp. 87, 88, 92, 93, as tabled above), `rental.freezer-upright` (p. 84), `rental.water-heater-electric-tankless` (p. 74) and `rental.clothes-dryer-gas` (p. 98). Nothing from this note is left out now.
+
+Read on 2026-12-30 (2022 dollars):
+- **Upright freezer (p. 84, 18 ft3, product class 9):** life 21 years in every column; total installed cost equals retail: 690 (2015 installed base), 880 (2020 installed base), 830 (2022 current standard and typical). The note says "assume same lifetime as chest freezers", so the chest Weibull (21.96, 1.83, 1) is used. The preset takes 830.
+- **Electric tankless water heater (p. 74, 3.5 kW):** average life 20 years in every column; total installed cost 520 in every column (retail 260). The page says "assume same lifetime as gas-fired instantaneous water heaters", so the gas tankless Weibull (21.3, 1.76, 1) is used. EIA prints no range for this cost, so the preset has no cost estimate.
+- **Gas clothes dryer (p. 98, 7.4 ft3):** life rows 8 and 18 (span of typical values), no average and no Weibull; total installed cost 860 (2015 installed base), then 870 in the 2020 installed-base, 2022 current-standard and 2022 typical columns. The preset takes 870 and the same borrowed-shape life as the electric dryer (DOE's 14 years is for all consumer dryers).
 
 ## Opinion sources and the ranges they disagree with
 
@@ -158,7 +163,7 @@ No estimates were made to fill gaps. Anything below is an assumption a later tic
 3. **LBNL fits for dishwashers, clothes washers and clothes dryers.** The paper's text for those tables was beyond the part the tool returned (Tables 8 to 10 were not seen), or the paper does not fit them. Not determined.
 4. **Later EIA cost columns** (2022 ENERGY STAR and the 2030 to 2050 projections) were not mapped to their column headers for any product; only the 2015, 2020 and 2022 columns are reported. Water heater costs are ranges (low to high) because that is how EIA prints them; EIA does not say what the ends are.
 5. **DOE lifetime or cost for refrigerators and cooking products**: not gathered.
-6. **EIA upright freezer installed cost** (p. 84): retail read, installed not read.
+6. **EIA upright freezer installed cost** (p. 84): read on 2026-12-30, 830 in the 2022 columns (see "Left out of the rental pack").
 7. **RECS 2020 microdata** ([EIA](https://www.eia.gov/consumption/residential/data/2020/index.php?view=microdata)): not downloaded (host blocked). A fit from raw data is possible later but out of scope.
 8. **Costs for repairing rather than replacing** (for example a water heater anode or element). Not in these sources; relevant to #31.
 9. **Geography and rental use.** All sources are United States averages. None separates rentals from owner-occupied homes.
