@@ -11,7 +11,7 @@ from enum import Enum
 
 from capex_engine.base.distribution import Distribution, kinds_of
 from capex_engine.base.values import Currency, Duration, Money
-from capex_engine.compute.domain.requests import Stage1Request
+from capex_engine.compute.domain.requests import Stage1Request, View
 
 
 def stage1_key(request: Stage1Request) -> str:
@@ -20,6 +20,13 @@ def stage1_key(request: Stage1Request) -> str:
     of a `Decimal`), so that two processes, two machines and two runs agree on it."""
     content = dataclasses.replace(request, run_id="")
     return hashlib.sha256(_text(content).encode()).hexdigest()
+
+
+def item_key(key: str, view: View, end: int) -> str:
+    """The key under which one stored item of the stage 1 result `key` is kept: the item of
+    `view` for the report-period end `end` (an index into the time grid's period ends). It is
+    made of plain name characters only (letters, digits, `-` and `_`), as the store requires."""
+    return f"{key}-{view.value}-{end}"
 
 
 def _text(value: object) -> str:

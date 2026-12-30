@@ -463,6 +463,21 @@ def _price_cumulative(
         means[View.CUMULATIVE, j] = np.array([per_end[j].mean_index() for per_end in spends])
 
 
+def stage2_item(request: Stage2Request) -> tuple[View, int] | None:
+    """The one item of each stage 1 result that stage 2 for `request` reads: its view and the
+    index of the period end that owns its period, or `None` for a period with no end of its own
+    in the per-period view (it spends nothing, so nothing is read). `ValueError` for a period
+    that does not exist."""
+    line = timeline(request.settings)
+    if not 0 <= request.period < len(line.periods):
+        raise ValueError(
+            f"period {request.period} does not exist: the forecast has {len(line.periods)}"
+        )
+    if request.view is View.CUMULATIVE or line.owned[request.period]:
+        return request.view, line.owner[request.period]
+    return None
+
+
 def total_report_date(request: Stage2Request, loaded: Mapping[str, Stage1Output]) -> PeriodTable:
     """Stage 2: the spend of one report period and view as a plain quantile table.
 
