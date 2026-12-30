@@ -246,6 +246,7 @@ SEPARATE_COST_SOURCE = {
     "rental.clothes-dryer-electric",
     "rental.clothes-dryer-gas",
     "rental.freezer-upright",
+    "rental.water-heater-electric-tankless",
     "rental.water-heater-heat-pump",
     "rental.windows-vinyl-whole-house",
     "rental.siding-vinyl",

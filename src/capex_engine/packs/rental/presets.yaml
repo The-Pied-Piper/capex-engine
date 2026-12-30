@@ -252,7 +252,7 @@ presets:
     renewal: like_new
     source: { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 94", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-15 }
   - id: rental.cooktop-gas
-    name: Gas cooktop (30 inch)
+    name: Gas cooktop
     category: residential-building
     # EIA prints only (scale, shape) = (14.56, 5.73), so delay 0 is as printed. The mean from those parameters is 13.47 against the 15 EIA prints, so they do not reproduce EIA's own average (see rental-appliances.md). Stored as printed. Cost: 460 in the 2020 installed-base and 2022 typical columns (2015 installed base 420, high efficiency 480).
     lifetime:
@@ -263,9 +263,9 @@ presets:
       params: { value: 460 USD }
     cost_as_of: 2022-01-01
     renewal: like_new
-    source: { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 87", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-30 }
+    source: { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 87", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-15 }
   - id: rental.oven-gas
-    name: Gas wall oven (4 to 5 ft3)
+    name: Gas oven (4 to 5 ft3)
     category: residential-building
     # EIA prints only (scale, shape) = (14.56, 5.73), so delay 0 is as printed. The mean from those parameters is 13.47 against the 15 EIA prints, so they do not reproduce EIA's own average (see rental-appliances.md). Stored as printed. Cost: 920 in the 2020 installed-base and 2022 typical columns (2015 installed base 870, high efficiency 950).
     lifetime:
@@ -276,9 +276,9 @@ presets:
       params: { value: 920 USD }
     cost_as_of: 2022-01-01
     renewal: like_new
-    source: { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 88", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-30 }
+    source: { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 88", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-15 }
   - id: rental.cooktop-electric
-    name: Electric cooktop (30 inch)
+    name: Electric cooktop
     category: residential-building
     # EIA prints only (scale, shape) = (16.88, 6.99), so delay 0 is as printed. The mean from those parameters is 15.79 against the 17 EIA prints, so they do not reproduce EIA's own average (see rental-appliances.md). Stored as printed. Cost: 620 in the 2015, 2020 and 2022 typical columns (high efficiency is 1,230).
     lifetime:
@@ -289,9 +289,9 @@ presets:
       params: { value: 620 USD }
     cost_as_of: 2022-01-01
     renewal: like_new
-    source: { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 92", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-30 }
+    source: { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 92", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-15 }
   - id: rental.oven-electric
-    name: Electric wall oven (4 to 5 ft3)
+    name: Electric oven (4 to 5 ft3)
     category: residential-building
     # EIA prints only (scale, shape) = (16.88, 6.99), so delay 0 is as printed. The mean from those parameters is 15.79 against the 17 EIA prints, so they do not reproduce EIA's own average (see rental-appliances.md). Stored as printed. Cost: 770 in the 2015, 2020 and 2022 typical columns (high efficiency is 870).
     lifetime:
@@ -302,11 +302,11 @@ presets:
       params: { value: 770 USD }
     cost_as_of: 2022-01-01
     renewal: like_new
-    source: { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 93", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-30 }
+    source: { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 93", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-15 }
   - id: rental.freezer-upright
     name: Upright freezer (18 ft3)
     category: residential-building
-    # EIA p. 84 prints no parameters for upright freezers: it says to "assume same lifetime as chest freezers", so the chest parameters (21.96, 1.83, 1), printed p. 83, are used. Cost: p. 84 total installed cost 830 in the 2022 current-standard and typical columns (installed equals retail; 2015 installed base 690, 2020 880).
+    # EIA p. 84 prints no parameters for upright freezers: it says to "assume same lifetime as chest freezers", so the chest parameters (21.96, 1.83, 1), printed p. 83, are used; the mean from them is 20.51 against the 21 EIA prints (0.5 years under, unexplained). Cost: p. 84 total installed cost 830 in the 2022 current-standard and typical columns (installed equals retail; 2015 installed base 690, 2020 880).
     lifetime:
       family: weibull
       params: { shape: 1.83, scale: 21.96y, delay: 1y }
@@ -330,7 +330,9 @@ presets:
       params: { value: 520 USD }
     cost_as_of: 2022-01-01
     renewal: like_new
-    source: { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed pp. 71 and 74", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-30 }
+    source:
+      - { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 71 (gas tankless Weibull, which p. 74 says to use)", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-15, covers: [lifetime] }
+      - { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 74", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-30, covers: [cost] }
   - id: rental.clothes-dryer-gas
     name: Gas clothes dryer (7.4 ft3)
     category: residential-building
