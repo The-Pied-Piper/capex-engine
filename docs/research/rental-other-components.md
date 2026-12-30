@@ -1,7 +1,7 @@
 # Research: home components the rental pack has never covered
 
 Ticket: #127. Follows [architecture.md, "Published figures become lifetimes"](../architecture.md#published-figures-become-lifetimes). Sister notes: [rental-appliances.md](rental-appliances.md), [rental-hvac.md](rental-hvac.md), [rental-roofs.md](rental-roofs.md), [rental-envelope-and-finishes.md](rental-envelope-and-finishes.md).
-Retrieved: 2026-12-30, through a web-search and web-fetch tool that returns a text summary of a stored copy of each page. The government PDF hosts (eia.gov, energy.gov, govinfo.gov, osti.gov) cannot be downloaded from the research sandbox, so **no figure below was read from a primary PDF**; each is "as the fetch tool reported it" and must be opened before a preset uses it. This note covers part of the ticket's list (items 1 to 6 and parts of 7, below). The rest is listed as not done.
+Retrieved: 2026-12-30, through a web-search and web-fetch tool that returns a text summary of a stored copy of each page. The government PDF hosts (eia.gov, energy.gov, govinfo.gov, osti.gov) cannot be downloaded from the research sandbox, so **no figure below was read from a primary PDF**; each is "as the fetch tool reported it" and must be opened before a preset uses it. This note covers part of the ticket's list (see the table and "Gaps"). The rest is listed as not done.
 
 **Kinds of figure.** Sourced = printed in the source. Opinion = a trade-association or contractor chart that names no data. Estimate = anything we would have to assume. Nothing below is read as a percentile; no source here gives a spread.
 
