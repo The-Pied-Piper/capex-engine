@@ -475,3 +475,21 @@ presets:
       - { title: "InterNACHI, Standard Estimated Life Expectancy Chart for Homes", url: "https://nachi.org/life-expectancy", retrieved: 2026-12-26, covers: [lifetime] }
       - { title: "DCA Office of Affordable Housing 2011 Expected Useful Life Table and NAHB / Bank of America Home Equity, Feb 2007, as reproduced in the Port of Seattle SEA-SIPP report, Appendix C (not read in the originals)", url: "https://www.portseattle.org/sites/default/files/2025-02/SEA-SIPP%20Technical%20Report%20Appendix%20C%20Life%20Expectancy%20of%20Building%20Materials.pdf", retrieved: 2026-12-26, covers: [lifetime] }
       - { title: "Angi, Cost to paint interior and exterior", url: "https://www.angi.com/articles/cost-paint-interior-and-exterior.htm", retrieved: 2026-12-26, covers: [cost] }
+  - id: rental.garage-door
+    name: Garage door replacement (16 by 7 ft insulated steel door and tracks, opener not included)
+    category: residential-building
+    # Lifetime: a loose opinion range (architecture.md, "A loose range from an opinion chart"), fitted as a Weibull (misfit 0.009). Cost: the job reuses the existing opener, so a new opener is not in it.
+    lifetime:
+      family: weibull
+      params: { shape: 13.991, scale: 23.3793y }
+      fitted_from: { p10: 20y, p50: 22.5y, p90: 25y }
+      estimate: "InterNACHI prints 20 to 25 years for garage doors and notes that the quality and frequency of use affect it. Reading the ends as P10 and P90 and the midpoint 22.5 as P50 is our assumption; a narrow range gives a very tight curve, which is a sign it is not a spread. The page names no study."
+    cost:
+      family: dirac
+      params: { value: 4672 USD }
+    cost_as_of: 2025-01-01
+    renewal: like_new
+    source:
+      - { title: "InterNACHI, Standard Estimated Life Expectancy Chart for Homes, row Garage Doors (20 to 25)", url: "https://www.nachi.org/life-expectancy.htm", retrieved: 2026-12-30, covers: [lifetime] }
+      - { title: "JLC, Cost vs. Value 2025, national averages: Garage Door Replacement, job cost 4,672 (project: remove and dispose of a 16 by 7 ft door and tracks, install a four-section R-12 insulated steel door on new galvanized tracks, reuse the existing opener)", url: "https://www.jlconline.com/cost-vs-value/2025", retrieved: 2026-12-30, covers: [cost] }
+      - { title: "JLC, Cost vs. Value 2025, Garage Door Replacement project page (the job text above)", url: "https://www.jlconline.com/cost-vs-value/garage-door-replacement/", retrieved: 2026-12-30, covers: [cost] }
