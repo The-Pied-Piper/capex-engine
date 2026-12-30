@@ -1,4 +1,4 @@
-"""Keeps stage results in a folder: `<root>/<run id>/<key>`, one file for each result."""
+"""Keeps stage results in a folder: `<root>/<run id>/<key>`, one file for each stored item."""
 
 from __future__ import annotations
 
