@@ -492,3 +492,4 @@ presets:
     source:
       - { title: "InterNACHI, Standard Estimated Life Expectancy Chart for Homes, row Garage Doors (20 to 25)", url: "https://www.nachi.org/life-expectancy.htm", retrieved: 2026-12-30, covers: [lifetime] }
       - { title: "JLC, Cost vs. Value 2025, national averages: Garage Door Replacement, job cost 4,672 (project: remove and dispose of a 16 by 7 ft door and tracks, install a four-section R-12 insulated steel door on new galvanized tracks, reuse the existing opener)", url: "https://www.jlconline.com/cost-vs-value/2025", retrieved: 2026-12-30, covers: [cost] }
+      - { title: "JLC, Cost vs. Value 2025, Garage Door Replacement project page (the job text above)", url: "https://www.jlconline.com/cost-vs-value/garage-door-replacement/", retrieved: 2026-12-30, covers: [cost] }

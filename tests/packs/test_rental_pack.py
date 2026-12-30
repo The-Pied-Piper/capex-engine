@@ -100,8 +100,14 @@ def test_the_garage_door_passes_through_the_opinion_range_read_as_p10_p50_p90() 
         cdf = preset.lifetime.cdf(Duration.from_years(Decimal(str(years))))
         assert cdf == pytest.approx(share, abs=0.07)  # a Weibull cannot match all three exactly
     assert preset.origin.fitted_from["lifetime"].p10 == Duration.from_years(Decimal(20))
+    assert preset.origin.fitted_from["lifetime"].p50 == Duration.from_years(Decimal("22.5"))
     assert preset.origin.fitted_from["lifetime"].p90 == Duration.from_years(Decimal(25))
     assert "cost" not in preset.origin.estimates
+
+
+def test_the_garage_door_name_says_the_opener_is_not_in_the_cost() -> None:
+    """The cost is a job that reuses the existing opener, so the name must say so."""
+    assert "opener not included" in rental()["rental.garage-door"].name
 
 
 def test_a_published_weibull_is_stored_as_printed() -> None:
