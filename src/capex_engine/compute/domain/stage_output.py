@@ -3,6 +3,7 @@ money grid. It writes and reads its own bytes, so no array crosses a port."""
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
 
 import numpy as np
@@ -24,6 +25,19 @@ class Stage1Output:
     quantities: NDArray[np.float64]
     windows: dict[tuple[View, int], SpendWindow]
     means: dict[tuple[View, int], NDArray[np.float64]]
+
+    def items(self) -> Iterator[tuple[View, int, Stage1Output]]:
+        """The output split into one output for each view and period end, which is how it is
+        kept: each holds the bundle's quantities and the one window and mean of its view and
+        period end, so a reader that needs one period and view reads only that."""
+        for (view, k), window in self.windows.items():
+            yield (
+                view,
+                k,
+                Stage1Output(
+                    self.quantities, {(view, k): window}, {(view, k): self.means[view, k]}
+                ),
+            )
 
     def to_plain(self) -> tuple[tuple[int, ...], bytes]:
         """The output as one flat array of 64-bit floats: its shape and its bytes. Whole numbers

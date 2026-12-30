@@ -43,12 +43,14 @@ def test_every_stage_gives_what_the_port_gives_in_process(tmp_path: Path) -> Non
         assert packet_builders.result_from_packet(answer) == expected
 
 
-def test_a_stage_1_packet_keeps_its_result_in_the_folder(tmp_path: Path) -> None:
+def test_a_stage_1_packet_keeps_its_result_as_items_in_the_folder(tmp_path: Path) -> None:
     worker = _worker(tmp_path)
     request = next(r for r, _ in conversation() if isinstance(r, Stage1Request))
     answer = _ask(worker, request)
     assert isinstance(answer, dto.Stage1PacketResult) and answer.key is not None
-    assert (tmp_path / request.run_id / answer.key).is_file()
+    items = [p.name for p in (tmp_path / request.run_id).iterdir()]
+    assert items and all(name.startswith(answer.key + "-") for name in items)
+    assert not (tmp_path / request.run_id / answer.key).exists()  # none is kept whole
 
 
 def test_a_discard_message_removes_the_files_of_the_run(tmp_path: Path) -> None:

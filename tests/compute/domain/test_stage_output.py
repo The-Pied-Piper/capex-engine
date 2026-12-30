@@ -46,3 +46,22 @@ def test_bytes_that_do_not_match_their_shape_are_refused() -> None:
         Stage1Output.from_plain((shape[0] + 1,), data)
     with pytest.raises(ValueError, match="shape"):
         Stage1Output.from_plain((shape[0] - 1,), data[:-8])
+
+
+def test_it_splits_into_one_output_for_each_view_and_period_end() -> None:
+    kept = output()
+    items = list(kept.items())
+    assert [(view, k) for view, k, _ in items] == list(kept.windows)
+    for view, k, item in items:
+        assert list(item.windows) == [(view, k)] == list(item.means)
+        assert item.quantities.tolist() == kept.quantities.tolist()
+        back = Stage1Output.from_plain(*item.to_plain())
+        assert back.windows[view, k].start == kept.windows[view, k].start
+        assert back.windows[view, k].probabilities.tolist() == (
+            kept.windows[view, k].probabilities.tolist()
+        )
+        assert back.means[view, k].tolist() == kept.means[view, k].tolist()
+
+
+def test_an_output_with_no_windows_has_no_items() -> None:
+    assert list(Stage1Output(np.array([2.0]), {}, {}).items()) == []
