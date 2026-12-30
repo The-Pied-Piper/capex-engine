@@ -56,11 +56,19 @@ EXPECTED_SPEND_RANGE: dict[str, tuple[tuple[int, int], tuple[int, int]]] = {
     "rental.freezer-chest": ((160, 300), (260, 470)),
     "rental.range-gas": ((170, 320), (1000, 1900)),
     "rental.range-electric": ((34, 62), (490, 880)),
+    "rental.cooktop-gas": ((87, 160), (520, 930)),
+    "rental.oven-gas": ((170, 320), (1000, 1900)),
+    "rental.cooktop-electric": ((27, 50), (390, 710)),
+    "rental.oven-electric": ((34, 62), (490, 880)),
+    "rental.freezer-upright": ((200, 370), (320, 570)),
+    "rental.water-heater-electric-tankless": ((140, 260), (210, 380)),
+    "rental.clothes-dryer-gas": ((420, 760), (580, 1100)),
     "rental.roof-asphalt-shingle-hail-states": ((6700, 13000), (10000, 18000)),
     "rental.roof-asphalt-shingle-nv-az-ut": ((3200, 5900), (5500, 9800)),
     "rental.windows-vinyl-whole-house": ((740, 1400), (1700, 3200)),
     "rental.siding-vinyl": ((3400, 6200), (5000, 8900)),
     "rental.carpet": ((2700, 5000), (270, 490)),
+    "rental.garage-door": ((0, 1), (17, 32)),
     "rental.paint-exterior": ((5500, 9800), (5100, 9200)),
     "rental.paint-interior": ((6000, 11000), (7800, 14000)),
 }
@@ -69,6 +77,7 @@ EXPECTED_SPEND_RANGE: dict[str, tuple[tuple[int, int], tuple[int, int]]] = {
 # as a whole is held to 0.05 by tests/test_preset_sources.py; these are the tighter, stated bounds.
 MAX_MISFIT: dict[str, float] = {
     "rental.carpet": 0.02,
+    "rental.garage-door": 0.012,
     "rental.paint-exterior": 0.045,
     "rental.paint-interior": 0.02,
 }

@@ -75,6 +75,7 @@ def test_names_are_neutral_between_landlords_and_homeowners() -> None:
         ("rental.clothes-washer-front-load", 13.4),
         ("rental.clothes-washer-top-load", 13.4),
         ("rental.clothes-dryer-electric", 14),
+        ("rental.clothes-dryer-gas", 14),
     ],
 )
 def test_a_borrowed_shape_gives_the_published_average(preset_id: str, average: float) -> None:
@@ -90,6 +91,23 @@ def test_windows_pass_through_the_published_quartiles() -> None:
     assert windows.cdf(Duration.from_years(Decimal(26))) == pytest.approx(0.25, abs=0.002)
     assert windows.cdf(Duration.from_years(Decimal(48))) == pytest.approx(0.75, abs=0.002)
     assert "lifetime" not in rental()["rental.windows-vinyl-whole-house"].origin.estimates
+
+
+def test_the_garage_door_passes_through_the_opinion_range_read_as_p10_p50_p90() -> None:
+    """InterNACHI's 20 to 25 years: P10 20, P50 22.5, P90 25 (our reading, labelled an estimate)."""
+    preset = rental()["rental.garage-door"]
+    for years, share in ((20, 0.1), (22.5, 0.5), (25, 0.9)):
+        cdf = preset.lifetime.cdf(Duration.from_years(Decimal(str(years))))
+        assert cdf == pytest.approx(share, abs=0.07)  # a Weibull cannot match all three exactly
+    assert preset.origin.fitted_from["lifetime"].p10 == Duration.from_years(Decimal(20))
+    assert preset.origin.fitted_from["lifetime"].p50 == Duration.from_years(Decimal("22.5"))
+    assert preset.origin.fitted_from["lifetime"].p90 == Duration.from_years(Decimal(25))
+    assert "cost" not in preset.origin.estimates
+
+
+def test_the_garage_door_name_says_the_opener_is_not_in_the_cost() -> None:
+    """The cost is a job that reuses the existing opener, so the name must say so."""
+    assert "opener not included" in rental()["rental.garage-door"].name
 
 
 def test_a_published_weibull_is_stored_as_printed() -> None:
@@ -123,11 +141,19 @@ PRINTED = {
     "rental.freezer-chest": ((1.83, 21.96, 1), 680),
     "rental.range-gas": ((5.73, 14.56, 0), 920),
     "rental.range-electric": ((6.99, 16.88, 0), 770),
+    "rental.cooktop-gas": ((5.73, 14.56, 0), 460),
+    "rental.oven-gas": ((5.73, 14.56, 0), 920),
+    "rental.cooktop-electric": ((6.99, 16.88, 0), 620),
+    "rental.oven-electric": ((6.99, 16.88, 0), 770),
+    "rental.freezer-upright": ((1.83, 21.96, 1), 830),
+    "rental.water-heater-electric-tankless": ((1.76, 21.3, 1), 520),
 }
 COSTS = {
     "rental.clothes-washer-front-load": 1130,
     "rental.clothes-washer-top-load": 715,
     "rental.clothes-dryer-electric": 710,
+    "rental.clothes-dryer-gas": 870,
+    "rental.garage-door": 4672,
     "rental.roof-asphalt-shingle-hail-states": 17631,
     "rental.roof-asphalt-shingle-nv-az-ut": 17631,
     "rental.windows-vinyl-whole-house": 22073,
@@ -165,6 +191,7 @@ SHAPES = {
     "rental.clothes-washer-front-load": (1.8, 1),
     "rental.clothes-washer-top-load": (1.8, 1),
     "rental.clothes-dryer-electric": (1.8, 1),
+    "rental.clothes-dryer-gas": (1.8, 1),
     "rental.roof-asphalt-shingle-hail-states": (2.04, 0),
     "rental.roof-asphalt-shingle-nv-az-ut": (2.04, 0),
     "rental.siding-vinyl": (1.68, 0),
@@ -174,6 +201,8 @@ LIFETIME_ESTIMATES = {
     "rental.clothes-washer-front-load",
     "rental.clothes-washer-top-load",
     "rental.clothes-dryer-electric",
+    "rental.clothes-dryer-gas",
+    "rental.garage-door",
     "rental.roof-asphalt-shingle-hail-states",
     "rental.roof-asphalt-shingle-nv-az-ut",
     "rental.siding-vinyl",
@@ -200,6 +229,7 @@ COST_YEARS = {
     "rental.windows-vinyl-whole-house": 2025,
     "rental.siding-vinyl": 2025,
     "rental.carpet": 2025,
+    "rental.garage-door": 2025,
     "rental.paint-exterior": 2026,
     "rental.paint-interior": 2026,
 }  # every other preset's cost is in 2022 dollars (EIA)
@@ -234,10 +264,14 @@ SEPARATE_COST_SOURCE = {
     "rental.clothes-washer-front-load",
     "rental.clothes-washer-top-load",
     "rental.clothes-dryer-electric",
+    "rental.clothes-dryer-gas",
+    "rental.freezer-upright",
+    "rental.water-heater-electric-tankless",
     "rental.water-heater-heat-pump",
     "rental.windows-vinyl-whole-house",
     "rental.siding-vinyl",
     "rental.carpet",
+    "rental.garage-door",
     "rental.paint-exterior",
     "rental.paint-interior",
 }

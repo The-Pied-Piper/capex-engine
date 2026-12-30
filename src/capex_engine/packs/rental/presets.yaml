@@ -251,6 +251,105 @@ presets:
     cost_as_of: 2022-01-01
     renewal: like_new
     source: { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 94", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-15 }
+  - id: rental.cooktop-gas
+    name: Gas cooktop
+    category: residential-building
+    # EIA prints only (scale, shape) = (14.56, 5.73), so delay 0 is as printed. The mean from those parameters is 13.47 against the 15 EIA prints, so they do not reproduce EIA's own average (see rental-appliances.md). Stored as printed. Cost: 460 in the 2020 installed-base and 2022 typical columns (2015 installed base 420, high efficiency 480).
+    lifetime:
+      family: weibull
+      params: { shape: 5.73, scale: 14.56y }
+    cost:
+      family: dirac
+      params: { value: 460 USD }
+    cost_as_of: 2022-01-01
+    renewal: like_new
+    source: { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 87", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-15 }
+  - id: rental.oven-gas
+    name: Gas oven (4 to 5 ft3)
+    category: residential-building
+    # EIA prints only (scale, shape) = (14.56, 5.73), so delay 0 is as printed. The mean from those parameters is 13.47 against the 15 EIA prints, so they do not reproduce EIA's own average (see rental-appliances.md). Stored as printed. Cost: 920 in the 2020 installed-base and 2022 typical columns (2015 installed base 870, high efficiency 950).
+    lifetime:
+      family: weibull
+      params: { shape: 5.73, scale: 14.56y }
+    cost:
+      family: dirac
+      params: { value: 920 USD }
+    cost_as_of: 2022-01-01
+    renewal: like_new
+    source: { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 88", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-15 }
+  - id: rental.cooktop-electric
+    name: Electric cooktop
+    category: residential-building
+    # EIA prints only (scale, shape) = (16.88, 6.99), so delay 0 is as printed. The mean from those parameters is 15.79 against the 17 EIA prints, so they do not reproduce EIA's own average (see rental-appliances.md). Stored as printed. Cost: 620 in the 2015, 2020 and 2022 typical columns (high efficiency is 1,230).
+    lifetime:
+      family: weibull
+      params: { shape: 6.99, scale: 16.88y }
+    cost:
+      family: dirac
+      params: { value: 620 USD }
+    cost_as_of: 2022-01-01
+    renewal: like_new
+    source: { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 92", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-15 }
+  - id: rental.oven-electric
+    name: Electric oven (4 to 5 ft3)
+    category: residential-building
+    # EIA prints only (scale, shape) = (16.88, 6.99), so delay 0 is as printed. The mean from those parameters is 15.79 against the 17 EIA prints, so they do not reproduce EIA's own average (see rental-appliances.md). Stored as printed. Cost: 770 in the 2015, 2020 and 2022 typical columns (high efficiency is 870).
+    lifetime:
+      family: weibull
+      params: { shape: 6.99, scale: 16.88y }
+    cost:
+      family: dirac
+      params: { value: 770 USD }
+    cost_as_of: 2022-01-01
+    renewal: like_new
+    source: { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 93", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-15 }
+  - id: rental.freezer-upright
+    name: Upright freezer (18 ft3)
+    category: residential-building
+    # EIA p. 84 prints no parameters for upright freezers: it says to "assume same lifetime as chest freezers", so the chest parameters (21.96, 1.83, 1), printed p. 83, are used; the mean from them is 20.51 against the 21 EIA prints (0.5 years under, unexplained). Cost: p. 84 total installed cost 830 in the 2022 current-standard and typical columns (installed equals retail; 2015 installed base 690, 2020 880).
+    lifetime:
+      family: weibull
+      params: { shape: 1.83, scale: 21.96y, delay: 1y }
+    cost:
+      family: dirac
+      params: { value: 830 USD }
+    cost_as_of: 2022-01-01
+    renewal: like_new
+    source:
+      - { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 83 (chest freezer Weibull, which p. 84 says to use)", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-15, covers: [lifetime] }
+      - { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 84", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-30, covers: [cost] }
+  - id: rental.water-heater-electric-tankless
+    name: Electric tankless water heater (3.5 kW)
+    category: residential-building
+    # EIA p. 74 prints an average life of 20 years and no parameters: it says to "assume same lifetime as gas-fired instantaneous water heaters", so the gas tankless parameters (21.3, 1.76, 1), printed p. 71, are used. Cost: p. 74 total installed cost 520 in every column.
+    lifetime:
+      family: weibull
+      params: { shape: 1.76, scale: 21.3y, delay: 1y }
+    cost:
+      family: dirac
+      params: { value: 520 USD }
+    cost_as_of: 2022-01-01
+    renewal: like_new
+    source:
+      - { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 71 (gas tankless Weibull, which p. 74 says to use)", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-15, covers: [lifetime] }
+      - { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 74", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-30, covers: [cost] }
+  - id: rental.clothes-dryer-gas
+    name: Gas clothes dryer (7.4 ft3)
+    category: residential-building
+    # Cost: EIA printed p. 98, installed cost 870 in the 2020 installed-base, 2022 current-standard and 2022 typical columns (2015 installed base 860).
+    lifetime:
+      family: weibull
+      params: { shape: 1.8, scale: 14.62y, delay: 1y }
+      estimate: "DOE publishes only an average life of 14 years for clothes dryers, and no distribution, so this is an average-only figure (architecture.md form (d)). The shape 1.8 and delay 1 year are borrowed from EIA's published dishwasher Weibull (printed p. 105), a similar appliance; the scale 14.62 makes the mean equal 14: (14 - 1) / Gamma(1 + 1/1.8). The figure is DOE's for consumer clothes dryers, electric and gas together. EIA's own range for gas dryers is 8 to 18 years (span of typical values), which is not read as percentiles."
+    cost:
+      family: dirac
+      params: { value: 870 USD }
+    cost_as_of: 2022-01-01
+    renewal: like_new
+    source:
+      - { title: "DOE, clothes dryer energy conservation standards final rule, Federal Register 2024-03-12 (2024-04765), section I.A (average 14 years)", url: "https://regulations.justia.com/regulations/fedreg/2024/03/12/2024-04765.html", retrieved: 2026-12-15, covers: [lifetime] }
+      - { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 105, dishwasher Weibull used for the shape", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-15, covers: [lifetime] }
+      - { title: "EIA, Updated buildings sector appliance and equipment costs and efficiencies, Mar 2023, printed p. 98", url: "https://www.eia.gov/analysis/studies/buildings/equipcosts/pdf/full.pdf", retrieved: 2026-12-30, covers: [cost] }
   - id: rental.roof-asphalt-shingle-hail-states
     name: Asphalt-shingle roof (hail-prone states)
     category: residential-building
@@ -376,3 +475,21 @@ presets:
       - { title: "InterNACHI, Standard Estimated Life Expectancy Chart for Homes", url: "https://nachi.org/life-expectancy", retrieved: 2026-12-26, covers: [lifetime] }
       - { title: "DCA Office of Affordable Housing 2011 Expected Useful Life Table and NAHB / Bank of America Home Equity, Feb 2007, as reproduced in the Port of Seattle SEA-SIPP report, Appendix C (not read in the originals)", url: "https://www.portseattle.org/sites/default/files/2025-02/SEA-SIPP%20Technical%20Report%20Appendix%20C%20Life%20Expectancy%20of%20Building%20Materials.pdf", retrieved: 2026-12-26, covers: [lifetime] }
       - { title: "Angi, Cost to paint interior and exterior", url: "https://www.angi.com/articles/cost-paint-interior-and-exterior.htm", retrieved: 2026-12-26, covers: [cost] }
+  - id: rental.garage-door
+    name: Garage door replacement (16 by 7 ft insulated steel door and tracks, opener not included)
+    category: residential-building
+    # Lifetime: a loose opinion range (architecture.md, "A loose range from an opinion chart"), fitted as a Weibull (misfit 0.009). Cost: the job reuses the existing opener, so a new opener is not in it.
+    lifetime:
+      family: weibull
+      params: { shape: 13.991, scale: 23.3793y }
+      fitted_from: { p10: 20y, p50: 22.5y, p90: 25y }
+      estimate: "InterNACHI prints 20 to 25 years for garage doors and notes that the quality and frequency of use affect it. Reading the ends as P10 and P90 and the midpoint 22.5 as P50 is our assumption; a narrow range gives a very tight curve, which is a sign it is not a spread. The page names no study."
+    cost:
+      family: dirac
+      params: { value: 4672 USD }
+    cost_as_of: 2025-01-01
+    renewal: like_new
+    source:
+      - { title: "InterNACHI, Standard Estimated Life Expectancy Chart for Homes, row Garage Doors (20 to 25)", url: "https://www.nachi.org/life-expectancy.htm", retrieved: 2026-12-30, covers: [lifetime] }
+      - { title: "JLC, Cost vs. Value 2025, national averages: Garage Door Replacement, job cost 4,672 (project: remove and dispose of a 16 by 7 ft door and tracks, install a four-section R-12 insulated steel door on new galvanized tracks, reuse the existing opener)", url: "https://www.jlconline.com/cost-vs-value/2025", retrieved: 2026-12-30, covers: [cost] }
+      - { title: "JLC, Cost vs. Value 2025, Garage Door Replacement project page (the job text above)", url: "https://www.jlconline.com/cost-vs-value/garage-door-replacement/", retrieved: 2026-12-30, covers: [cost] }
