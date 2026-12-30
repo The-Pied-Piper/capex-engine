@@ -68,6 +68,7 @@ EXPECTED_SPEND_RANGE: dict[str, tuple[tuple[int, int], tuple[int, int]]] = {
     "rental.windows-vinyl-whole-house": ((740, 1400), (1700, 3200)),
     "rental.siding-vinyl": ((3400, 6200), (5000, 8900)),
     "rental.carpet": ((2700, 5000), (270, 490)),
+    "rental.garage-door": ((0, 1), (17, 32)),
     "rental.paint-exterior": ((5500, 9800), (5100, 9200)),
     "rental.paint-interior": ((6000, 11000), (7800, 14000)),
 }
@@ -76,6 +77,7 @@ EXPECTED_SPEND_RANGE: dict[str, tuple[tuple[int, int], tuple[int, int]]] = {
 # as a whole is held to 0.05 by tests/test_preset_sources.py; these are the tighter, stated bounds.
 MAX_MISFIT: dict[str, float] = {
     "rental.carpet": 0.02,
+    "rental.garage-door": 0.012,
     "rental.paint-exterior": 0.045,
     "rental.paint-interior": 0.02,
 }
