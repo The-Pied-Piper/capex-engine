@@ -480,7 +480,8 @@ def total_report_date(request: Stage2Request, loaded: Mapping[str, Stage1Output]
 
     The parts of one inflation point are convolved (step 5) and the points are blended by their
     weights (step 6). `loaded` holds the stage 1 result of every key in `request.parts`.
-    `ValueError` is raised for a period that does not exist and for a request without parts.
+    `ValueError` is raised for a period that does not exist, for a request without parts, and when
+    no probability is left on the money grid (a very large `tail_tolerance`).
     """
     settings = request.settings
     line = timeline(settings)
@@ -534,6 +535,12 @@ def total_report_date(request: Stage2Request, loaded: Mapping[str, Stage1Output]
             )
             mean += weight * np.concatenate([out.means[request.view, k] for out in pieces])
         quantities = np.concatenate([loaded[part.key].quantities for part in groups[0]])
+        if not total.any():
+            # a tail_tolerance this large leaves a money grid with none of the spend on it
+            raise ValueError(
+                "none of the spend is left on the money grid: tail_tolerance "
+                f"({settings.tail_tolerance}) is too large for this portfolio, so lower it"
+            )
         # the weights add up to 1 to rounding, so a total can pass 1 by a hair
         pmf = Pmf(money, np.clip(total / max(1.0, float(total.sum())), 0.0, 1.0))
         shares = tuple(float(m * q * money.step) for m, q in zip(mean, quantities, strict=True))
