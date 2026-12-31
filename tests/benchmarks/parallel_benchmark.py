@@ -15,7 +15,10 @@ portfolio is the one of `tests.compute.domain.pipeline_benchmark`):
 - `certain`: 100 assets, certain inflation rate;
 - `uncertain16`: 100 assets, an uncertain rate, 16 inflation points.
 
-`--money-step 3000` sets the money step in dollars (the default is the automatic step).
+`--threads N` sets the threads each worker's maths libraries may use (default 1, the default of
+`build_forecaster`); `--threads 0` leaves the thread pools alone, the behaviour before #122. It is
+ignored with `in-process`. `--money-step 3000` sets the money step in dollars (the default is the
+automatic step).
 `--workers` is a number (real worker processes, that many at a time, bundles of 25 assets) or
 `in-process` (the units run one after the other in this process, through the packet
 mappings, as a worker would: the reference for the answers). The workers are the real worker
@@ -46,7 +49,11 @@ from capex_engine.adapters.forecast.driven.worker_process_dispatcher import (
     WorkerProcessDispatcher,
 )
 from capex_engine.base.values import Duration, Money
-from capex_engine.composition.forecast_factory import DEFAULT_BUNDLE_SIZE
+from capex_engine.composition.forecast_factory import (
+    DEFAULT_BUNDLE_SIZE,
+    DEFAULT_THREADS_PER_WORKER,
+    worker_environment,
+)
 from capex_engine.forecast.application.ports.driven.work_computing import WorkComputing
 from capex_engine.forecast.application.services.forecast_service import ForecastService
 from capex_engine.forecast.domain import work_units as wu
@@ -156,7 +163,12 @@ def _tree_rss_mb(root: int) -> tuple[float, float]:
     return total * scale, largest * scale
 
 
-def run(case: str, workers: str, money_step: str | None = None) -> dict[str, object]:
+def run(
+    case: str,
+    workers: str,
+    money_step: str | None = None,
+    threads: int = DEFAULT_THREADS_PER_WORKER,
+) -> dict[str, object]:
     assets, uncertain, points = CASES[case]
     registry = pb.kernels()
     portfolio = pb.build_portfolio(assets, uncertain)
@@ -174,7 +186,13 @@ def run(case: str, workers: str, money_step: str | None = None) -> dict[str, obj
         if workers == "in-process":
             inner = in_process(registry)
         else:
-            inner = WorkerProcessDispatcher(sys.executable, WORKER_MODULE, folder, int(workers))
+            inner = WorkerProcessDispatcher(
+                sys.executable,
+                WORKER_MODULE,
+                folder,
+                int(workers),
+                None if threads == 0 else worker_environment(threads),
+            )
         tree = TreeMemory()
         counting = CountingDispatcher(inner, tree)
         service = ForecastService(counting, defaults(), DEFAULT_BUNDLE_SIZE)
@@ -205,6 +223,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--case", choices=sorted(CASES), required=True)
     parser.add_argument("--workers", required=True, help="a number, or in-process")
+    parser.add_argument(
+        "--threads",
+        type=int,
+        default=DEFAULT_THREADS_PER_WORKER,
+        help="threads per worker (0 = no limit)",
+    )
     parser.add_argument("--money-step", default=None, help="in dollars (default: automatic)")
     args = parser.parse_args()
     print(
@@ -212,7 +236,7 @@ def main() -> None:
         f"Python {platform.python_version()}; case {args.case}, workers {args.workers}, "
         f"money step {args.money_step or 'automatic'}"
     )
-    for name, value in run(args.case, args.workers, args.money_step).items():
+    for name, value in run(args.case, args.workers, args.money_step, args.threads).items():
         print(f"{name}: {value}")
 
 
