@@ -20,7 +20,6 @@ from numpy.typing import NDArray
 
 from capex_engine.base.values import Currency, Money
 from capex_engine.compute.domain.dated import (
-    MONEY_POINTS,
     BinnedLifetimes,
     bin_lifetimes,
     bin_width,
@@ -37,7 +36,7 @@ from capex_engine.compute.domain.dollars import (
 )
 from capex_engine.compute.domain.grid import Grid, Unit
 from capex_engine.compute.domain.kernel import Kernel, KernelRegistry
-from capex_engine.compute.domain.periods import STEP_DAYS, Period, Timeline, timeline
+from capex_engine.compute.domain.periods import Period, Timeline, timeline
 from capex_engine.compute.domain.pmf import Pmf
 from capex_engine.compute.domain.portfolio import convolve_windows
 from capex_engine.compute.domain.quadrature import (
@@ -50,6 +49,7 @@ from capex_engine.compute.domain.quadrature import (
 )
 from capex_engine.compute.domain.renewal import ReplacementCounts, replacement_counts
 from capex_engine.compute.domain.requests import (
+    STEP_DAYS,
     AssetRequest,
     Stage0Request,
     Stage1Part,
@@ -84,9 +84,6 @@ _TRIM = 1e-3
 
 _MAX_TRIM = 1e-12
 """The most that is cut, however large `tail_tolerance` is."""
-
-_BIN_DAYS = 365.25 / 4
-"""The widest time bin of the recursion that prices by date (`dated.py`): a quarter."""
 
 _TAIL_LEVELS = [m * 10.0**-k for k in range(3, 10) for m in (1, 2, 5)]
 _LEVELS = np.unique(
@@ -375,7 +372,7 @@ def _price_cumulative(
     ends = line.ends
     time_grid = line.grid
     quantities = [p.request.quantity for p in prepared]
-    widest = max(1, round(_BIN_DAYS / STEP_DAYS[settings.time_step]))
+    widest = max(1, math.floor(settings.dated_bin_days / STEP_DAYS[settings.time_step] + 1e-9))
     # what is the same in every scenario, found once for each event
     ready: list[_DatedEvent] = []
     for p in prepared:
@@ -405,7 +402,8 @@ def _price_cumulative(
             * replacements
             * max(bound.inflation, pure_largest)
         )
-        ratio = max(1.0, math.ceil(fine / MONEY_POINTS))  # fine steps in a private step
+        # fine steps in a private step
+        ratio = max(1.0, math.ceil(fine / settings.dated_money_points))
         private = math.ceil(fine / ratio) + 2
         cost_window = SpendWindow.of(cost)
         coarse_cost = (
@@ -439,16 +437,24 @@ def _price_cumulative(
             continue
         assert item.binned is not None
         pure = inflation_factors(rate, time_grid, settings.start, settings.start)
-        found = dated_cumulative(
-            item.binned,
-            item.binned.mean_factors(one.first.probabilities, own),
-            item.binned.mean_factors(one.later.probabilities, pure),
-            item.cost,
-            item.private,
-            ends,
-            item.loss,
-            trim,
-        )
+        try:
+            found = dated_cumulative(
+                item.binned,
+                item.binned.mean_factors(one.first.probabilities, own),
+                item.binned.mean_factors(one.later.probabilities, pure),
+                item.cost,
+                item.private,
+                ends,
+                item.loss,
+                trim,
+            )
+        except ValueError as error:
+            if "when priced by date" not in str(error):
+                raise
+            raise ValueError(
+                f"{error}; the private money grid is too small: raise dated_money_points "
+                f"(now {settings.dated_money_points})"
+            ) from error
         exact = item.mean * np.asarray(period_factors(c, own, ends)[1])
         spends.append(
             [

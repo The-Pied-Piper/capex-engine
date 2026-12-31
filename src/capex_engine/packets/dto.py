@@ -83,6 +83,8 @@ class SettingsDto:
     tail_tolerance: float
     inflation_points: int
     tail_trim: float | None
+    dated_money_points: int
+    dated_bin_days: float
 
 
 @dataclass(frozen=True, slots=True)

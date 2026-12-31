@@ -168,10 +168,13 @@ def run(
     workers: str,
     money_step: str | None = None,
     threads: int = DEFAULT_THREADS_PER_WORKER,
+    dated_money_points: int | None = None,
 ) -> dict[str, object]:
     assets, uncertain, points = CASES[case]
     registry = pb.kernels()
     portfolio = pb.build_portfolio(assets, uncertain)
+    defaults_ = ForecastSettings(pb.START, Duration.from_years(1), pb.USD)
+    grid_points = defaults_.dated_money_points if dated_money_points is None else dated_money_points
     settings = ForecastSettings(
         start=pb.START,
         horizon=Duration.from_years(pb.YEARS),
@@ -180,6 +183,7 @@ def run(
         tail_tolerance=pb.TOLERANCE,
         inflation_points=points,
         views=frozenset(View),
+        dated_money_points=grid_points,
     )
     with tempfile.TemporaryDirectory() as folder:
         inner: WorkComputing
@@ -230,13 +234,21 @@ def main() -> None:
         help="threads per worker (0 = no limit)",
     )
     parser.add_argument("--money-step", default=None, help="in dollars (default: automatic)")
+    parser.add_argument(
+        "--dated-money-points",
+        type=int,
+        default=None,
+        help="the private grid of the by-date pricing (default: the setting's default)",
+    )
     args = parser.parse_args()
     print(
         f"machine: {os.cpu_count()} CPUs, {platform.machine()}, {platform.system()}, "
         f"Python {platform.python_version()}; case {args.case}, workers {args.workers}, "
         f"money step {args.money_step or 'automatic'}"
     )
-    for name, value in run(args.case, args.workers, args.money_step, args.threads).items():
+    for name, value in run(
+        args.case, args.workers, args.money_step, args.threads, args.dated_money_points
+    ).items():
         print(f"{name}: {value}")
 
 

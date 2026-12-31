@@ -461,6 +461,11 @@ def test_settings_check_themselves() -> None:
         {"inflation_points": 0},
         {"tail_trim": -1.0},
         {"tail_trim": 0.5},
+        {"dated_money_points": 1},
+        {"dated_bin_days": 0.0},
+        {"dated_bin_days": 0.5},
+        {"dated_bin_days": float("inf")},
+        {"dated_bin_days": float("nan")},
         {"money_step": Money(Decimal(-1), USD)},
     ]
     for change in changes:

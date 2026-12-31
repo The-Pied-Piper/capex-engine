@@ -222,6 +222,16 @@ def test_a_packet_result_written_back_is_the_compute_result(pair: tuple[Any, Any
     assert packet_builders.result_from_packet(packet_mapping.to_packet_result(result)) == result
 
 
+def test_the_dated_pricing_settings_are_carried() -> None:
+    base = REQUESTS[0]
+    assert isinstance(base, Stage0Request)
+    changed = dataclasses.replace(
+        base,
+        settings=dataclasses.replace(base.settings, dated_money_points=1000, dated_bin_days=7.5),
+    )
+    assert packet_mapping.to_request(packet_builders.packet(changed)) == changed
+
+
 def test_money_step_and_tail_trim_are_carried() -> None:
     base = REQUESTS[0]
     assert isinstance(base, Stage0Request)

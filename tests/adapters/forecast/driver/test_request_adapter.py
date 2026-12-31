@@ -361,6 +361,10 @@ INVALID: list[tuple[str, Callable[[dto.ForecastRequest], dto.ForecastRequest], s
     ("tail-tolerance", setting(tail_tolerance=2.0), "settings.tail_tolerance"),
     ("tail-tolerance-text", setting(tail_tolerance="0.1"), "settings.tail_tolerance"),
     ("tail-trim", setting(tail_trim=0.5), "settings.tail_trim"),
+    ("dated-money-points", setting(dated_money_points=1), "settings.dated_money_points"),
+    ("dated-money-points-float", setting(dated_money_points=2.5), "settings.dated_money_points"),
+    ("dated-bin-days", setting(dated_bin_days=-1.0), "settings.dated_bin_days"),
+    ("dated-bin-days-text", setting(dated_bin_days="91"), "settings.dated_bin_days"),
     ("inflation-points", setting(inflation_points=0), "settings.inflation_points"),
     ("inflation-points-float", setting(inflation_points=2.5), "settings.inflation_points"),
     (

@@ -49,6 +49,8 @@ SETTINGS = wu.WorkSettings(
     tail_tolerance=1e-7,
     inflation_points=5,
     tail_trim=3e-9,
+    dated_money_points=4096,
+    dated_bin_days=30.0,
 )
 SETTINGS_DTO = dto.SettingsDto(
     start="2030-01-01",
@@ -61,6 +63,8 @@ SETTINGS_DTO = dto.SettingsDto(
     tail_tolerance=1e-7,
     inflation_points=5,
     tail_trim=3e-9,
+    dated_money_points=4096,
+    dated_bin_days=30.0,
 )
 ASSET = wu.WorkAsset("roof", LIFETIME, COST, date(2029, 6, 1), AGE, 3, "roofing")
 ASSET_DTO = dto.AssetDto("roof", LIFETIME_DTO, COST_DTO, "2029-06-01", AGE_DTO, 3, "roofing")

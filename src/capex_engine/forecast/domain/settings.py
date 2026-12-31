@@ -9,6 +9,9 @@ from decimal import Decimal
 from capex_engine.base.values import Currency, Duration, Money
 from capex_engine.forecast.domain.enums import Period, Step, View
 
+_STEP_DAYS = {Step.DAY: 1.0, Step.WEEK: 7.0, Step.MONTH: 365.25 / 12}
+"""The length of one time step in days (a month step is a twelfth of a Julian year)."""
+
 
 @dataclass(frozen=True, slots=True)
 class ForecastSettings:
@@ -29,6 +32,14 @@ class ForecastSettings:
     tail_trim: float | None = None
     """Probability cut from each end of every spend window before windows are convolved. `None`
     (the default) cuts `min(tail_tolerance * 1e-3, 1e-12)`; 0 cuts only what is exactly 0."""
+    dated_money_points: int = 262_144
+    """The most points of the private money grid the cumulative view priced by date puts one
+    asset's biggest spend on. More is more accurate for long horizons and high rates (and costs
+    time and memory only for those); fewer is faster, but reads quantiles off (high or low),
+    and too few fails the forecast with an error that names this setting."""
+    dated_bin_days: float = 365.25 / 4
+    """The widest time bin, in days, of the recursion that prices the cumulative view by date
+    (a quarter). Finer bins cost time; coarser ones blur the dates of replacements."""
 
     def __post_init__(self) -> None:
         if self.horizon.days <= Decimal(0):
@@ -58,3 +69,15 @@ class ForecastSettings:
             raise ValueError("inflation_points must be at least 1")
         if self.tail_trim is not None and not 0.0 <= self.tail_trim <= self.tail_tolerance:
             raise ValueError("tail_trim must be between 0 and tail_tolerance, inclusive")
+        if getattr(self.dated_money_points, "__index__", None) is None:
+            raise ValueError(
+                f"dated_money_points must be a whole number, got {self.dated_money_points!r}"
+            )
+        if self.dated_money_points < 2:
+            raise ValueError("dated_money_points must be at least 2")
+        if not _STEP_DAYS[Step(self.time_step)] <= self.dated_bin_days < float("inf"):
+            raise ValueError(
+                f"dated_bin_days must be at least one time step "
+                f"({_STEP_DAYS[Step(self.time_step)]:g} days at time_step {self.time_step}) "
+                "and finite"
+            )

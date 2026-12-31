@@ -807,3 +807,45 @@ def test_inflation_is_applied_per_period_and_cumulatively_alike() -> None:
     for per_period, cumulative in zip(result.per_period, result.cumulative, strict=True):
         running += float(per_period.expected.amount)
         assert float(cumulative.expected.amount) == pytest.approx(running, rel=1e-6)
+
+
+def test_the_dated_pricing_settings_reach_the_calculation(monkeypatch: pytest.MonkeyPatch) -> None:
+    """`dated_bin_days` is the widest time bin handed to `bin_width` (in time steps), and
+    `dated_money_points` caps the private grid handed to `dated_cumulative` (issue #100)."""
+    widest: list[int] = []
+    privates: list[int] = []
+    real_width, real_dated = pipeline.bin_width, pipeline.dated_cumulative
+
+    def width(lifetimes: Any, wide: int) -> int:
+        widest.append(wide)
+        return int(real_width(lifetimes, wide))
+
+    def dated(*args: Any, **kwargs: Any) -> Any:
+        privates.append(args[4])
+        return real_dated(*args, **kwargs)
+
+    monkeypatch.setattr(pipeline, "bin_width", width)
+    monkeypatch.setattr(pipeline, "dated_cumulative", dated)
+    p = portfolio(event(lifetime=Weibull(2.0, Duration.from_years(2))), rate=0.05)
+    long = {"horizon": Duration.from_years(60)}
+    forecast(p, settings(**long), kernels())
+    assert set(widest) == {91}  # a quarter of a year in days
+    default_private = max(privates)
+    assert default_private > 4098
+    widest.clear()
+    privates.clear()
+    forecast(p, settings(**long, dated_bin_days=30.0, dated_money_points=4096), kernels())
+    assert set(widest) == {30}
+    assert 0 < max(privates) <= 4096 + 2
+    widest.clear()
+    forecast(p, settings(**long, time_step=Step.WEEK, dated_bin_days=28.0), kernels())
+    assert set(widest) == {4}  # in time steps: four weeks
+    widest.clear()
+    forecast(p, settings(**long, time_step=Step.WEEK, dated_bin_days=34.0), kernels())
+    assert set(widest) == {4}  # never wider than asked: 4.86 weeks round down
+
+
+def test_too_small_a_private_grid_fails_naming_the_setting() -> None:
+    p = portfolio(event(lifetime=Weibull(3.0, Duration.from_years(8))), rate=0.15)
+    with pytest.raises(ForecastFailedError, match="dated_money_points"):
+        forecast(p, settings(horizon=Duration.from_years(60), dated_money_points=12_000), kernels())

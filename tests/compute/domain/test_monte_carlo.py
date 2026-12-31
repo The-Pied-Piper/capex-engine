@@ -7,9 +7,9 @@ the expected spend of every period, per period and cumulatively, and the P50, P9
 of every period.
 
 Budget and seed: every case plays `PATHS` (200,000) paths from `SEED`. A case takes about 0.2 to
-30 s for the pipeline and under a second to a few seconds for the simulator on one core, so the
-file takes a few minutes of CPU time (about 80 s on 4 cores); the pytest `-n auto` of the
-repository spreads the cases further.
+100 s for the pipeline (the long-horizon cases of issue #100 the most, and up to 6 GB of memory)
+and under a second to a few seconds for the simulator on one core, so the file takes about
+4 minutes on 4 cores; the pytest `-n auto` of the repository spreads the cases further.
 The simulator draws only `Generator.random()` uniforms (a stream NumPy does not promise to keep,
 but has). The tolerances were set from the gaps measured over several seeds, with a margin, so a
 different seed does not fail them either.
@@ -22,11 +22,16 @@ level. With inflation the expected spend stays exact, and the quantiles are held
 - `PERIOD_GAP` (2%): per-period quantiles. One factor per period, though the factor moves by
   about 3% across a year at 3%: measured up to 1.4% either way at 3% or less, 2.0% in the 4%
   case and 2.7% in the 5% cases (the comparison allows 1% of rounding on top).
-- `CUMULATIVE_GAP` (3%): cumulative quantiles, which are priced by date (issue #80; measured
-  at most 0.6% in most cases, 2.4% for the shared uncertain rate (the 16-point rule) and 3.4%
-  in the worst, 80 years at 5%, beyond the simulation's
-  noise band). Before that, one factor read the upper quantiles of cumulative spend 7% to 29%
-  low for the cases of issue #80.
+- `CUMULATIVE_GAP` (2%): cumulative quantiles, which are priced by date (issues #80 and #100),
+  on top of the 1% of rounding, so the comparison allows 3%. Measured over six seeds with the
+  private grid of 262,144 points: at most 0.8% (50 years at a rate uniform on 0% to 15%), 0.4% for
+  80 years at 5% and 0.4% for a century at 5% at the test's seed. With the old 65,536 points the
+  same cases read 2.4% (80 years) and 8.0% (a century). `CENTURY_GAP` (4%) is for the century
+  case, whose year 1 P99 is read 3.3% off at two of six seeds at 262,144 points (0.6% off at
+  1,048,576: the grid's, so the knob closes it). The shared uncertain rate (certain
+  lifetimes, priced by count) measured 1.3% to 1.4%: the 16-point rule's gap, not the grid's.
+  Before issue #80, one factor read the upper quantiles of cumulative spend 7% to 29% low for
+  its cases.
 
 Findings are not hidden: a disagreement beyond these tolerances in any other case is a failure.
 """
@@ -117,9 +122,12 @@ def problems(
     horizon_years: int,
     tolerance: Tolerance,
     seed: int = SEED,
+    **settings_given: Any,
 ) -> list[str]:
     """What `compare` finds between `forecast()` and the simulation of `p`, at daily steps."""
-    settings = ForecastSettings(start=START, horizon=years(horizon_years), currency=USD)
+    settings = ForecastSettings(
+        start=START, horizon=years(horizon_years), currency=USD, **settings_given
+    )
     result = forecast(p, settings, kernels())
     simulation = simulate(p, settings, period_ends(result, START), PATHS, seed)
     return compare(result, simulation, tolerance)
@@ -254,10 +262,15 @@ INFLATION: dict[str, tuple[Portfolio, int, float]] = {
 }
 
 
-CUMULATIVE_GAP = 0.03
-"""Cumulative quantiles, priced by date (issue #80): measured at most 0.6% beyond the
-simulation's noise band in most cases, 2.4% for the shared uncertain rate, 3.4% in the worst
-(80 years at 5%)."""
+CUMULATIVE_GAP = 0.02
+"""Cumulative quantiles, priced by date (issues #80 and #100), beyond the 1% of rounding."""
+
+CENTURY_GAP = 0.04
+"""A century at 5% (see the module text): read 3.3% off at two of six seeds."""
+
+CASE_GAPS = {
+    "a century (Weibull shape 2, scale 2 years, 100 years, 5%)": CENTURY_GAP,
+}
 
 INFLATION |= {
     # the other cases of issue #80's table, where one factor reads P95 and P99 9.5% to 29% low
@@ -296,6 +309,16 @@ INFLATION |= {
         40,
         0.05,  # the 16-point rule matches the rate's moments, not its quantiles
     ),
+    "a century (Weibull shape 2, scale 2 years, 100 years, 5%)": (
+        portfolio(event("a", Weibull(2.0, years(2))), rate="0.05"),
+        100,
+        PERIOD_GAP,
+    ),
+    "high uncertain rate, 50 years (Weibull shape 3, scale 8 years, uniform 0% to 15%)": (
+        portfolio(event("a", Weibull(3.0, years(8))), rate=UniformRate(Rate("0"), Rate("0.15"))),
+        50,
+        0.05,  # the 16-point rule matches the rate's moments, not its quantiles
+    ),
     "early failures (Weibull shape 0.5, scale 8 years, 5%)": (
         portfolio(event("a", Weibull(0.5, years(8))), rate="0.05"),
         30,
@@ -307,8 +330,26 @@ INFLATION |= {
 @pytest.mark.parametrize("name", list(INFLATION))
 def test_forecast_matches_the_simulation_with_inflation(name: str) -> None:
     p, horizon, period_gap = INFLATION[name]
-    tolerance = Tolerance(period_gap=period_gap, cumulative_gap=CUMULATIVE_GAP)
+    gap = CASE_GAPS.get(name, CUMULATIVE_GAP)
+    tolerance = Tolerance(period_gap=period_gap, cumulative_gap=gap)
     assert problems(p, horizon, tolerance) == []
+
+
+def test_the_private_grid_setting_trades_accuracy_for_cost() -> None:
+    """`dated_money_points` is a knob (issue #100): the old 65,536 points read the 80-year case
+    up to 3.4% off (2.4% beyond the 1% of rounding), which the default of 262,144 does not."""
+    p, horizon, period_gap = INFLATION[
+        "very long horizon (Weibull shape 2, scale 2 years, 80 years, 5%)"
+    ]
+    coarse = problems(
+        p,
+        horizon,
+        Tolerance(period_gap=period_gap, cumulative_gap=0.01),
+        dated_money_points=65_536,
+    )
+    assert coarse and all(line.startswith("cumulative") for line in coarse)
+    allowed = Tolerance(period_gap=period_gap, cumulative_gap=0.04)
+    assert problems(p, horizon, allowed, dated_money_points=65_536) == []
 
 
 # --- the comparison has teeth ----------------------------------------------------------------

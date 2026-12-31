@@ -53,6 +53,8 @@ _SETTINGS_FIELD_OF_MESSAGE = {
     "tail_tolerance": "tail_tolerance",
     "inflation_points": "inflation_points",
     "tail_trim": "tail_trim",
+    "dated_money_points": "dated_money_points",
+    "dated_bin_days": "dated_bin_days",
 }
 """The first word of what `ForecastSettings` says when it rejects a field, and that field."""
 
@@ -197,15 +199,16 @@ def _settings(entry: SettingsEntry) -> ForecastSettings:
         given["money_step"] = _building(
             f"{path}.money_step", lambda: Money.from_plain(step, currency.code)
         )
-    for name in ("tail_tolerance", "tail_trim"):
+    for name in ("tail_tolerance", "tail_trim", "dated_bin_days"):
         value = getattr(entry, name)
         if value is not None:
             given[name] = _number(f"{path}.{name}", value)
-    if entry.inflation_points is not None:
-        points = entry.inflation_points
-        if isinstance(points, bool) or not isinstance(points, int):
-            raise InvalidRequestError(f"{path}.inflation_points", "must be a whole number")
-        given["inflation_points"] = points
+    for name in ("inflation_points", "dated_money_points"):
+        points = getattr(entry, name)
+        if points is not None:
+            if isinstance(points, bool) or not isinstance(points, int):
+                raise InvalidRequestError(f"{path}.{name}", "must be a whole number")
+            given[name] = points
     horizon = _building(f"{path}.horizon_days", lambda: Duration.from_plain(entry.horizon_days))
     try:
         return ForecastSettings(

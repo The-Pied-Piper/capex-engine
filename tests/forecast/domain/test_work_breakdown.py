@@ -94,6 +94,8 @@ def test_the_settings_of_a_unit_carry_every_field_including_tail_trim() -> None:
         tail_tolerance=1e-7,
         inflation_points=5,
         tail_trim=3e-9,
+        dated_money_points=4096,
+        dated_bin_days=30.0,
     )
     unit = work_settings(settings)
     assert unit.start == date(2031, 2, 3)
@@ -106,6 +108,8 @@ def test_the_settings_of_a_unit_carry_every_field_including_tail_trim() -> None:
     assert unit.tail_tolerance == 1e-7
     assert unit.inflation_points == 5
     assert unit.tail_trim == 3e-9
+    assert unit.dated_money_points == 4096
+    assert unit.dated_bin_days == 30.0
 
 
 def test_stage_1_has_one_unit_for_each_point_and_bundle_point_by_point() -> None:
