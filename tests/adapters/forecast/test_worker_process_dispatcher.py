@@ -113,6 +113,8 @@ def a_stage_1_unit() -> wu.Stage1Unit:
         None,
         1e-9,
         1,
+        262_144,
+        91.3125,
     )
     return wu.Stage1Unit(
         settings,
