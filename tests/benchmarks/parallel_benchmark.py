@@ -78,16 +78,23 @@ class CountingDispatcher:
         self._inner = inner
         self._memory = memory
         self.units = {"stage 0": 0, "stage 1": 0, "stage 2": 0}
+        self.wall = {"stage 0": 0.0, "stage 1": 0.0, "stage 2": 0.0}
+        """Seconds spent waiting for the units of each stage (one call computes one stage)."""
 
     def begin(self) -> str:
         return self._inner.begin()
 
     def compute[R](self, run: str, units: Sequence[wu.WorkUnit[R]]) -> tuple[R, ...]:
+        stage = "stage 2"
         for unit in units:
             stage = {wu.Stage0Unit: "stage 0", wu.Stage1Unit: "stage 1"}.get(type(unit), "stage 2")
             self.units[stage] += 1
             self._memory.stage = stage
-        return self._inner.compute(run, units)
+        started = time.perf_counter()
+        try:
+            return self._inner.compute(run, units)
+        finally:
+            self.wall[stage] += time.perf_counter() - started
 
     def end(self, run: str) -> None:
         self._inner.end(run)
@@ -219,6 +226,7 @@ def run(
             for stage, (total, largest) in sorted(tree.by_stage.items())
         },
         "units": counting.units,
+        "wall s by stage": {k: round(v, 1) for k, v in counting.wall.items()},
         "digest": digest(result),
     }
 
