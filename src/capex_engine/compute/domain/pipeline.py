@@ -372,7 +372,7 @@ def _price_cumulative(
     ends = line.ends
     time_grid = line.grid
     quantities = [p.request.quantity for p in prepared]
-    widest = max(1, round(settings.dated_bin_days / STEP_DAYS[settings.time_step]))
+    widest = max(1, math.floor(settings.dated_bin_days / STEP_DAYS[settings.time_step] + 1e-9))
     # what is the same in every scenario, found once for each event
     ready: list[_DatedEvent] = []
     for p in prepared:

@@ -27,8 +27,8 @@ level. With inflation the expected spend stays exact, and the quantiles are held
   private grid of 262,144 points: at most 0.8% (50 years at a rate uniform on 0% to 15%), 0.4% for
   80 years at 5% and 0.4% for a century at 5% at the test's seed. With the old 65,536 points the
   same cases read 2.4% (80 years) and 8.0% (a century). `CENTURY_GAP` (4%) is for the century
-  case, whose upper quantiles are read 3.3% off at two of six seeds: the simulation's own
-  discreteness, as 262,144 and 1,048,576 points read the same there. `RATE_RULE_GAP` (3%, measured
+  case, whose year 1 P99 is read 3.3% off at two of six seeds at 262,144 points (0.6% off at
+  1,048,576: the grid's, so the knob closes it). `RATE_RULE_GAP` (3%, measured
   2.4%) is for an uncertain rate shared by events whose lifetimes are certain: its gap is the
   16-point rule's, not the grid's. Before issue #80, one factor read the upper quantiles of
   cumulative spend 7% to 29% low for its cases.

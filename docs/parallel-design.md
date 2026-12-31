@@ -320,3 +320,8 @@ The import lists in `docs/parallel-design/import-contracts.toml` gained these, e
 - The workers start with `OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS` and `MKL_NUM_THREADS` set to 1 unless the caller raises it (`threads_per_worker` on `build_forecaster` and `build_forecast_hexagon`, default `DEFAULT_THREADS_PER_WORKER`). The variables replace any value in the caller's environment. Reason: workers already share the machine's cores, and the thread pool in each only competes (measured in architecture.md, "Measured: parallel compute"). The answer does not change.
 - The dispatcher takes an optional `environment` for the processes it starts (the caller's own if `None`); the composition root builds it, so the dispatcher stays free of `os`. No port, packet or contract changes, and no standard-library module is added to any allow-list.
 - The owner approved one thread per worker as the default in the project chat on 2026-12-30.
+
+## Choices made by ticket #100
+
+- `ForecastSettings`, the work settings and `StageSettings` gain `dated_money_points` (default 262,144; the private money grid of the by-date pricing) and `dated_bin_days` (default a quarter; the widest time bin, rounded down to whole time steps and at least one step). Both are carried like `tail_trim` in every stage's settings. Reason: the owner's rule that anything that reduces accuracy or precision is a setting, not a constant (2026-12-30). The default grid is four times the old fixed 65,536 points, to close the gap measured for long horizons at high rates (architecture.md, "What pricing by date still leaves out").
+- The settings are two new fields of `SettingsDto`, so `PACKET_VERSION` is 3: a worker of version 2 refuses at the version check, not on a missing field in the body.

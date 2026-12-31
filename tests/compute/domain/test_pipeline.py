@@ -840,3 +840,6 @@ def test_the_dated_pricing_settings_reach_the_calculation(monkeypatch: pytest.Mo
     widest.clear()
     forecast(p, settings(**long, time_step=Step.WEEK, dated_bin_days=28.0), kernels())
     assert set(widest) == {4}  # in time steps: four weeks
+    widest.clear()
+    forecast(p, settings(**long, time_step=Step.WEEK, dated_bin_days=34.0), kernels())
+    assert set(widest) == {4}  # never wider than asked: 4.86 weeks round down
