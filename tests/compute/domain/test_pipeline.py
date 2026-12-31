@@ -818,7 +818,7 @@ def test_the_dated_pricing_settings_reach_the_calculation(monkeypatch: pytest.Mo
 
     def width(lifetimes: Any, wide: int) -> int:
         widest.append(wide)
-        return real_width(lifetimes, wide)
+        return int(real_width(lifetimes, wide))
 
     def dated(*args: Any, **kwargs: Any) -> Any:
         privates.append(args[4])

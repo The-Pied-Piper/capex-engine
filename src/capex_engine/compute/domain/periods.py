@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from capex_engine.compute.domain.grid import Grid, Unit
-from capex_engine.compute.domain.requests import STEP_DAYS, ReportPeriod, StageSettings, TimeStep
+from capex_engine.compute.domain.requests import STEP_DAYS, ReportPeriod, StageSettings
 
 _MONTHS: dict[ReportPeriod, int] = {
     ReportPeriod.MONTH: 1,

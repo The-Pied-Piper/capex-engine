@@ -9,7 +9,6 @@ from decimal import Decimal
 from capex_engine.base.values import Currency, Duration, Money
 from capex_engine.forecast.domain.enums import Period, Step, View
 
-
 _STEP_DAYS = {Step.DAY: 1.0, Step.WEEK: 7.0, Step.MONTH: 365.25 / 12}
 """The length of one time step in days (a month step is a twelfth of a Julian year)."""
 
