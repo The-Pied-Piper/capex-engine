@@ -234,8 +234,8 @@ def test_workers_start_with_the_environment_given_or_else_the_callers(
         ("crash", r"exited with code 3: boom: the worker fell over"),
         ("empty", r"exited with code 0"),
         ("garbage", r"could not be read"),
-        ("refuse", r"refused the packet \(it reads version 3\): too new for me"),
-        ("newer", r"answered in version 3, and this adapter reads version 2"),
+        ("refuse", r"refused the packet \(it reads version 4\): too new for me"),
+        ("newer", r"answered in version 4, and this adapter reads version 3"),
     ],
 )
 def test_a_worker_that_misbehaves_is_the_ports_error(

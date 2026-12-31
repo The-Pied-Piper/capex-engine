@@ -7,9 +7,9 @@ the expected spend of every period, per period and cumulatively, and the P50, P9
 of every period.
 
 Budget and seed: every case plays `PATHS` (200,000) paths from `SEED`. A case takes about 0.2 to
-30 s for the pipeline and under a second to a few seconds for the simulator on one core, so the
-file takes a few minutes of CPU time (about 80 s on 4 cores); the pytest `-n auto` of the
-repository spreads the cases further.
+100 s for the pipeline (the long-horizon cases of issue #100 the most, and up to 6 GB of memory)
+and under a second to a few seconds for the simulator on one core, so the file takes about
+4 minutes on 4 cores; the pytest `-n auto` of the repository spreads the cases further.
 The simulator draws only `Generator.random()` uniforms (a stream NumPy does not promise to keep,
 but has). The tolerances were set from the gaps measured over several seeds, with a margin, so a
 different seed does not fail them either.
@@ -22,12 +22,16 @@ level. With inflation the expected spend stays exact, and the quantiles are held
 - `PERIOD_GAP` (2%): per-period quantiles. One factor per period, though the factor moves by
   about 3% across a year at 3%: measured up to 1.4% either way at 3% or less, 2.0% in the 4%
   case and 2.7% in the 5% cases (the comparison allows 1% of rounding on top).
-- `CUMULATIVE_GAP` (0.5%): cumulative quantiles, which are priced by date (issues #80 and #100;
-  measured at most 0.4% beyond the simulation's noise band, a century at 5%; 3.4% there before
-  the private grid of #100). One case, an uncertain rate shared by events whose lifetimes are
-  certain, has `RATE_RULE_GAP` (3%, measured 2.4%): its gap is the 16-point rule's, not the
-  grid's. Before issue #80, one factor read the upper quantiles of cumulative spend 7% to 29%
-  low for its cases.
+- `CUMULATIVE_GAP` (2%): cumulative quantiles, which are priced by date (issues #80 and #100),
+  on top of the 1% of rounding, so the comparison allows 3%. Measured over six seeds with the
+  private grid of 262,144 points: at most 0.8% (50 years at a rate uniform on 0% to 15%), 0.4% for
+  80 years at 5% and 0.4% for a century at 5% at the test's seed. With the old 65,536 points the
+  same cases read 2.4% (80 years) and 8.0% (a century). `CENTURY_GAP` (4%) is for the century
+  case, whose upper quantiles are read 3.3% off at two of six seeds: the simulation's own
+  discreteness, as 262,144 and 1,048,576 points read the same there. `RATE_RULE_GAP` (3%, measured
+  2.4%) is for an uncertain rate shared by events whose lifetimes are certain: its gap is the
+  16-point rule's, not the grid's. Before issue #80, one factor read the upper quantiles of
+  cumulative spend 7% to 29% low for its cases.
 
 Findings are not hidden: a disagreement beyond these tolerances in any other case is a failure.
 """
@@ -258,16 +262,21 @@ INFLATION: dict[str, tuple[Portfolio, int, float]] = {
 }
 
 
-CUMULATIVE_GAP = 0.005
-"""Cumulative quantiles, priced by date (issue #100: with the private grid of 262,144 points the
-worst case measured is 0.4%, a century at 5%, beyond the simulation's noise band)."""
+CUMULATIVE_GAP = 0.02
+"""Cumulative quantiles, priced by date (issues #80 and #100), beyond the 1% of rounding."""
+
+CENTURY_GAP = 0.04
+"""A century at 5% (see the module text): read 3.3% off at two of six seeds."""
 
 RATE_RULE_GAP = 0.03
 """The cumulative gap of the one case whose gap is not the grid's: an uncertain rate shared by
 several events, whose lifetimes are certain, so it is priced by count with the 16-point rule
 (measured 2.4%; 64 `inflation_points` close it)."""
 
-RATE_RULE_CASES = {"one uncertain rate shared by two events and three units"}
+CASE_GAPS = {
+    "one uncertain rate shared by two events and three units": RATE_RULE_GAP,
+    "a century (Weibull shape 2, scale 2 years, 100 years, 5%)": CENTURY_GAP,
+}
 
 INFLATION |= {
     # the other cases of issue #80's table, where one factor reads P95 and P99 9.5% to 29% low
@@ -327,21 +336,21 @@ INFLATION |= {
 @pytest.mark.parametrize("name", list(INFLATION))
 def test_forecast_matches_the_simulation_with_inflation(name: str) -> None:
     p, horizon, period_gap = INFLATION[name]
-    gap = RATE_RULE_GAP if name in RATE_RULE_CASES else CUMULATIVE_GAP
+    gap = CASE_GAPS.get(name, CUMULATIVE_GAP)
     tolerance = Tolerance(period_gap=period_gap, cumulative_gap=gap)
     assert problems(p, horizon, tolerance) == []
 
 
 def test_the_private_grid_setting_trades_accuracy_for_cost() -> None:
     """`dated_money_points` is a knob (issue #100): the old 65,536 points read the 80-year case
-    up to 3.4% off, which the default of 262,144 does not."""
+    up to 3.4% off (2.4% beyond the 1% of rounding), which the default of 262,144 does not."""
     p, horizon, period_gap = INFLATION[
         "very long horizon (Weibull shape 2, scale 2 years, 80 years, 5%)"
     ]
     coarse = problems(
         p,
         horizon,
-        Tolerance(period_gap=period_gap, cumulative_gap=0.005),
+        Tolerance(period_gap=period_gap, cumulative_gap=0.01),
         dated_money_points=65_536,
     )
     assert coarse and all(line.startswith("cumulative") for line in coarse)

@@ -74,6 +74,14 @@ class InflationRequest:
     categories: tuple[CategoryOffset, ...] = ()
 
 
+STEP_DAYS: dict[TimeStep, float] = {
+    TimeStep.DAY: 1.0,
+    TimeStep.WEEK: 7.0,
+    TimeStep.MONTH: 365.25 / 12,
+}
+"""The length of one time step in days (a month step is a twelfth of a Julian year)."""
+
+
 @dataclass(frozen=True, slots=True)
 class StageSettings:
     """What to compute and how finely. `money_step` of `None` lets the compute side choose."""
@@ -115,8 +123,11 @@ class StageSettings:
             raise ValueError("tail_trim must be between 0 and tail_tolerance, inclusive")
         if self.dated_money_points < 2:
             raise ValueError("dated_money_points must be at least 2")
-        if not 0.0 < self.dated_bin_days < float("inf"):
-            raise ValueError("dated_bin_days must be positive and finite")
+        if not STEP_DAYS[self.time_step] <= self.dated_bin_days < float("inf"):
+            raise ValueError(
+                f"dated_bin_days must be at least one time step "
+                f"({STEP_DAYS[self.time_step]:g} days at time_step {self.time_step}) and finite"
+            )
 
 
 @dataclass(frozen=True, slots=True)

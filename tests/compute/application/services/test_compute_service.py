@@ -463,6 +463,7 @@ def test_settings_check_themselves() -> None:
         {"tail_trim": 0.5},
         {"dated_money_points": 1},
         {"dated_bin_days": 0.0},
+        {"dated_bin_days": 0.5},
         {"money_step": Money(Decimal(-1), USD)},
     ]
     for change in changes:

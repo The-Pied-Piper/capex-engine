@@ -10,6 +10,10 @@ from capex_engine.base.values import Currency, Duration, Money
 from capex_engine.forecast.domain.enums import Period, Step, View
 
 
+_STEP_DAYS = {Step.DAY: 1.0, Step.WEEK: 7.0, Step.MONTH: 365.25 / 12}
+"""The length of one time step in days (a month step is a twelfth of a Julian year)."""
+
+
 @dataclass(frozen=True, slots=True)
 class ForecastSettings:
     """What to forecast and how finely to compute it."""
@@ -71,5 +75,9 @@ class ForecastSettings:
             )
         if self.dated_money_points < 2:
             raise ValueError("dated_money_points must be at least 2")
-        if not 0.0 < self.dated_bin_days < float("inf"):
-            raise ValueError("dated_bin_days must be positive and finite")
+        if not _STEP_DAYS[Step(self.time_step)] <= self.dated_bin_days < float("inf"):
+            raise ValueError(
+                f"dated_bin_days must be at least one time step "
+                f"({_STEP_DAYS[Step(self.time_step)]:g} days at time_step {self.time_step}) "
+                "and finite"
+            )

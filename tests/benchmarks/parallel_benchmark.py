@@ -174,7 +174,7 @@ def run(
     registry = pb.kernels()
     portfolio = pb.build_portfolio(assets, uncertain)
     defaults_ = ForecastSettings(pb.START, Duration.from_years(1), pb.USD)
-    points = defaults_.dated_money_points if dated_money_points is None else dated_money_points
+    grid_points = defaults_.dated_money_points if dated_money_points is None else dated_money_points
     settings = ForecastSettings(
         start=pb.START,
         horizon=Duration.from_years(pb.YEARS),
@@ -183,7 +183,7 @@ def run(
         tail_tolerance=pb.TOLERANCE,
         inflation_points=points,
         views=frozenset(View),
-        dated_money_points=points,
+        dated_money_points=grid_points,
     )
     with tempfile.TemporaryDirectory() as folder:
         inner: WorkComputing

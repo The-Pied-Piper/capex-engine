@@ -166,7 +166,11 @@ def test_a_whole_number_is_taken_for_a_float_but_never_a_boolean() -> None:
 
 def test_a_discard_message_is_one_run_id() -> None:
     text = wire.encode(dto.DiscardPacket("run-9"))
-    assert json.loads(text) == {"version": 2, "type": "discard", "body": {"run_id": "run-9"}}
+    assert json.loads(text) == {
+        "version": wire.PACKET_VERSION,
+        "type": "discard",
+        "body": {"run_id": "run-9"},
+    }
 
 
 def test_a_number_too_large_for_a_float_is_refused() -> None:

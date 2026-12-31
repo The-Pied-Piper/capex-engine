@@ -36,7 +36,7 @@ from capex_engine.compute.domain.dollars import (
 )
 from capex_engine.compute.domain.grid import Grid, Unit
 from capex_engine.compute.domain.kernel import Kernel, KernelRegistry
-from capex_engine.compute.domain.periods import STEP_DAYS, Period, Timeline, timeline
+from capex_engine.compute.domain.periods import Period, Timeline, timeline
 from capex_engine.compute.domain.pmf import Pmf
 from capex_engine.compute.domain.portfolio import convolve_windows
 from capex_engine.compute.domain.quadrature import (
@@ -49,6 +49,7 @@ from capex_engine.compute.domain.quadrature import (
 )
 from capex_engine.compute.domain.renewal import ReplacementCounts, replacement_counts
 from capex_engine.compute.domain.requests import (
+    STEP_DAYS,
     AssetRequest,
     Stage0Request,
     Stage1Part,

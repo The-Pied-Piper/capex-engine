@@ -9,14 +9,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from capex_engine.compute.domain.grid import Grid, Unit
-from capex_engine.compute.domain.requests import ReportPeriod, StageSettings, TimeStep
-
-STEP_DAYS: dict[TimeStep, float] = {
-    TimeStep.DAY: 1.0,
-    TimeStep.WEEK: 7.0,
-    TimeStep.MONTH: 365.25 / 12,
-}
-"""The length of one time step in days (a month step is a twelfth of a Julian year)."""
+from capex_engine.compute.domain.requests import STEP_DAYS, ReportPeriod, StageSettings, TimeStep
 
 _MONTHS: dict[ReportPeriod, int] = {
     ReportPeriod.MONTH: 1,
