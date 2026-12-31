@@ -437,6 +437,17 @@ def test_a_certain_spend_has_a_table_that_starts_and_ends_on_it(units: int) -> N
     assert result.per_period[4].quantile(0.0) == result.per_period[4].quantile(1.0) == spent
 
 
+def test_a_tail_tolerance_that_leaves_no_spend_on_the_grid_is_refused() -> None:
+    """#101: this used to fail with an `IndexError` in the by-date view (3% inflation)."""
+    lifetime = Weibull(0.5, days(4653))
+    with pytest.raises(ForecastFailedError, match="tail_tolerance"):
+        forecast(
+            portfolio(event(lifetime=lifetime, quantity=150), rate=0.03),
+            settings(horizon=days(1096), time_step=Step.WEEK, tail_tolerance=0.4),
+            kernels(),
+        )
+
+
 def test_a_cost_in_another_currency_is_refused() -> None:
     yen = Money(Decimal(1000), Currency("JPY"))
     bad = dataclasses.replace(event(), cost=Dirac(yen))
