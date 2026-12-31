@@ -437,16 +437,24 @@ def _price_cumulative(
             continue
         assert item.binned is not None
         pure = inflation_factors(rate, time_grid, settings.start, settings.start)
-        found = dated_cumulative(
-            item.binned,
-            item.binned.mean_factors(one.first.probabilities, own),
-            item.binned.mean_factors(one.later.probabilities, pure),
-            item.cost,
-            item.private,
-            ends,
-            item.loss,
-            trim,
-        )
+        try:
+            found = dated_cumulative(
+                item.binned,
+                item.binned.mean_factors(one.first.probabilities, own),
+                item.binned.mean_factors(one.later.probabilities, pure),
+                item.cost,
+                item.private,
+                ends,
+                item.loss,
+                trim,
+            )
+        except ValueError as error:
+            if "when priced by date" not in str(error):
+                raise
+            raise ValueError(
+                f"{error}; the private money grid is too small: raise dated_money_points "
+                f"(now {settings.dated_money_points})"
+            ) from error
         exact = item.mean * np.asarray(period_factors(c, own, ends)[1])
         spends.append(
             [

@@ -35,7 +35,8 @@ class ForecastSettings:
     dated_money_points: int = 262_144
     """The most points of the private money grid the cumulative view priced by date puts one
     asset's biggest spend on. More is more accurate for long horizons and high rates (and costs
-    time and memory only for those); fewer is faster and reads their upper quantiles low."""
+    time and memory only for those); fewer is faster, but reads quantiles off (high or low),
+    and too few fails the forecast with an error that names this setting."""
     dated_bin_days: float = 365.25 / 4
     """The widest time bin, in days, of the recursion that prices the cumulative view by date
     (a quarter). Finer bins cost time; coarser ones blur the dates of replacements."""

@@ -843,3 +843,9 @@ def test_the_dated_pricing_settings_reach_the_calculation(monkeypatch: pytest.Mo
     widest.clear()
     forecast(p, settings(**long, time_step=Step.WEEK, dated_bin_days=34.0), kernels())
     assert set(widest) == {4}  # never wider than asked: 4.86 weeks round down
+
+
+def test_too_small_a_private_grid_fails_naming_the_setting() -> None:
+    p = portfolio(event(lifetime=Weibull(3.0, Duration.from_years(8))), rate=0.15)
+    with pytest.raises(ForecastFailedError, match="dated_money_points"):
+        forecast(p, settings(horizon=Duration.from_years(60), dated_money_points=12_000), kernels())
