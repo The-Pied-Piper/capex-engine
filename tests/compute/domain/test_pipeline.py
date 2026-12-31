@@ -438,7 +438,7 @@ def test_a_certain_spend_has_a_table_that_starts_and_ends_on_it(units: int) -> N
 
 
 def test_a_tail_tolerance_that_leaves_no_spend_on_the_grid_is_refused() -> None:
-    """#101: this used to fail with an `IndexError` in the by-date view (3% inflation)."""
+    """#101: this used to fail with an `IndexError` in the per-period view."""
     lifetime = Weibull(0.5, days(4653))
     with pytest.raises(ForecastFailedError, match="tail_tolerance"):
         forecast(

@@ -483,7 +483,8 @@ def total_report_date(request: Stage2Request, loaded: Mapping[str, Stage1Output]
 
     The parts of one inflation point are convolved (step 5) and the points are blended by their
     weights (step 6). `loaded` holds the stage 1 result of every key in `request.parts`.
-    `ValueError` is raised for a period that does not exist and for a request without parts.
+    `ValueError` is raised for a period that does not exist, for a request without parts, and when
+    no probability is left on the money grid (a very large `tail_tolerance`).
     """
     settings = request.settings
     line = timeline(settings)
