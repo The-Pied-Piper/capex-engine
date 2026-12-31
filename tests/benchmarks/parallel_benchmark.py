@@ -29,8 +29,8 @@ process, the peak memory of the largest single worker, the peak of the whole pro
 resident memory (this process and its workers, summed, sampled every 50 ms from /proc; Linux
 only), the same two peaks for each stage, the number of work units and the wall time of each
 stage, and a digest of the forecast's numbers. The digest is a SHA-256 of every period's dates,
-expected spend and quantile table in both views (not of the per-event `drivers`); it is the same at every worker
-count if the answers match.
+expected spend and quantile table in both views (not of the per-event `drivers`); it is the
+same at every worker count if the answers match.
 """
 
 import argparse
