@@ -28,10 +28,10 @@ level. With inflation the expected spend stays exact, and the quantiles are held
   80 years at 5% and 0.4% for a century at 5% at the test's seed. With the old 65,536 points the
   same cases read 2.4% (80 years) and 8.0% (a century). `CENTURY_GAP` (4%) is for the century
   case, whose year 1 P99 is read 3.3% off at two of six seeds at 262,144 points (0.6% off at
-  1,048,576: the grid's, so the knob closes it). `RATE_RULE_GAP` (3%, measured
-  2.4%) is for an uncertain rate shared by events whose lifetimes are certain: its gap is the
-  16-point rule's, not the grid's. Before issue #80, one factor read the upper quantiles of
-  cumulative spend 7% to 29% low for its cases.
+  1,048,576: the grid's, so the knob closes it). The shared uncertain rate (certain
+  lifetimes, priced by count) measured 1.3% to 1.4%: the 16-point rule's gap, not the grid's.
+  Before issue #80, one factor read the upper quantiles of cumulative spend 7% to 29% low for
+  its cases.
 
 Findings are not hidden: a disagreement beyond these tolerances in any other case is a failure.
 """
@@ -268,13 +268,7 @@ CUMULATIVE_GAP = 0.02
 CENTURY_GAP = 0.04
 """A century at 5% (see the module text): read 3.3% off at two of six seeds."""
 
-RATE_RULE_GAP = 0.03
-"""The cumulative gap of the one case whose gap is not the grid's: an uncertain rate shared by
-several events, whose lifetimes are certain, so it is priced by count with the 16-point rule
-(measured 2.4%; 64 `inflation_points` close it)."""
-
 CASE_GAPS = {
-    "one uncertain rate shared by two events and three units": RATE_RULE_GAP,
     "a century (Weibull shape 2, scale 2 years, 100 years, 5%)": CENTURY_GAP,
 }
 
