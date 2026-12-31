@@ -82,6 +82,10 @@ STEP_DAYS: dict[TimeStep, float] = {
 """The length of one time step in days (a month step is a twelfth of a Julian year)."""
 
 
+MAX_DATED_MONEY_POINTS = 1 << 22
+"""The most `dated_money_points` allowed: as many points as the portfolio's own money grid."""
+
+
 @dataclass(frozen=True, slots=True)
 class StageSettings:
     """What to compute and how finely. `money_step` of `None` lets the compute side choose."""
@@ -95,13 +99,13 @@ class StageSettings:
     money_step: Money | None
     tail_tolerance: float
     inflation_points: int
+    dated_money_points: int
+    """The most points of the private money grid of the cumulative view priced by date."""
+    dated_bin_days: float
+    """The widest time bin, in days, of the recursion that prices the cumulative view by date."""
     tail_trim: float | None = None
     """Probability cut from each end of every spend window before windows are convolved; `None`
     cuts `min(tail_tolerance * 1e-3, 1e-12)` and 0 cuts only what is exactly 0."""
-    dated_money_points: int = 262_144
-    """The most points of the private money grid of the cumulative view priced by date."""
-    dated_bin_days: float = 365.25 / 4
-    """The widest time bin, in days, of the recursion that prices the cumulative view by date."""
 
     def __post_init__(self) -> None:
         if self.horizon.days <= 0:
@@ -121,8 +125,8 @@ class StageSettings:
             raise ValueError("inflation_points must be at least 1")
         if self.tail_trim is not None and not 0.0 <= self.tail_trim <= self.tail_tolerance:
             raise ValueError("tail_trim must be between 0 and tail_tolerance, inclusive")
-        if self.dated_money_points < 2:
-            raise ValueError("dated_money_points must be at least 2")
+        if not 2 <= self.dated_money_points <= MAX_DATED_MONEY_POINTS:
+            raise ValueError(f"dated_money_points must be from 2 to {MAX_DATED_MONEY_POINTS}")
         if not STEP_DAYS[self.time_step] <= self.dated_bin_days < float("inf"):
             raise ValueError(
                 f"dated_bin_days must be at least one time step "

@@ -462,6 +462,8 @@ def test_settings_check_themselves() -> None:
         {"tail_trim": -1.0},
         {"tail_trim": 0.5},
         {"dated_money_points": 1},
+        {"dated_money_points": 10**400},
+        {"dated_money_points": (1 << 22) + 1},
         {"dated_bin_days": 0.0},
         {"dated_bin_days": 0.5},
         {"dated_bin_days": float("inf")},

@@ -6,7 +6,7 @@ a few representative drafts and compared with the Monte Carlo oracle of issue #1
 (`tests/compute/domain/monte_carlo.py`), at daily steps, with the oracle's tolerances and the
 inflation allowances of `test_monte_carlo.py` (the known gap of issue #80; no new kind of
 allowance). The cases with inflation state their own figure for the cumulative quantiles where it
-differs from the general 3%. The oracle gets the portfolio the draft means, written out by hand:
+differs from the general 2%. The oracle gets the portfolio the draft means, written out by hand:
 where a draft leaves age, quantity or renewal empty, the expected values here are the literals 0
 days, 1 and "like new" (the registered defaults), so a changed default shows up as a
 disagreement.
@@ -163,7 +163,7 @@ CASES: dict[str, tuple[PortfolioDraft, int, Tolerance]] = {
             ),
         ),
         20,
-        Tolerance(period_gap=PERIOD_GAP, cumulative_gap=0.03),
+        Tolerance(period_gap=PERIOD_GAP, cumulative_gap=0.02),
     ),
 }
 

@@ -325,3 +325,8 @@ The import lists in `docs/parallel-design/import-contracts.toml` gained these, e
 
 - `ForecastSettings`, the work settings and `StageSettings` gain `dated_money_points` (default 262,144; the private money grid of the by-date pricing) and `dated_bin_days` (default a quarter; the widest time bin, rounded down to whole time steps and at least one step). Both are carried like `tail_trim` in every stage's settings. Reason: the owner's rule that anything that reduces accuracy or precision is a setting, not a constant (2026-12-30). The default grid is four times the old fixed 65,536 points, to close the gap measured for long horizons at high rates (architecture.md, "What pricing by date still leaves out").
 - The settings are two new fields of `SettingsDto`, so `PACKET_VERSION` is 3: a worker of version 2 refuses at the version check, not on a missing field in the body.
+
+## Choices made by ticket #136
+
+- Only `ForecastSettings` keeps defaults for `dated_money_points` and `dated_bin_days`. The work settings (`WorkSettings`) and `StageSettings` require both, so a mapping that drops one fails to build instead of silently using a default. Reason: the defaults were written three times (review of #100). No packet changes.
+- `dated_money_points` must be from 2 to 4,194,304 (2^22, the size of the portfolio's own money grid, `MAX_MONEY_POINTS`), in both `ForecastSettings` and `StageSettings`; a test keeps the three constants equal. Reason: an absurd value such as `10**400` failed with an unclear message. A too-small private grid raises `PrivateGridTooSmallError` in the compute domain, which the pipeline turns into an error naming `dated_money_points`.

@@ -31,6 +31,8 @@ SETTINGS = WorkSettings(
     money_step=None,
     tail_tolerance=1e-9,
     inflation_points=1,
+    dated_money_points=262_144,
+    dated_bin_days=91.3125,
 )
 
 

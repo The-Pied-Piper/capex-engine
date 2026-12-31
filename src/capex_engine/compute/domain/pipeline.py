@@ -21,6 +21,7 @@ from numpy.typing import NDArray
 from capex_engine.base.values import Currency, Money
 from capex_engine.compute.domain.dated import (
     BinnedLifetimes,
+    PrivateGridTooSmallError,
     bin_lifetimes,
     bin_width,
     dated_cumulative,
@@ -448,9 +449,7 @@ def _price_cumulative(
                 item.loss,
                 trim,
             )
-        except ValueError as error:
-            if "when priced by date" not in str(error):
-                raise
+        except PrivateGridTooSmallError as error:
             raise ValueError(
                 f"{error}; the private money grid is too small: raise dated_money_points "
                 f"(now {settings.dated_money_points})"
