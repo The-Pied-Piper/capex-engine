@@ -235,6 +235,8 @@ class SettingsEntry:
     tail_tolerance: float | None = None
     inflation_points: int | None = None
     tail_trim: float | None = None
+    dated_money_points: int | None = None
+    dated_bin_days: float | None = None
 
 
 @dataclass(frozen=True, slots=True)

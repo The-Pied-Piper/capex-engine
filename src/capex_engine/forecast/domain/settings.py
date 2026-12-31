@@ -29,6 +29,13 @@ class ForecastSettings:
     tail_trim: float | None = None
     """Probability cut from each end of every spend window before windows are convolved. `None`
     (the default) cuts `min(tail_tolerance * 1e-3, 1e-12)`; 0 cuts only what is exactly 0."""
+    dated_money_points: int = 262_144
+    """The most points of the private money grid the cumulative view priced by date puts one
+    asset's biggest spend on. More is more accurate for long horizons and high rates (and costs
+    time and memory only for those); fewer is faster and reads their upper quantiles low."""
+    dated_bin_days: float = 365.25 / 4
+    """The widest time bin, in days, of the recursion that prices the cumulative view by date
+    (a quarter). Finer bins cost time; coarser ones blur the dates of replacements."""
 
     def __post_init__(self) -> None:
         if self.horizon.days <= Decimal(0):
@@ -58,3 +65,11 @@ class ForecastSettings:
             raise ValueError("inflation_points must be at least 1")
         if self.tail_trim is not None and not 0.0 <= self.tail_trim <= self.tail_tolerance:
             raise ValueError("tail_trim must be between 0 and tail_tolerance, inclusive")
+        if getattr(self.dated_money_points, "__index__", None) is None:
+            raise ValueError(
+                f"dated_money_points must be a whole number, got {self.dated_money_points!r}"
+            )
+        if self.dated_money_points < 2:
+            raise ValueError("dated_money_points must be at least 2")
+        if not 0.0 < self.dated_bin_days < float("inf"):
+            raise ValueError("dated_bin_days must be positive and finite")

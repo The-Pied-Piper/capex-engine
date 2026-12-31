@@ -22,11 +22,12 @@ level. With inflation the expected spend stays exact, and the quantiles are held
 - `PERIOD_GAP` (2%): per-period quantiles. One factor per period, though the factor moves by
   about 3% across a year at 3%: measured up to 1.4% either way at 3% or less, 2.0% in the 4%
   case and 2.7% in the 5% cases (the comparison allows 1% of rounding on top).
-- `CUMULATIVE_GAP` (3%): cumulative quantiles, which are priced by date (issue #80; measured
-  at most 0.6% in most cases, 2.4% for the shared uncertain rate (the 16-point rule) and 3.4%
-  in the worst, 80 years at 5%, beyond the simulation's
-  noise band). Before that, one factor read the upper quantiles of cumulative spend 7% to 29%
-  low for the cases of issue #80.
+- `CUMULATIVE_GAP` (0.5%): cumulative quantiles, which are priced by date (issues #80 and #100;
+  measured at most 0.4% beyond the simulation's noise band, a century at 5%; 3.4% there before
+  the private grid of #100). One case, an uncertain rate shared by events whose lifetimes are
+  certain, has `RATE_RULE_GAP` (3%, measured 2.4%): its gap is the 16-point rule's, not the
+  grid's. Before issue #80, one factor read the upper quantiles of cumulative spend 7% to 29%
+  low for its cases.
 
 Findings are not hidden: a disagreement beyond these tolerances in any other case is a failure.
 """
@@ -117,9 +118,12 @@ def problems(
     horizon_years: int,
     tolerance: Tolerance,
     seed: int = SEED,
+    **settings_given: Any,
 ) -> list[str]:
     """What `compare` finds between `forecast()` and the simulation of `p`, at daily steps."""
-    settings = ForecastSettings(start=START, horizon=years(horizon_years), currency=USD)
+    settings = ForecastSettings(
+        start=START, horizon=years(horizon_years), currency=USD, **settings_given
+    )
     result = forecast(p, settings, kernels())
     simulation = simulate(p, settings, period_ends(result, START), PATHS, seed)
     return compare(result, simulation, tolerance)
@@ -254,10 +258,16 @@ INFLATION: dict[str, tuple[Portfolio, int, float]] = {
 }
 
 
-CUMULATIVE_GAP = 0.03
-"""Cumulative quantiles, priced by date (issue #80): measured at most 0.6% beyond the
-simulation's noise band in most cases, 2.4% for the shared uncertain rate, 3.4% in the worst
-(80 years at 5%)."""
+CUMULATIVE_GAP = 0.005
+"""Cumulative quantiles, priced by date (issue #100: with the private grid of 262,144 points the
+worst case measured is 0.4%, a century at 5%, beyond the simulation's noise band)."""
+
+RATE_RULE_GAP = 0.03
+"""The cumulative gap of the one case whose gap is not the grid's: an uncertain rate shared by
+several events, whose lifetimes are certain, so it is priced by count with the 16-point rule
+(measured 2.4%; 64 `inflation_points` close it)."""
+
+RATE_RULE_CASES = {"one uncertain rate shared by two events and three units"}
 
 INFLATION |= {
     # the other cases of issue #80's table, where one factor reads P95 and P99 9.5% to 29% low
@@ -296,6 +306,16 @@ INFLATION |= {
         40,
         0.05,  # the 16-point rule matches the rate's moments, not its quantiles
     ),
+    "a century (Weibull shape 2, scale 2 years, 100 years, 5%)": (
+        portfolio(event("a", Weibull(2.0, years(2))), rate="0.05"),
+        100,
+        PERIOD_GAP,
+    ),
+    "high uncertain rate, 50 years (Weibull shape 3, scale 8 years, uniform 0% to 15%)": (
+        portfolio(event("a", Weibull(3.0, years(8))), rate=UniformRate(Rate("0"), Rate("0.15"))),
+        50,
+        0.05,  # the 16-point rule matches the rate's moments, not its quantiles
+    ),
     "early failures (Weibull shape 0.5, scale 8 years, 5%)": (
         portfolio(event("a", Weibull(0.5, years(8))), rate="0.05"),
         30,
@@ -307,8 +327,26 @@ INFLATION |= {
 @pytest.mark.parametrize("name", list(INFLATION))
 def test_forecast_matches_the_simulation_with_inflation(name: str) -> None:
     p, horizon, period_gap = INFLATION[name]
-    tolerance = Tolerance(period_gap=period_gap, cumulative_gap=CUMULATIVE_GAP)
+    gap = RATE_RULE_GAP if name in RATE_RULE_CASES else CUMULATIVE_GAP
+    tolerance = Tolerance(period_gap=period_gap, cumulative_gap=gap)
     assert problems(p, horizon, tolerance) == []
+
+
+def test_the_private_grid_setting_trades_accuracy_for_cost() -> None:
+    """`dated_money_points` is a knob (issue #100): the old 65,536 points read the 80-year case
+    up to 3.4% off, which the default of 262,144 does not."""
+    p, horizon, period_gap = INFLATION[
+        "very long horizon (Weibull shape 2, scale 2 years, 80 years, 5%)"
+    ]
+    coarse = problems(
+        p,
+        horizon,
+        Tolerance(period_gap=period_gap, cumulative_gap=0.005),
+        dated_money_points=65_536,
+    )
+    assert coarse and all(line.startswith("cumulative") for line in coarse)
+    allowed = Tolerance(period_gap=period_gap, cumulative_gap=0.04)
+    assert problems(p, horizon, allowed, dated_money_points=65_536) == []
 
 
 # --- the comparison has teeth ----------------------------------------------------------------

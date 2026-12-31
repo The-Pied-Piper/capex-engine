@@ -20,7 +20,6 @@ from numpy.typing import NDArray
 
 from capex_engine.base.values import Currency, Money
 from capex_engine.compute.domain.dated import (
-    MONEY_POINTS,
     BinnedLifetimes,
     bin_lifetimes,
     bin_width,
@@ -84,9 +83,6 @@ _TRIM = 1e-3
 
 _MAX_TRIM = 1e-12
 """The most that is cut, however large `tail_tolerance` is."""
-
-_BIN_DAYS = 365.25 / 4
-"""The widest time bin of the recursion that prices by date (`dated.py`): a quarter."""
 
 _TAIL_LEVELS = [m * 10.0**-k for k in range(3, 10) for m in (1, 2, 5)]
 _LEVELS = np.unique(
@@ -375,7 +371,7 @@ def _price_cumulative(
     ends = line.ends
     time_grid = line.grid
     quantities = [p.request.quantity for p in prepared]
-    widest = max(1, round(_BIN_DAYS / STEP_DAYS[settings.time_step]))
+    widest = max(1, round(settings.dated_bin_days / STEP_DAYS[settings.time_step]))
     # what is the same in every scenario, found once for each event
     ready: list[_DatedEvent] = []
     for p in prepared:
@@ -405,7 +401,8 @@ def _price_cumulative(
             * replacements
             * max(bound.inflation, pure_largest)
         )
-        ratio = max(1.0, math.ceil(fine / MONEY_POINTS))  # fine steps in a private step
+        # fine steps in a private step
+        ratio = max(1.0, math.ceil(fine / settings.dated_money_points))
         private = math.ceil(fine / ratio) + 2
         cost_window = SpendWindow.of(cost)
         coarse_cost = (

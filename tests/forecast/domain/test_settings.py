@@ -24,6 +24,8 @@ def test_defaults_match_the_architecture() -> None:
     assert s.tail_tolerance == 1e-9
     assert s.inflation_points == 16
     assert s.tail_trim is None
+    assert s.dated_money_points == 262_144
+    assert s.dated_bin_days == 365.25 / 4
 
 
 @pytest.mark.parametrize("points", [4.0, 2.5])
@@ -46,6 +48,11 @@ def test_inflation_points_must_be_a_whole_number(points: float) -> None:
         {"inflation_points": 0},
         {"tail_trim": -1e-12},
         {"tail_trim": 1e-8},
+        {"dated_money_points": 1},
+        {"dated_bin_days": 0.0},
+        {"dated_bin_days": -1.0},
+        {"dated_bin_days": float("inf")},
+        {"dated_bin_days": float("nan")},
     ],
 )
 def test_invalid_settings_are_rejected(change: dict[str, object]) -> None:
@@ -61,6 +68,19 @@ def test_valid_tail_trims_are_accepted(trim: float) -> None:
 def test_an_invalid_tail_trim_is_rejected_by_name() -> None:
     with pytest.raises(ValueError, match="tail_trim"):
         replace(make(), tail_trim=-1.0)
+
+
+@pytest.mark.parametrize("points", [4.0, 2.5])
+def test_dated_money_points_must_be_a_whole_number(points: float) -> None:
+    with pytest.raises(ValueError, match="dated_money_points must be a whole number"):
+        replace(make(), dated_money_points=points)  # type: ignore[arg-type]
+
+
+def test_the_dated_pricing_settings_are_named_when_rejected() -> None:
+    with pytest.raises(ValueError, match="dated_money_points"):
+        replace(make(), dated_money_points=0)
+    with pytest.raises(ValueError, match="dated_bin_days"):
+        replace(make(), dated_bin_days=-1.0)
 
 
 def test_a_horizon_ending_on_the_last_date_is_accepted() -> None:

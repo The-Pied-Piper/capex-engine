@@ -50,6 +50,8 @@ def work_settings(settings: ForecastSettings) -> WorkSettings:
         tail_tolerance=settings.tail_tolerance,
         inflation_points=settings.inflation_points,
         tail_trim=settings.tail_trim,
+        dated_money_points=settings.dated_money_points.__index__(),
+        dated_bin_days=settings.dated_bin_days,
     )
 
 

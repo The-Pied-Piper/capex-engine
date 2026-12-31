@@ -177,6 +177,8 @@ def _settings(s: WorkSettings) -> dto.SettingsDto:
         tail_tolerance=s.tail_tolerance,
         inflation_points=s.inflation_points.__index__(),
         tail_trim=s.tail_trim,
+        dated_money_points=s.dated_money_points.__index__(),
+        dated_bin_days=s.dated_bin_days,
     )
 
 

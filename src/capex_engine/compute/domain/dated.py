@@ -18,11 +18,12 @@ and the asset's spend `R[h]` is the same with the first lifetime in place of `la
 factor measured from the cost's own date. That is exact for a rate that does not change over a
 path (every scenario of step 4's quadrature has one): no count, no average factor, no
 assumption about how the dates go together. What it costs is a scaling for each pair of times,
-so it runs on time bins (a quarter at most, `bin_width`) and on a coarse money grid of its own
-(`MONEY_POINTS` for the biggest spend, the result is resampled onto the portfolio's grid). Both
-are errors of the same kind as the money step's, and the stages bring each result back to the
-mean that counting gives exactly. An asset whose lifetimes are as good as certain (`is_narrow`) is
-priced by count instead, for which one factor is exact, and never comes here.
+so it runs on time bins (`settings.dated_bin_days` at most, a quarter by default; `bin_width`)
+and on a coarse money grid of its own (`settings.dated_money_points` for the biggest spend, the
+result is resampled onto the portfolio's grid). Both are errors of the same kind as the money
+step's, and the stages bring each result back to the mean that counting gives exactly. An asset
+whose lifetimes are as good as certain (`is_narrow`) is priced by count instead, for which one
+factor is exact, and never comes here.
 """
 
 from __future__ import annotations
@@ -37,9 +38,6 @@ from numpy.typing import NDArray
 from capex_engine.compute.domain.discretiser import Lifetimes
 from capex_engine.compute.domain.portfolio import convolve_windows
 from capex_engine.compute.domain.window import SpendWindow
-
-MONEY_POINTS = 65536
-"""The points of the private money grid the biggest spend of one asset is put on."""
 
 _AT_ONCE = 0.3
 """The most probability of a later lifetime that may end in the first bin, the bin of a

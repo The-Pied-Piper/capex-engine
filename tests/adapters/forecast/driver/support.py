@@ -61,6 +61,8 @@ def settings_entry(s: ForecastSettings) -> dto.SettingsEntry:
         tail_tolerance=s.tail_tolerance,
         inflation_points=s.inflation_points,
         tail_trim=s.tail_trim,
+        dated_money_points=s.dated_money_points,
+        dated_bin_days=s.dated_bin_days,
     )
 
 

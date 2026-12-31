@@ -90,6 +90,10 @@ class StageSettings:
     tail_trim: float | None = None
     """Probability cut from each end of every spend window before windows are convolved; `None`
     cuts `min(tail_tolerance * 1e-3, 1e-12)` and 0 cuts only what is exactly 0."""
+    dated_money_points: int = 262_144
+    """The most points of the private money grid of the cumulative view priced by date."""
+    dated_bin_days: float = 365.25 / 4
+    """The widest time bin, in days, of the recursion that prices the cumulative view by date."""
 
     def __post_init__(self) -> None:
         if self.horizon.days <= 0:
@@ -109,6 +113,10 @@ class StageSettings:
             raise ValueError("inflation_points must be at least 1")
         if self.tail_trim is not None and not 0.0 <= self.tail_trim <= self.tail_tolerance:
             raise ValueError("tail_trim must be between 0 and tail_tolerance, inclusive")
+        if self.dated_money_points < 2:
+            raise ValueError("dated_money_points must be at least 2")
+        if not 0.0 < self.dated_bin_days < float("inf"):
+            raise ValueError("dated_bin_days must be positive and finite")
 
 
 @dataclass(frozen=True, slots=True)
