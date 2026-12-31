@@ -100,9 +100,9 @@ class WorkSettings:
     money_step: Money | None
     tail_tolerance: float
     inflation_points: int
+    dated_money_points: int
+    dated_bin_days: float
     tail_trim: float | None = None
-    dated_money_points: int = 262_144
-    dated_bin_days: float = 365.25 / 4
 
 
 @dataclass(frozen=True, slots=True)

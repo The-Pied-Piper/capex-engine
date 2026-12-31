@@ -9,6 +9,9 @@ from decimal import Decimal
 from capex_engine.base.values import Currency, Duration, Money
 from capex_engine.forecast.domain.enums import Period, Step, View
 
+MAX_DATED_MONEY_POINTS = 1 << 22
+"""The most `dated_money_points` allowed: as many points as the portfolio's own money grid."""
+
 _STEP_DAYS = {Step.DAY: 1.0, Step.WEEK: 7.0, Step.MONTH: 365.25 / 12}
 """The length of one time step in days (a month step is a twelfth of a Julian year)."""
 
@@ -39,7 +42,9 @@ class ForecastSettings:
     and too few fails the forecast with an error that names this setting."""
     dated_bin_days: float = 365.25 / 4
     """The widest time bin, in days, of the recursion that prices the cumulative view by date
-    (a quarter). Finer bins cost time; coarser ones blur the dates of replacements."""
+    (a quarter). Coarser bins blur the dates of replacements; finer ones cost time, about four
+    times as much for each halving (one asset over 20 years at one day did not finish in
+    8 minutes)."""
 
     def __post_init__(self) -> None:
         if self.horizon.days <= Decimal(0):
@@ -73,8 +78,8 @@ class ForecastSettings:
             raise ValueError(
                 f"dated_money_points must be a whole number, got {self.dated_money_points!r}"
             )
-        if self.dated_money_points < 2:
-            raise ValueError("dated_money_points must be at least 2")
+        if not 2 <= self.dated_money_points <= MAX_DATED_MONEY_POINTS:
+            raise ValueError(f"dated_money_points must be from 2 to {MAX_DATED_MONEY_POINTS}")
         if not _STEP_DAYS[Step(self.time_step)] <= self.dated_bin_days < float("inf"):
             raise ValueError(
                 f"dated_bin_days must be at least one time step "

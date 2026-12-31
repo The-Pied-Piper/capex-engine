@@ -161,6 +161,10 @@ def bin_lifetimes(lifetimes: Lifetimes, width: int) -> BinnedLifetimes | None:
     )
 
 
+class PrivateGridTooSmallError(ValueError):
+    """The spend of one asset passes the end of its private money grid (`dated_money_points`)."""
+
+
 def dated_cumulative(
     binned: BinnedLifetimes,
     first_factors: NDArray[np.float64],
@@ -250,7 +254,7 @@ def dated_cumulative(
     ]
     for window in found:
         if 1.0 - window.total > allowed_loss:
-            raise ValueError(
+            raise PrivateGridTooSmallError(
                 f"{1.0 - window.total:.3g} of the spend passes the end of the money grid "
                 "when priced by date"
             )

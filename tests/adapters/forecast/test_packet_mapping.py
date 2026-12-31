@@ -155,6 +155,8 @@ def test_a_settings_value_without_a_money_step_or_trim_travels_as_none() -> None
         None,
         1e-9,
         16,
+        262_144,
+        91.3125,
     )
     packet = packet_mapping.to_packet(
         "r", wu.Stage2Unit(settings, wu.WorkMoneyGrid(1.0, 2), 1, 0, wu.WorkView.PER_PERIOD, ())

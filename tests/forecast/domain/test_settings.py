@@ -49,6 +49,8 @@ def test_inflation_points_must_be_a_whole_number(points: float) -> None:
         {"tail_trim": -1e-12},
         {"tail_trim": 1e-8},
         {"dated_money_points": 1},
+        {"dated_money_points": 10**400},
+        {"dated_money_points": (1 << 22) + 1},
         {"dated_bin_days": 0.0},
         {"dated_bin_days": 0.5},  # under one day, the time step
         {"time_step": Step.WEEK, "dated_bin_days": 6.0},
