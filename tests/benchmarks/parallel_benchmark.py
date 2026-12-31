@@ -15,8 +15,8 @@ portfolio is the one of `tests.compute.domain.pipeline_benchmark`):
 - `certain`: 100 assets, certain inflation rate;
 - `uncertain16`: 100 assets, an uncertain rate, 16 inflation points.
 
-`--threads N` sets the threads each worker's maths libraries may use (default 1, the dispatcher's
-default); `--threads 0` leaves the thread pools alone, the behaviour before #122. It is
+`--threads N` sets the threads each worker's maths libraries may use (default 1, the default of
+`build_forecaster`); `--threads 0` leaves the thread pools alone, the behaviour before #122. It is
 ignored with `in-process`. `--money-step 3000` sets the money step in dollars (the default is the
 automatic step).
 `--workers` is a number (real worker processes, that many at a time, bundles of 25 assets) or
@@ -49,7 +49,11 @@ from capex_engine.adapters.forecast.driven.worker_process_dispatcher import (
     WorkerProcessDispatcher,
 )
 from capex_engine.base.values import Duration, Money
-from capex_engine.composition.forecast_factory import DEFAULT_BUNDLE_SIZE, worker_environment
+from capex_engine.composition.forecast_factory import (
+    DEFAULT_BUNDLE_SIZE,
+    DEFAULT_THREADS_PER_WORKER,
+    worker_environment,
+)
 from capex_engine.forecast.application.ports.driven.work_computing import WorkComputing
 from capex_engine.forecast.application.services.forecast_service import ForecastService
 from capex_engine.forecast.domain import work_units as wu
@@ -160,7 +164,10 @@ def _tree_rss_mb(root: int) -> tuple[float, float]:
 
 
 def run(
-    case: str, workers: str, money_step: str | None = None, threads: int = 1
+    case: str,
+    workers: str,
+    money_step: str | None = None,
+    threads: int = DEFAULT_THREADS_PER_WORKER,
 ) -> dict[str, object]:
     assets, uncertain, points = CASES[case]
     registry = pb.kernels()
@@ -217,7 +224,10 @@ def main() -> None:
     parser.add_argument("--case", choices=sorted(CASES), required=True)
     parser.add_argument("--workers", required=True, help="a number, or in-process")
     parser.add_argument(
-        "--threads", type=int, default=1, help="threads per worker (default 1; 0 = no limit)"
+        "--threads",
+        type=int,
+        default=DEFAULT_THREADS_PER_WORKER,
+        help="threads per worker (0 = no limit)",
     )
     parser.add_argument("--money-step", default=None, help="in dollars (default: automatic)")
     args = parser.parse_args()

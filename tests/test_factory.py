@@ -4,6 +4,9 @@ from pathlib import Path
 
 import pytest
 
+from capex_engine.adapters.forecast.driven.worker_process_dispatcher import (
+    WorkerProcessDispatcher,
+)
 from capex_engine.adapters.forecast.driver.distribution_adapter import DistributionAdapter
 from capex_engine.adapters.forecast.driver.preset_adapter import PresetAdapter
 from capex_engine.adapters.forecast.driver.request_adapter import RequestAdapter
@@ -11,6 +14,7 @@ from capex_engine.base.distribution import Distribution
 from capex_engine.base.families.dirac import Dirac
 from capex_engine.base.families.weibull import Weibull
 from capex_engine.base.values import Currency, Duration, Money
+from capex_engine.composition import forecast_factory as factory
 from capex_engine.composition import forecast_registrations as registrations
 from capex_engine.composition.forecast_factory import (
     DEFAULT_THREADS_PER_WORKER,
@@ -151,3 +155,25 @@ def test_workers_get_one_thread_in_each_maths_library_unless_told_more(
         worker_environment(0)
     with pytest.raises(ValueError, match="at least 1"):
         build_forecaster(threads_per_worker=0)
+
+
+def test_the_default_and_the_given_threads_reach_the_dispatcher_through_both_builders(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    seen: list[dict[str, str] | None] = []
+
+    class Recorder(WorkerProcessDispatcher):
+        def __init__(
+            self, python: str, worker: str, folder: str, workers: int, environment: dict[str, str]
+        ) -> None:
+            seen.append(environment)
+            super().__init__(python, worker, folder, workers, environment)
+
+    monkeypatch.setattr(factory, "WorkerProcessDispatcher", Recorder)
+    build_forecaster()
+    build_forecaster(threads_per_worker=3)
+    build_forecast_hexagon()
+    build_forecast_hexagon(threads_per_worker=3)
+    limits = [{v: (e or {}).get(v) for v in THREAD_VARIABLES} for e in seen]
+    one, three = dict.fromkeys(THREAD_VARIABLES, "1"), dict.fromkeys(THREAD_VARIABLES, "3")
+    assert limits == [one, three, one, three]

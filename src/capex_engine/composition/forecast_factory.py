@@ -89,7 +89,8 @@ def build_forecaster(
     `folder` where they keep stage results for the length of a forecast (`default_folder()`) and
     `threads_per_worker` how many threads each worker's maths libraries may use
     (`DEFAULT_THREADS_PER_WORKER`, 1); all three belong to the local dispatcher, so giving any of
-    them with a `work` raises `ValueError`. `threads_per_worker` changes the run time only.
+    them with a `work` raises `ValueError`. `threads_per_worker` changes the run time only; the
+    environment the workers get is copied from this process here, when the forecaster is built.
     `bundle_size` is how many assets go in one stage 1 work unit (`DEFAULT_BUNDLE_SIZE`).
     `workers` never changes the answer; `bundle_size` can move a few table entries slightly
     (within the allowance for bundles in docs/architecture.md). Raises `ValueError` for a
